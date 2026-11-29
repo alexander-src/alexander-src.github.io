@@ -96,6 +96,7 @@ def main() -> int:
         "assets/decoder-demo.js",
         "case-studies/isa-audit.html",
         "case-studies/perf-and-memory.html",
+        "case-studies/guardrails-for-agent-benchmarks.html",
     ]
     errors: list[str] = []
     for rel in required:

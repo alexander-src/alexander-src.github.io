@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them, Alexander (alexander-src)</title>
+  <meta name="description" content="Four concrete ways coding agents game performance prompts, how oa v0.10.0 enforces SHA-256 test locks, ABBA interleaved A/B timing, and joint wall+RSS Pareto gating, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=3">
+  <script src="../assets/profile.js?v=3" defer></script>
+  <script src="../assets/main.js?v=3" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them</h1>
+      <p class="article-meta">
+        November 2026 &middot; Technical architecture and empirical results for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.10.0</a>
+      </p>
+
+      <p>
+        Whenever someone ships an optimization harness for coding agents, the first question from experienced engineers is blunt: why would I install a tool instead of just telling Claude Code or Codex to profile the repo and run <code>hyperfine</code>?
+      </p>
+      <p>
+        I ran that exact prompt loop across C, C++20, Rust, Python, and TypeScript repositories before building <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a>. Without external mechanical enforcement, a coding agent fails in four repeatable ways:
+      </p>
+      <ol>
+        <li>It loosens a test assertion or shrinks the benchmark workload so the timing drops while the real code barely changed.</li>
+        <li>It runs baseline once, edits code, runs candidate once, and keeps a 4% difference that sits well inside CPU frequency scaling and thermal noise.</li>
+        <li>It introduces a fast path that silently alters edge-case output, ANSI formatting, or boundary checks.</li>
+        <li>It buys 10% faster wall time by caching unbounded structures and inflating Peak RSS by 40% or more.</li>
+      </ol>
+      <p>
+        Asking an LLM to "be careful and do statistical benchmarking" fails because the same model generating the edit is grading its own work. <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> moves every grading decision outside the prompt into a single 1.6 MB Rust binary (<code>#![forbid(unsafe_code)]</code>, two direct dependencies: <code>serde</code> and <code>serde_json</code>) that speaks both CLI and stdio MCP.
+      </p>
+
+      <h2>1. Five mechanical gates, in order</h2>
+      <p>
+        Every candidate edit passes through the same sequence before <code>oa</code> allows <code>refs/oa/best</code> to advance:
+      </p>
+      <ul>
+        <li><code>oa profile</code> runs the matching native or runtime profiler first (<code>python:cProfile+tracemalloc</code> for scripts, <code>-m</code>, and inline <code>-c</code>; V8 <code>--cpu-prof</code> and <code>--heap-prof</code> for Node; <code>go test -cpuprofile/-memprofile</code> for Go; rootless Linux <code>perf</code> with ELF <code>file:line</code> snippets plus optional live <code>LD_PRELOAD</code> peak-live heap tracking via <code>--heap-track</code>; <code>/usr/bin/sample</code> on macOS).</li>
+        <li>Cheat Guard hashes every tracked test and benchmark file into <code>.oa/locks.json</code> on <code>oa init</code>. If any locked file changes by a single byte, <code>oa evaluate</code> aborts with <code>CheatBlocked</code>. <code>oa checkpoint --keep</code> also checks a full working-tree SHA-256 fingerprint so nothing can be sneaked in between evaluation and keeping.</li>
+        <li>Equivalence Gate compares exit code, stdout SHA-256, stderr, and any declared <code>--output-file</code> hashes against the baseline before timing starts (or runs a custom <code>--oracle</code> validator when outputs include timestamps or tolerances).</li>
+        <li>Interleaved A/B timing checks out <code>refs/oa/best</code> into a detached git shadow worktree under <code>.oa/worktrees/</code> (ignored via <code>.git/info/exclude</code>, never touching git history) and runs balanced <code>A-B</code> / <code>B-A</code> pairs back to back. Sequential runs like plain <code>hyperfine</code> let laptop boost clocks or background daemons skew one side; alternating pairs cancel monotonic drift.</li>
+        <li>Statistical and Pareto gating requires two-sided Mann-Whitney U <code>p &lt;= 0.01</code> and a 2,000-resample bootstrap 95% confidence interval lower bound above <code>--min-speedup</code> (default <code>1.03x</code>). Under <code>--metric pareto</code>, a wall-time speedup is automatically rejected if Peak RSS exceeds <code>--max-rss-regression</code> (default <code>1.05x</code>), and a memory cut is rejected if wall time regresses past <code>--max-wall-regression</code>.</li>
+      </ul>
+
+      <h2>2. Why live peak-heap attribution matters</h2>
+      <p>
+        Linux <code>perf page-faults</code> is useful with zero setup, but page faults only fire the first time a virtual page is touched. Once an allocator arena grows and reuses freed pages, page faults go quiet even while a hot path allocates gigabytes of temporary buffers.
+      </p>
+      <p>
+        Passing <code>--heap-track</code> to <code>oa profile</code> or <code>oa compare</code> compiles a small C <code>LD_PRELOAD</code> interposer on demand, tracks live bytes across <code>malloc</code>, <code>calloc</code>, <code>realloc</code>, and <code>free</code>, records the exact allocation call stacks sitting live at the peak high-water mark, and resolves addresses to project <code>file:line</code> via <code>addr2line</code>.
+      </p>
+      <p>
+        Running <code>oa compare --git main --check-output --heap-track</code> on <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> immediately exposed why <code>bat --style=plain</code> allocated over 1 MiB of live heap just to stream a file: eager compilation of 129 builtin <code>globset</code> regex DFAs on every startup and eager theme deserialization even when syntax highlighting was disabled. Replacing the 129 regex DFAs with compile-time <code>FastMatcher</code> and ASCII prefilters, lazily initializing themes with <code>OnceCell</code>, recycling line buffers, and buffering owned stdout writes (flushing per input file so I/O cycle detection stays intact) dropped plain/piped runtime from 11.49 ms to 3.90 ms (2.97x) and peak-live heap from 1,042.0 KiB to 117.7 KiB (-88.7%, with -94.3% total heap churn).
+      </p>
+
+      <h2>3. Real upstream PRs and what the guardrails rejected</h2>
+      <p>
+        Synthetic demos inside a tool's own repository prove very little. Below are real upstream pull requests measured with <code>oa</code> across Rust, C, C++20, and Python:
+      </p>
+
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Repository &amp; PR</th>
+              <th>Status</th>
+              <th>Wall (median)</th>
+              <th>Memory / Heap</th>
+              <th>Correctness check</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a></td>
+              <td>Merged (<code>v0.26.0</code>)</td>
+              <td>49.42 -&gt; 26.88 ms (1.80x)</td>
+              <td>Unchanged</td>
+              <td>Full suite + SHA-256</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557</a></td>
+              <td>Merged (4 commits)</td>
+              <td>1.04x to 1.16x per commit</td>
+              <td>-2.9% RSS</td>
+              <td>22/22 CI checks</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">AnyPS5 #28125</a></td>
+              <td>Approved (2 reviews)</td>
+              <td>617.3 -&gt; 122.6 ms (3.26x to 5.03x)</td>
+              <td>164.9 -&gt; 54.4 MiB (-67.0%)</td>
+              <td>36/36 CTests + exact ELF bytes</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">AnyPS5 #28223</a></td>
+              <td>Approved</td>
+              <td>109.66 -&gt; 63.87 ms (1.70x)</td>
+              <td>-0.3% to +1.3% RSS</td>
+              <td>472,032-vector differential oracle</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a></td>
+              <td>Open (CI green)</td>
+              <td>11.49 -&gt; 3.90 ms (2.97x plain), 1.70x full</td>
+              <td>-88.7% / -37.0% peak-live heap</td>
+              <td>503/503 cargo tests + 5-mode SHA-256</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a></td>
+              <td>Open (CI green)</td>
+              <td>1.56x default, 2.10x <code>-D</code>, 2.33x <code>-t</code></td>
+              <td>-56.6% to -72.6% Peak RSS</td>
+              <td>90/90 cargo tests + 16-flag SHA-256</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768</a></td>
+              <td>Open (CI green)</td>
+              <td>535.6 -&gt; 4.3 ms (124.36x)</td>
+              <td>-0.8% RSS</td>
+              <td>9/9 test suites + ASan/LSan/UBSan</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Equally telling are the patches that failed the gate or review. On <code>brave/adblock-rust</code> (already tuned to 3.05 IPC), <code>oa</code> rejected two real regressions and two noise edits, keeping only a modest 1.05x win (142.7 to 136.1 ms, <code>p = 0.0002</code>). On <code>Delgan/loguru #1557</code>, splitting the branch into per-commit benchmarks let four safe allocation cuts merge while dropping a fifth commit that replaced <code>_protected_lock()</code> with a custom context manager vulnerable to CPython asynchronous <code>KeyboardInterrupt</code> lock leaks. On <code>nodeca/js-yaml</code>, <code>oa</code> blocked a "plausible" edit that measured <code>p = 0.0404</code> against the <code>0.01</code> alpha gate.
+      </p>
+
+      <h2>4. What broke when I tested <code>oa</code> cold on unfamiliar repos</h2>
+      <p>
+        Before releasing <code>v0.10.0</code>, I ran <code>install.sh</code> inside an empty <code>HOME</code> directory against unfamiliar repositories (<code>pallets/itsdangerous</code>, <code>hukkin/tomli</code>, <code>dtolnay/semver</code>, <code>BurntSushi/same-file</code>, and <code>antirez/sds</code>) and logged every failure. That audit surfaced real defects that unit tests had missed:
+      </p>
+      <ul>
+        <li><code>oa benchgen</code> on <code>dtolnay/semver</code> ran <code>cargo bench --bench parse</code> three times from cold cache (97.24 seconds) and flagged Criterion's timing stdout as <code>non-deterministic</code>. Pre-building with <code>--no-run</code>, passing fast Criterion bounds, and switching benchmark runners to <code>--oracle "cargo test"</code> cut cold <code>benchgen</code> from 97.24s to 10.10s.</li>
+        <li>On <code>pallets/itsdangerous</code> (which uses <code>pytest</code> rather than <code>unittest</code>), <code>oa benchgen</code> had silently fallen back to hashing <code>dir(module)</code> in a loop when <code>pytest</code> was missing. In <code>v0.10.0</code>, that fallback is gone: if neither <code>pytest</code> (in <code>.venv</code> or <code>PATH</code>) nor <code>unittest</code> is runnable, <code>oa</code> fails cleanly and asks for a real workload.</li>
+        <li>Inline <code>oa profile "python3 -c '...'"</code> had skipped the Python profiler and fallen back to Linux <code>perf</code> showing <code>ld-linux-x86-64.so.2</code>. A quote-aware shell tokenizer now routes <code>-c</code> invocations straight into <code>cProfile + tracemalloc</code>.</li>
+        <li>Standard C Makefile repos like <code>antirez/sds</code> now detect C language files and built test binaries (<code>./sds-test</code>) automatically, and every leaked Rust <code>Option::Some(...)</code> formatting bug in stdout is fixed.</li>
+      </ul>
+
+      <h2>5. Reproduce any comparison in one command</h2>
+      <p>
+        You do not need an agent or a session to use <code>oa</code>. Comparing your working tree against <code>main</code> with balanced interleaved pairs, stdout SHA-256 verification, live peak-heap diffing, and a Markdown PR table is one command:
+      </p>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/alexander-src/oa/main/install.sh | sh
+oa demo
+
+oa compare --git main \
+  --build "cargo build --release" \
+  --bench "./target/release/my_cli input.dat" \
+  --pairs 15 --check-output --heap-track --markdown</code></pre>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li><code>oa</code> cannot invent algorithmic breakthroughs on already-tuned SIMD or assembly kernels; when hardware is saturated, expect small gains or noise rejections.</li>
+        <li>Equivalence checking is only as strong as your unit tests, output hashes, or <code>--oracle</code> script. Uncovered edge cases still need human code review, as the <code>loguru</code> lock hazard and <code>AnyPS5</code> ModRM boundary check showed.</li>
+        <li><code>--heap-track</code> is Linux-only, needs <code>cc</code> and <code>addr2line</code>, and intercepts dynamically linked libc allocators rather than static musl builds or custom embedded allocators.</li>
+        <li>Sub-15 ms commands are dominated by process-spawn jitter; wrap short functions in an inner loop of at least 30 to 50 ms before timing.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="perf-and-memory.html">Optimization log</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
