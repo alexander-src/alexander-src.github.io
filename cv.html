@@ -219,12 +219,21 @@
     }
 
     @media print {
-      @page { size: letter; margin: 0.45in 0.5in; }
-      body { background: #ffffff; font-size: 10.5pt; line-height: 1.38; }
+      @page { size: letter; margin: 0.38in 0.45in; }
+      html { font-size: 12px; }
+      body { background: #ffffff; font-size: 9pt; line-height: 1.28; }
       .toolbar { display: none !important; }
       .sheet { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; }
-      .cv-links a { text-decoration: none; }
-      .cv-section h2 { color: #161513; }
+      header.cv-header { padding-bottom: 7px; margin-bottom: 9px; }
+      .cv-name { font-size: 1.75rem; }
+      .cv-role { margin: 2px 0 4px; font-size: 0.9rem; }
+      section.cv-section { margin-bottom: 9px; }
+      .cv-section h2 { margin: 0 0 5px; padding-bottom: 2px; color: #161513; }
+      .entry { margin-bottom: 6px; }
+      .entry ul { margin: 3px 0 0; }
+      .entry li { margin-bottom: 2px; }
+      .skills-table td { padding: 1.5px 0; }
+      .cv-links a, .entry a { color: #161513; text-decoration: none; }
     }
   </style>
 </head>
@@ -311,6 +320,16 @@
             <li><code>convto</code> (~685 KB stripped): parallel Linux file-manager context menu and CLI converter with magic-byte sniffing, binary-search image/video shrinking, zip-slip-checked archive repacking, and native GTK4 shrink UI.</li>
           </ul>
         </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><code>computer-use</code>: Cross-platform native desktop automation MCP server</div>
+            <div class="entry-meta">Python / C (v2.7.0) &middot; github.com/alexander-src/computer-use</div>
+          </div>
+          <ul>
+            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS with 4.5 ms capture + JPEG, a non-blocking 120Hz cyan AI cursor preserving the physical mouse, 8-thread <code>tessdata_fast</code> local OCR, AT-SPI2/UIA/<code>AXUIElement</code> accessibility trees, off-screen background mode, and <code>install.sh</code>/<code>install.ps1</code> installers.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="cv-section">
@@ -348,11 +367,12 @@
       </section>
 
       <section class="cv-section">
-        <h2>Verification &amp; Quality</h2>
+        <h2>Verification &amp; Packaging</h2>
         <div class="entry">
           <ul>
             <li>Cross-check binary parsers and instruction decoders against live <code>g++</code> output, GNU <code>readelf</code>, and <code>objdump</code> rather than relying only on synthetic fixtures.</li>
             <li>Enforce <code>cargo fmt --check</code>, <code>clippy -D warnings</code>, byte-by-byte truncation fuzzing, and Linux/macOS/Windows CI on every commit.</li>
+            <li>Publish Homebrew formulas for <code>oa</code>, <code>isa-audit</code>, <code>bincompat</code>, and <code>convto</code> via <a href="https://github.com/alexander-src/homebrew-tap">github.com/alexander-src/homebrew-tap</a> (<code>brew install alexander-src/tap/...</code>).</li>
           </ul>
         </div>
       </section>

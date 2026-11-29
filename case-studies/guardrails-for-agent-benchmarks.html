@@ -163,7 +163,10 @@
       <p>
         You do not need an agent or a session to use <code>oa</code>. Comparing your working tree against <code>main</code> with balanced interleaved pairs, stdout SHA-256 verification, live peak-heap diffing, and a Markdown PR table is one command:
       </p>
-<pre><code>curl -fsSL https://raw.githubusercontent.com/alexander-src/oa/main/install.sh | sh
+<pre><code># Install via Homebrew or the release script:
+brew install alexander-src/tap/oa
+# or: curl -fsSL https://raw.githubusercontent.com/alexander-src/oa/main/install.sh | sh
+
 oa demo
 
 oa compare --git main \
