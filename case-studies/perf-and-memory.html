@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Profile-guided CPU and peak RSS optimization, Alexander (alexander-src)</title>
+  <meta name="description" content="How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.">
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=3">
+  <script src="../assets/profile.js?v=3" defer></script>
+  <script src="../assets/main.js?v=3" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Profile-guided CPU and peak RSS optimization in real codebases</h1>
+      <p class="article-meta">
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa (v0.9.0)</a> and upstream performance PRs
+      </p>
+
+      <p>
+        Performance pull requests fail in two predictable ways: the author optimizes code that was never on the critical path, or the benchmark runs sequentially on a noisy machine and reports a speedup that disappears under thermal drift or breaks edge-case behavior.
+      </p>
+      <p>
+        I built <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> to enforce a stricter loop across Rust, C, C++20, and Python repositories: profile CPU and live heap first, test every candidate edit in balanced interleaved A/B pairs (<code>ABBA</code>) with bootstrap 95% confidence intervals and Mann-Whitney U p-values, verify bit-identical SHA-256 stdout across option matrices, and run upstream unit tests plus sanitizers or differential fuzzing before keeping any change.
+      </p>
+
+      <h2>1. Cutting Peak RSS by 56.6% to 72.6% in <code>bootandy/dust</code></h2>
+      <p>
+        Walking <code>/usr/share</code> (205,521 files, 8,532 directories) in <a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a> took 42.5 ms and peaked at 67.2 MiB of resident memory. Profiling and heap inspection pointed to three allocations scaling linearly with total file count rather than output tree size:
+      </p>
+      <ul>
+        <li><code>walk.rs</code> materialized a full <code>Node</code> with a heap-allocated <code>PathBuf</code> for every file in every directory even when <code>-D</code> (directories only) or default display limits could never render non-top-k leaf files.</li>
+        <li>Every file inserted its <code>(inode, device)</code> pair into a global deduplication set, even though single-link files (<code>nlink == 1</code>) cannot be hardlinks on Unix filesystems.</li>
+        <li>Repeated metadata checks re-inspected file types instead of caching a compact <code>NodeKind</code> flag during traversal.</li>
+      </ul>
+      <p>
+        Folding non-top-k files directly into parent byte counters, skipping inode tracking when <code>nlink == 1</code>, and caching <code>NodeKind</code> dropped Peak RSS from 67.2 MiB to 29.1 MiB (-56.6% default) and from 60.2 MiB to 16.5 MiB (-72.6% with <code>-D</code>), while cutting wall time by 1.56x (default), 2.10x (<code>-D</code>), and 2.33x (<code>-t</code>). All 90 cargo tests pass and stdout SHA-256 matches identically across 16 CLI flag combinations.
+      </p>
+
+      <h2>2. Removing O(N*M) array subtraction in <code>jqlang/jq</code></h2>
+      <p>
+        In <a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768</a>, profiling <code>$a - $b</code> on large JSON arrays showed almost all CPU time inside <code>binop_minus</code>'s nested loop calling <code>jv_equal</code> on every pair. Small arrays stay fast with linear scans, so replacing the general path unconditionally would regress tiny inputs.
+      </p>
+      <p>
+        Adding a gated open-addressed hash set over canonical <code>jv</code> hashes for larger subtractions preserved jq's exact JSON equality rules (including <code>-0.0 == 0.0</code>, NaN semantics, and <code>jv</code> reference counting) and sped up subtraction from 535.6 ms to 4.3 ms on numeric arrays (124.36x), 69.76x on strings, and 25.29x on objects, passing all 9 upstream test suites cleanly under ASan, LSan, and UBSan.
+      </p>
+
+      <h2>3. Streaming C++20 relinker passes and <code>consteval</code> x86-64 decoding</h2>
+      <p>
+        In <a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125</a> (approved), the AMD64-only instruction matcher previously decoded an entire binary into an intermediate vector before matching patterns. Streaming directly over decoded instructions and dispatching on opcode cut Peak RSS by 67.0% (164.9 MiB to 54.4 MiB) and sped up scanning 3.26x to 5.03x.
+      </p>
+      <p>
+        In <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28223</a>, replacing repeated branch chains in <code>X64InstructionDecoder</code> with 256-entry <code>consteval</code> lookup tables and a single-pass <code>DecodeInstruction()</code> sped up decoding a 3.9 MiB <code>.text</code> section (~9M instructions) by 1.43x (<code>Decode</code>) and 1.70x (<code>DecodeInstruction</code>). A 472,032-vector differential oracle against <code>main</code> found zero metadata mismatches and surfaced a latent XOP map-9 (<code>0x8F .. 0xF7</code>) check bug on <code>main</code>. During review, guarding fast-path ModRM reads strictly behind <code>hasModRm</code> eliminated speculative reads past single-byte opcodes like <code>0x90</code>, and adding the XOP map-9 fixture verified that reverting the decoder fails <code>decoder_length_tests</code>.
+      </p>
+
+      <h2>4. What review caught and rejected</h2>
+      <p>
+        Not every fast patch should land. In <a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a> (merged for <code>v0.26.0</code>), switching preprocessor transforms to <code>Cow&lt;'_, str&gt;</code> and adding a printable-ASCII printer fast path delivered 1.80x on wrapped output and 1.32x on <code>--show-all</code> with zero behavioral risk.
+      </p>
+      <p>
+        In <a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557</a> (merged), the maintainer asked to split the branch into individually benchmarked commits. Four commits landed (direct <code>datetime</code> construction with timezone caching in <code>aware_now</code>, <code>co_filename</code> caching, removing a <code>@contextmanager</code> generator in <code>_log</code>, and ISO/HMS formatter fast paths), while the fifth commit replacing <code>_protected_lock()</code> with a custom context manager class was dropped. In CPython, an asynchronous exception such as <code>KeyboardInterrupt</code> arriving between lock acquisition and <code>__enter__</code> returning can skip <code>__exit__</code> on custom context managers and leave a lock held. Isolating each commit let the safe 4/5 ship with 22/22 green checks instead of holding up or risking the whole change.
+      </p>
+
+      <h2>Measured results summary</h2>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>PR</th>
+              <th>Language</th>
+              <th>Wall time (median)</th>
+              <th>Peak RSS</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a></td>
+              <td>Rust</td>
+              <td>49.42 -> 26.88 ms (1.80x)</td>
+              <td>Unchanged</td>
+              <td>Merged (<code>v0.26.0</code>)</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557</a></td>
+              <td>Python</td>
+              <td>4 commits, 1.04x to 1.16x each</td>
+              <td>-2.9%</td>
+              <td>Merged</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a></td>
+              <td>Rust</td>
+              <td>1.56x (default), 2.10x (<code>-D</code>), 2.33x (<code>-t</code>)</td>
+              <td>-56.6% to -72.6%</td>
+              <td>Open</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768</a></td>
+              <td>C</td>
+              <td>535.6 -> 4.3 ms (124.36x)</td>
+              <td>-0.8%</td>
+              <td>Open</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">AnyPS5 #28125</a></td>
+              <td>C++20</td>
+              <td>617.3 -> 122.6 ms (3.26x to 5.03x)</td>
+              <td>164.9 -> 54.4 MiB (-67.0%)</td>
+              <td>Approved</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">AnyPS5 #28223</a></td>
+              <td>C++20</td>
+              <td>109.66 -> 63.87 ms (1.70x)</td>
+              <td>-0.3% to +1.3%</td>
+              <td>Open</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Full reproduction commands, profiler diff charts, and local showcases (including rejected dead ends and regression guards) are published in <a href="https://github.com/alexander-src/oa/blob/main/BENCHMARKS.md" target="_blank" rel="noopener noreferrer">oa/BENCHMARKS.md</a>.
+      </p>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="../cv.html">Printable CV</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

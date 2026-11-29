@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Alexander (alexander-src)</title>
-  <meta name="description" content="Low-level Linux tooling and binary analysis in Rust and C++20. Projects, technical notes, and CV.">
+  <meta name="description" content="Systems performance, Linux tooling, and binary analysis in Rust, C++20, C, and Python. Projects, technical notes, and CV.">
   <meta property="og:title" content="Alexander (alexander-src)">
-  <meta property="og:description" content="Low-level Linux tooling and binary analysis in Rust and C++20.">
+  <meta property="og:description" content="Systems performance, Linux tooling, and binary analysis in Rust, C++20, C, and Python.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://alexander-src.github.io/">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
@@ -38,7 +38,7 @@
       <section class="intro">
         <h1 data-profile-name>Alexander</h1>
         <p>
-          Building low-level Linux tooling and binary analysis utilities in Rust and C++20.
+          Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.
         </p>
         <p>
           <a href="cv.html">CV</a> &middot; <a href="https://github.com/alexander-src" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="mailto:alex.laros@proton.me">alex.laros@proton.me</a>
@@ -49,12 +49,30 @@
         <h2>Projects</h2>
 
         <div class="project-head">
-          <h3>isa-audit</h3>
-          <span class="project-meta">Rust, v0.2.0 (2026)</span>
+          <h3>oa</h3>
+          <span class="project-meta">Rust, v0.9.0 (2026)</span>
         </div>
 
         <p class="body-p">
-          Static x86-64 ELF64 instruction auditor written in safe Rust with zero dependencies. It scans executable ELF sections, decodes legacy, REX, VEX, and EVEX instructions, diffs builds for ISA regressions (<code>isa-audit diff --fail-on-regression</code>), and fails CI with exact addresses and symbol offsets when forbidden instructions slip into a binary.
+          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), and an MCP optimization loop for coding agents across Rust, C, C++20, Python, Go, and Node.
+        </p>
+        <p class="body-p">
+          Used to measure and gate upstream CPU and Peak RSS pull requests across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decoding).
+        </p>
+
+        <div class="project-links">
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
+          <a href="https://github.com/alexander-src/oa/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">v0.9.0 releases</a>
+          <a href="case-studies/perf-and-memory.html">Read the optimization write-up</a>
+        </div>
+
+        <div class="project-head" style="margin-top: 2rem;">
+          <h3>isa-audit</h3>
+          <span class="project-meta">Rust, v0.4.0 (2026)</span>
+        </div>
+
+        <p class="body-p">
+          Static x86-64 ELF64 instruction auditor written in safe Rust with zero dependencies. It scans executable ELF sections, decodes legacy, REX, VEX, and EVEX instructions, diffs builds for ISA regressions (<code>isa-audit diff --fail-on-regression</code>), emits Text, JSON, Markdown, or SARIF 2.1.0 reports, and fails CI with exact addresses and symbol offsets when forbidden instructions slip into a binary.
         </p>
         <p class="body-p">
           427 KB stripped binary. Decodes <code>/usr/bin/objdump</code> at 281.6 MiB/s (~70M instructions/sec) single-threaded with 0 recovery steps, verified against live <code>g++</code> compilations across x86-64 ISA flags (SSE, AVX, FMA3, AVX2, BMI, AES, SHA-NI, VAES, VPCLMULQDQ).
@@ -62,7 +80,7 @@
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.2.0" target="_blank" rel="noopener noreferrer">v0.2.0 releases</a>
+          <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">v0.4.0 releases</a>
           <a href="case-studies/isa-audit.html">Read the engineering write-up</a>
         </div>
 
@@ -97,6 +115,15 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
+              <h3><a href="case-studies/perf-and-memory.html">Profile-guided CPU and peak RSS optimization in real codebases</a></h3>
+              <span class="note-date">Nov 2026</span>
+            </div>
+            <p>
+              Cutting Peak RSS by 56.6% to 72.6% in <code>dust</code>, removing O(N*M) array subtraction in <code>jq</code> (124.4x), streaming relinker passes in <code>AnyPS5</code>, and what maintainer review caught in <code>loguru</code>.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
               <h3><a href="case-studies/isa-audit.html">Two real x86-64 and ELF bugs that synthetic unit tests missed</a></h3>
               <span class="note-date">Nov 2026</span>
             </div>
@@ -110,6 +137,60 @@
       <section class="section" id="oss">
         <h2>Open-source contributions</h2>
         <ul class="item-list">
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154: zero-copy <code>Cow&lt;'_, str&gt;</code> preprocessor and ASCII printer fast path</a></h3>
+              <span class="note-date">Merged Nov 2026 (v0.26.0)</span>
+            </div>
+            <p>
+              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> when unchanged, rewrote <code>replace_nonprintable</code> over <code>utf8_chunks()</code>, and added a printable-ASCII fast path in <code>InteractivePrinter::print_line</code>, achieving 1.80x on wrapped output (49.42 ms to 26.88 ms) and 1.32x on <code>--show-all</code> with bit-identical SHA-256 output.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557: reduce per-record allocations in <code>aware_now</code>, <code>_log</code>, and datetime formatters</a></h3>
+              <span class="note-date">Merged Nov 2026</span>
+            </div>
+            <p>
+              Split into individually benchmarked commits and landed 4 changes: direct <code>datetime</code> construction with timezone caching in <code>aware_now()</code>, <code>(basename, module)</code> caching per <code>co_filename</code>, direct <code>try/except</code> error handling in <code>_log()</code>, and fast ISO/HMS formatters (22/22 CI checks).
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664: fold non-top-k files, skip <code>nlink == 1</code> inode tracking, and cache <code>NodeKind</code></a></h3>
+              <span class="note-date">Open Nov 2026</span>
+            </div>
+            <p>
+              Cut Peak RSS on <code>/usr/share</code> (205,521 files, 8,532 dirs) from 67.2 MiB to 29.1 MiB (-56.6% default) and 60.2 MiB to 16.5 MiB (-72.6% with <code>-D</code>) while speeding up traversal 1.56x to 2.33x across 6 modes with 90/90 cargo tests and identical SHA-256 across 16 CLI flag combinations.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768: hash-set acceleration for large array subtraction in <code>binop_minus</code></a></h3>
+              <span class="note-date">Open Nov 2026</span>
+            </div>
+            <p>
+              Replaced O(N*M) nested <code>jv_equal</code> scans for large array subtractions with an open-addressed hash set preserving jq equality semantics, speeding up numeric arrays 124.36x (535.6 ms to 4.3 ms), strings 69.76x, and objects 25.29x with 9/9 test suites passing under ASan, LSan, and UBSan.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125 &amp; #28223: streaming AMD64 matcher and <code>consteval</code> x86-64 decoder</a></h3>
+              <span class="note-date">Approved / Open Nov 2026</span>
+            </div>
+            <p>
+              Streamed <code>Amd64OnlyInstructionMatcher</code> on opcode dispatch (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS 164.9 to 54.4 MiB, -67.0%) and replaced branch chains in <code>X64InstructionDecoder</code> with <code>consteval</code> tables and single-pass decoding (<a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>: 1.43x <code>Decode</code>, 1.70x <code>DecodeInstruction</code> over ~9M insns, verified on 472,032 differential vectors).
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301: precomputed byte/color lookup tables and 64 KiB batch rendering</a></h3>
+              <span class="note-date">Open Nov 2026</span>
+            </div>
+            <p>
+              Replaced per-line <code>Vec</code> clones, repeated color-slice comparisons, and ~90 per-line <code>write_all</code> calls with compact inline lookup tables and a reusable 64 KiB output buffer, achieving 3.3x on random binary data and 7.3x on ASCII text (<code>hyperfine</code>) with bit-identical SHA-256 output across all panels and color schemes.
+            </p>
+          </li>
           <li>
             <div class="note-row">
               <h3><a href="https://github.com/boykopovar/AnyPS5/pull/24889" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #24889 &amp; #26151: fast-scan C++ sources in <code>nid_names</code> and <code>env_reference</code></a></h3>
@@ -321,27 +402,33 @@
       </section>
 
       <section class="section" id="current">
-        <h2>In progress</h2>
+        <h2>More tools</h2>
         <ul class="item-list">
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.1.0" target="_blank" rel="noopener noreferrer">v0.1.0</a>)</h3>
-              <span class="note-date">Released Nov 2026</span>
+              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.2.0" target="_blank" rel="noopener noreferrer">v0.2.0</a>)</h3>
+              <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Static ELF64 scanner in safe Rust (549 KB stripped, zero dependencies) that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and binary hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries). Ships 8 Linux distro baselines (<code>--target</code>), build-to-build <code>diff</code> regression gating, and <code>--format text|json|markdown|sarif</code> (SARIF 2.1.0), verified against GNU <code>readelf</code> and live <code>gcc</code>/<code>g++</code> builds on Linux, macOS, and Windows CI.
+              Static ELF64 scanner in safe Rust (549 KB stripped, zero dependencies) that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and binary hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries). Ships 10 Linux distro baselines (<code>bincompat targets</code>), build-to-build <code>diff</code> regression gating, and <code>--format text|json|markdown|sarif</code> (SARIF 2.1.0), verified against GNU <code>readelf</code> and live <code>gcc</code>/<code>g++</code> builds on Linux, macOS, and Windows CI.
             </p>
           </li>
           <li>
-            <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a></h3>
+            <div class="note-row">
+              <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> (<a href="https://github.com/alexander-src/convto/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">v0.2.1</a>)</h3>
+              <span class="note-date">Rust (zero-dep)</span>
+            </div>
             <p>
-              Zero-dependency safe Rust (685 KB) Linux file-manager context menu ("Convert to" and "Shrink / Optimize...") and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Supports magic-byte format sniffing, binary-search image size targeting, two-pass exact-bitrate video shrinking, Ghostscript PDF shrinking, built-in JSON/YAML/TOML/CSV/TSV conversion, and zip-slip-checked archive repacking, plus a native GTK4 interactive shrink dialog.
+              Zero-dependency safe Rust (~685 KB) Linux file-manager context menu ("Convert to" and "Shrink / Optimize...") and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Supports magic-byte format sniffing, binary-search image size targeting, two-pass exact-bitrate video shrinking with automatic even-dimension alignment for <code>yuv420p</code>, Ghostscript PDF shrinking, built-in JSON/YAML/TOML/CSV/TSV conversion, and zip-slip-checked archive repacking.
             </p>
           </li>
           <li>
-            <h3>Upstream tooling</h3>
+            <div class="note-row">
+              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a></h3>
+              <span class="note-date">Python / C</span>
+            </div>
             <p>
-              Contributing shader, runtime, performance, and static-analysis fixes to <a href="https://github.com/R0Y00/Xbox2Windows" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows</a>, <a href="https://github.com/boykopovar/AnyPS5" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5</a>, <a href="https://github.com/m4b/goblin" target="_blank" rel="noopener noreferrer">m4b/goblin</a>, and <a href="https://github.com/oxc-project/oxc" target="_blank" rel="noopener noreferrer">oxc-project/oxc</a>.
+              Cross-platform native desktop automation MCP server (Linux, Windows, macOS) with ~5 ms screen capture, accessibility element trees (AT-SPI2, UIA, AXUIElement), local OCR fallback, and off-screen background execution.
             </p>
           </li>
         </ul>

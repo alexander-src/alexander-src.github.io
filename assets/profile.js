@@ -19,6 +19,20 @@ window.PORTFOLIO_PROFILE = {
    */
   mergedPullRequests: [
     {
+      repo: "sharkdp/bat",
+      prNumber: 4154,
+      title: "perf: avoid per-token/line allocations in preprocessor and printer hot paths",
+      url: "https://github.com/sharkdp/bat/pull/4154",
+      impact: "Switched expand_tabs, strip_ansi, and sanitize to Cow<'_, str>, rewrote replace_nonprintable over utf8_chunks(), and added a printable-ASCII printer fast path; 1.80x on wrapped output and 1.32x on --show-all with identical SHA-256 (merged for v0.26.0)."
+    },
+    {
+      repo: "Delgan/loguru",
+      prNumber: 1557,
+      title: "perf: reduce per-record allocations in _log, _datetime, and Handler.emit",
+      url: "https://github.com/Delgan/loguru/pull/1557",
+      impact: "Landed 4 individually benchmarked commits cutting per-record allocations in aware_now(), co_filename lookup, _log() error handling, and ISO/HMS datetime formatters (22/22 CI checks)."
+    },
+    {
       repo: "boykopovar/AnyPS5",
       prNumber: 24889,
       title: "perf(tools): scan non-code tokens and skip ignored scopes in nid_names",

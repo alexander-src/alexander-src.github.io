@@ -254,7 +254,7 @@
       <section class="cv-section">
         <h2>Summary</h2>
         <p class="cv-summary">
-          Systems programmer building zero-dependency Linux binary analysis tools in Rust and C++20, verified against GCC, GNU readelf, objdump, and byte-level fuzzing.
+          Systems and performance engineer working in Rust, C++20, C, and Python. Builds zero-dependency Linux binary analysis tools, profiling and benchmarking harnesses, and equivalence-gated CPU/memory optimizations verified against GCC, GNU readelf, objdump, sanitizers, and differential fuzzing.
         </p>
       </section>
 
@@ -263,15 +263,15 @@
         <table class="skills-table">
           <tr>
             <td>Languages</td>
-            <td>Rust, C++20, Python 3, TypeScript, JavaScript, HTML5, CSS3, Bash</td>
+            <td>Rust, C++20, C, Python 3, TypeScript, JavaScript, HLSL, Bash</td>
           </tr>
           <tr>
             <td>Systems &amp; Binaries</td>
-            <td>x86-64 ISA (SSE, AVX, AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512), ELF64 format, Linux toolchain, GCC, GNU readelf, objdump, CMake</td>
+            <td>x86-64 ISA (SSE, AVX, AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512), ELF64, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
           </tr>
           <tr>
             <td>Testing &amp; CI</td>
-            <td>Git, GitHub Actions (Linux/macOS/Windows CI), SARIF 2.1.0, JSON CLI tooling, truncation fuzzing, benchmarking</td>
+            <td>Git, GitHub Actions (Linux/macOS/Windows CI), SARIF 2.1.0, interleaved A/B benchmarking, differential fuzzing, truncation fuzzing</td>
           </tr>
         </table>
       </section>
@@ -281,37 +281,34 @@
 
         <div class="entry">
           <div class="entry-head">
+            <div class="entry-title"><code>oa</code>: Cross-language profiler, A/B benchmark harness &amp; MCP optimization loop</div>
+            <div class="entry-meta">Rust (v0.9.0) &middot; github.com/alexander-src/oa</div>
+          </div>
+          <ul>
+            <li>Built a cross-language performance engineering CLI and MCP server combining Linux <code>perf</code>/stack profiling, balanced interleaved A/B benchmarking (bootstrap 95% CIs, Mann-Whitney U p-values), SHA-256 stdout equivalence gating, live Linux peak-heap diffing (<code>--heap-track</code>), and diverging SVG profile diffs.</li>
+            <li>Validated against real upstream repositories across Rust, C, C++20, and Python, backing merged and active PRs in <code>sharkdp/bat</code> (1.80x), <code>Delgan/loguru</code> (4 commits merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decode).</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
             <div class="entry-title"><code>isa-audit</code>: x86-64 ELF64 binary ISA feature auditor and CI gate</div>
-            <div class="entry-meta">Rust (Zero deps) &middot; github.com/alexander-src/isa-audit</div>
+            <div class="entry-meta">Rust (Zero deps, v0.4.0) &middot; github.com/alexander-src/isa-audit</div>
           </div>
-          <div class="entry-sub">Static binary verification CLI for catching accidental SIGILL instructions in portable builds and relinkers</div>
           <ul>
-            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> ELF64 parser and x86-64 decoder supporting legacy, REX, VEX2, VEX3, and EVEX encodings with <code>STT_FUNC</code> boundary resynchronization and a 427 KB stripped binary footprint.</li>
-            <li>Measured 281.6 MiB/s (70.1M instructions/sec) single-threaded decode throughput with 0 recovery steps on real Linux binaries (<code>/usr/bin/objdump</code>, <code>/usr/bin/ls</code>, and self-hosted release builds).</li>
-            <li>Wrote a deterministic test suite compiling 6 live C++ ISA kernels with <code>g++ -O2</code> plus byte-by-byte ELF truncation fuzzing, catching and fixing two real defects: <code>ET_REL</code> <code>st_value == 0</code> symbol drops and baseline <code>tzcnt</code> (<code>rep bsf</code>) false positives.</li>
-            <li>Implemented target profile checks (<code>x86-64-v1..v4</code>, <code>avx-no-fma</code>), build-to-build regression diffing (<code>isa-audit diff --fail-on-regression</code>), semantic exit codes, RFC 8259 JSON, and GitHub Code Scanning SARIF 2.1.0 output with automated Linux, macOS, and Windows GitHub Releases (<code>v0.2.0</code>).</li>
+            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> ELF64 parser and x86-64 decoder (427 KB stripped) supporting legacy, REX, VEX2, VEX3, and EVEX encodings with <code>STT_FUNC</code> resynchronization, decoding <code>/usr/bin/objdump</code> at 281.6 MiB/s (70.1M insns/s) with 0 recovery steps.</li>
+            <li>Verified against 6 live <code>g++ -O2</code> ISA kernels and byte-by-byte ELF truncation fuzzing, catching real <code>ET_REL</code> <code>st_value == 0</code> symbol drops and baseline <code>tzcnt</code> (<code>rep bsf</code>) false positives; ships target gates (<code>x86-64-v1..v4</code>, <code>avx-no-fma</code>), <code>diff --fail-on-regression</code>, and Text/JSON/Markdown/SARIF 2.1.0 output.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>bincompat</code>: ELF64 Linux binary portability and hardening CI gate</div>
-            <div class="entry-meta">Rust (Zero deps) &middot; github.com/alexander-src/bincompat (v0.1.0)</div>
+            <div class="entry-title"><code>bincompat</code> &amp; <code>convto</code>: Zero-dependency Rust Linux binary and CLI utilities</div>
+            <div class="entry-meta">Rust (Zero deps, v0.2.0 / v0.2.1) &middot; github.com/alexander-src</div>
           </div>
           <ul>
-            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> ELF64 parser (549 KB stripped binary) joining <code>.dynsym</code>, <code>.gnu.version</code> (hidden-bit masked), and cycle-checked <code>.gnu.version_r</code> chains to attribute exact offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols and <code>GLIBC_ABI_DT_RELR</code> tags, plus <code>PIE</code>, <code>RELRO</code>, <code>NX</code>, and stack-canary hardening gates.</li>
-            <li>Shipped <code>v0.1.0</code> with 8 built-in Linux distro baselines (<code>--target</code>), build-to-build regression diffing (<code>bincompat diff</code>), and hand-rolled RFC 8259 JSON, Markdown, and SARIF 2.1.0 output, verified against GNU <code>readelf</code>, live <code>gcc</code>/<code>g++</code> builds, synthetic LE/BE ELF64 fixtures, and byte-by-byte truncation fuzzing on Linux, macOS, and Windows CI.</li>
-          </ul>
-        </div>
-
-        <div class="entry">
-          <div class="entry-head">
-            <div class="entry-title"><code>alexander-src.github.io</code>: Engineering portfolio, write-ups, and printable CV</div>
-            <div class="entry-meta">HTML5, CSS3, JS &middot; alexander-src.github.io</div>
-          </div>
-          <ul>
-            <li>Designed a focused single-column static portfolio with WCAG-verified light and dark themes, a browser-based interactive x86-64 instruction byte decoder, and a print-ready 1-page ATS CV.</li>
-            <li>Added a Python verification script validating HTML landmarks, local links, security attributes, and copy hygiene before automated GitHub Pages deployment.</li>
+            <li><code>bincompat</code> (549 KB stripped): parses <code>.dynsym</code>, <code>.gnu.version</code>, and cycle-checked <code>.gnu.version_r</code> chains to report offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and <code>PIE</code>/<code>RELRO</code>/<code>NX</code>/canary hardening across 10 Linux distro baselines with SARIF 2.1.0 output.</li>
+            <li><code>convto</code> (~685 KB stripped): parallel Linux file-manager context menu and CLI converter with magic-byte sniffing, binary-search image/video shrinking, zip-slip-checked archive repacking, and native GTK4 shrink UI.</li>
           </ul>
         </div>
       </section>
@@ -320,22 +317,32 @@
         <h2>Open-Source Contributions</h2>
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>R0Y00/Xbox2Windows</code>: D3D12.X Runtime, DXIL Signing, RDNA 2 Lowering &amp; PE Tooling (17 merged PRs: <a href="https://github.com/R0Y00/Xbox2Windows/pull/840">#840</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/306">#306</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/308">#308</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/310">#310</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/227">#227</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/235">#235</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/231">#231</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/192">#192</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/131">#131</a>)</div>
-            <div class="entry-meta">C++17, D3D12, DXIL, RDNA 2, Python &middot; Nov 2026</div>
+            <div class="entry-title">Upstream Systems &amp; Performance PRs: <code>sharkdp/bat</code> (<a href="https://github.com/sharkdp/bat/pull/4154">#4154</a>, merged), <code>Delgan/loguru</code> (<a href="https://github.com/Delgan/loguru/pull/1557">#1557</a>, merged), <code>bootandy/dust</code> (<a href="https://github.com/bootandy/dust/pull/664">#664</a>), <code>jqlang/jq</code> (<a href="https://github.com/jqlang/jq/pull/3768">#3768</a>)</div>
+            <div class="entry-meta">Rust, C, Python &middot; Nov 2026</div>
           </div>
           <ul>
-            <li>Built desktop <code>d3d12_xs.dll</code> (<a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>) resolving the remaining pre-executable root-signature imports, added in-place <code>dxil.dll</code> container re-signing plus WARP/hardware <code>CreateComputePipelineState</code> and dispatch readback checks (<a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>), and extended <code>compute_store_aot.py</code> to multi-store compute kernels (<a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>).</li>
-            <li>Lowered 63 gfx1013 RDNA 2 shader forms in <code>tools/pixel_aot.py</code> (including 24-bit integer multiplies in pure 32-bit HLSL in <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, VOP3 float-to-integer conversions with bitwise IEEE-754 <code>abs</code>/<code>neg</code> modifiers in <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, and SSA-proven floor/round-up conversions plus VOP1/VOP3 disassembly in <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>), synced <code>scan_unsupported_shaders.py</code> to eliminate 723 falsely unsupported instructions (<a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>), and hardened PE, DXContainer, RPF shader extraction, and coverage tooling across 5 earlier PRs.</li>
+            <li><code>sharkdp/bat #4154</code> (merged for <code>v0.26.0</code>): eliminated per-line/token allocations via <code>Cow&lt;'_, str&gt;</code> preprocessing and an ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>, identical SHA-256). <code>Delgan/loguru #1557</code> (merged): landed 4 individually benchmarked commits cutting per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (22/22 CI checks).</li>
+            <li>Active upstream performance PRs: <code>bootandy/dust #664</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x faster across 205k files, 90/90 tests) and <code>jqlang/jq #3768</code> (open-addressed hash set for <code>binop_minus</code>, 25.3x to 124.4x faster, 9/9 suites ASan/LSan/UBSan clean).</li>
           </ul>
         </div>
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>boykopovar/AnyPS5</code>: Merged CI &amp; Static-Analysis Performance Optimizations (13 merged PRs: <a href="https://github.com/boykopovar/AnyPS5/pull/24889">#24889</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/26151">#26151</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/26148">#26148</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/24623">#24623</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/24986">#24986</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25157">#25157</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25162">#25162</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25164">#25164</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25577">#25577</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25578">#25578</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25579">#25579</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25580">#25580</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/25581">#25581</a>)</div>
-            <div class="entry-meta">Python, C++20 Tooling &middot; Nov 2026</div>
+            <div class="entry-title"><code>R0Y00/Xbox2Windows</code>: D3D12.X Runtime, DXIL Signing, RDNA 2 Lowering &amp; PE Tooling (17 merged PRs: <a href="https://github.com/R0Y00/Xbox2Windows/pull/840">#840</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/306">#306</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/308">#308</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/310">#310</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/227">#227</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/235">#235</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/231">#231</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/192">#192</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/131">#131</a>)</div>
+            <div class="entry-meta">C++17, D3D12, DXIL, RDNA 2, Python &middot; Nov 2026</div>
           </div>
           <ul>
-            <li>Delivered 2.0x to 13x speedups across thirteen repository-wide C++ audit and CI tools (<code>env_reference.py</code> 50.56s to 3.92s and 5.79s to 1.31s, <code>check_conventions.py</code> 7.67x, <code>guest_pointer_audit.py</code> 7.0x, <code>nid_names.py</code> 6.11x, <code>debt_fold.py</code> 5.66x, <code>shader_scan.py</code> 5.20x, <code>export_gap.py</code> 4.67x, <code>check_test_registration.py</code> 4.60x, <code>package_headers.py</code> 3.51x, <code>debt_report.py</code> 2.66x, <code>test_public_headers.py</code> 2.33x, <code>progress.py</code> 2.02x).</li>
-            <li>Verified every optimization with SHA-256 byte-identical text/JSON/manifest outputs and 25,000 to 240,000 differential fuzz cases per tool with 0 mismatches.</li>
+            <li>Built desktop <code>d3d12_xs.dll</code> (<a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>) resolving pre-executable root-signature imports, added in-place <code>dxil.dll</code> container re-signing plus WARP/hardware <code>CreateComputePipelineState</code> and dispatch readback checks (<a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>), and extended <code>compute_store_aot.py</code> to multi-store compute kernels (<a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>).</li>
+            <li>Lowered 63 gfx1013 RDNA 2 shader forms in <code>tools/pixel_aot.py</code> (including 24-bit integer multiplies in pure 32-bit HLSL in <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, VOP3 float-to-integer conversions in <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, and SSA-proven floor/round-up conversions in <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>), eliminating 723 falsely unsupported instructions (<a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>).</li>
+          </ul>
+        </div>
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><code>boykopovar/AnyPS5</code>: Relinker Codegen &amp; CI Static-Analysis Optimizations (13 merged PRs + approved <a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, open <a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>)</div>
+            <div class="entry-meta">C++20, Python &middot; Nov 2026</div>
+          </div>
+          <ul>
+            <li>Delivered 2.0x to 13x speedups across thirteen merged repository-wide C++ audit and CI tools (<code>env_reference.py</code> 50.56s to 3.92s, <code>check_conventions.py</code> 7.67x, <code>guest_pointer_audit.py</code> 7.0x, <code>nid_names.py</code> 6.11x, <code>debt_fold.py</code> 5.66x, <code>shader_scan.py</code> 5.20x, <code>export_gap.py</code> 4.67x), each verified byte-identical by SHA-256 and 25,000 to 240,000 differential fuzz checks.</li>
+            <li>Rewrote C++20 relinker passes: streaming <code>Amd64OnlyInstructionMatcher</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS -67.0%) and <code>consteval</code> LUT single-pass <code>X64InstructionDecoder</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>: 1.43x to 1.70x over ~9M insns, 472k-vector differential oracle).</li>
           </ul>
         </div>
       </section>
