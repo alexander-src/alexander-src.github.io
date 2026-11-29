@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <id>https://alexander-src.github.io/</id>
+  <title>Alexander: Technical Write-Ups</title>
+  <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
+  <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
+  <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
+  <updated>2026-11-29T23:08:49Z</updated>
+  <author>
+    <name>Alexander</name>
+    <uri>https://alexander-src.github.io/</uri>
+  </author>
+
+  <entry>
+    <title>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them</title>
+    <link href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html" rel="alternate" type="text/html"/>
+    <id>https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html</id>
+    <published>2026-11-29T19:49:57Z</published>
+    <updated>2026-11-29T23:08:49Z</updated>
+    <summary>Four concrete ways coding agents game performance prompts, how oa v0.10.0 enforces SHA-256 test locks, ABBA interleaved A/B timing, and joint wall+RSS Pareto gating, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
+  </entry>
+
+  <entry>
+    <title>Profile-guided CPU and peak RSS optimization in real codebases</title>
+    <link href="https://alexander-src.github.io/case-studies/perf-and-memory.html" rel="alternate" type="text/html"/>
+    <id>https://alexander-src.github.io/case-studies/perf-and-memory.html</id>
+    <published>2026-11-29T10:34:46Z</published>
+    <updated>2026-11-29T23:08:49Z</updated>
+    <summary>How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.</summary>
+  </entry>
+
+  <entry>
+    <title>Two real x86-64 and ELF bugs that synthetic unit tests missed</title>
+    <link href="https://alexander-src.github.io/case-studies/isa-audit.html" rel="alternate" type="text/html"/>
+    <id>https://alexander-src.github.io/case-studies/isa-audit.html</id>
+    <published>2026-11-20T20:28:16Z</published>
+    <updated>2026-11-20T20:57:35Z</updated>
+    <summary>Architecture, live GCC ground-truth testing, and two real x86-64 and ELF bugs caught while building isa-audit in safe Rust.</summary>
+  </entry>
+</feed>

@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://alexander-src.github.io/sitemap.xml

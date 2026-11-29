@@ -632,3 +632,57 @@ code {
     animation-duration: 0.001ms !important;
   }
 }
+
+@media print {
+  :root,
+  [data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #f5f5f5;
+    --surface-hover: #f5f5f5;
+    --ink: #111111;
+    --ink-2: #222222;
+    --ink-muted: #444444;
+    --border: #d4d4d4;
+    --control-border: #666666;
+    --link: #111111;
+    --ok-fg: #14532d;
+    --ok-bg: #f0fdf4;
+    --block-fg: #7f1d1d;
+    --block-bg: #fef2f2;
+  }
+
+  body {
+    background-color: #ffffff;
+    color: #111111;
+  }
+
+  .skip-link,
+  .theme-btn,
+  .copy-btn,
+  .preset-row {
+    display: none !important;
+  }
+
+  .page {
+    max-width: none;
+    padding: 0;
+  }
+
+  a {
+    color: #111111;
+    text-decoration-color: #666666;
+  }
+
+  pre,
+  tr,
+  .entry {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  h2,
+  h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
