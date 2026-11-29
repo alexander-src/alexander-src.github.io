@@ -317,11 +317,11 @@
         <h2>Open-Source Contributions</h2>
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title">Upstream Systems &amp; Performance PRs: <code>sharkdp/bat</code> (<a href="https://github.com/sharkdp/bat/pull/4154">#4154</a>, merged), <code>Delgan/loguru</code> (<a href="https://github.com/Delgan/loguru/pull/1557">#1557</a>, merged), <code>bootandy/dust</code> (<a href="https://github.com/bootandy/dust/pull/664">#664</a>), <code>jqlang/jq</code> (<a href="https://github.com/jqlang/jq/pull/3768">#3768</a>)</div>
+            <div class="entry-title">Upstream Systems &amp; Performance PRs: <code>sharkdp/bat</code> (<a href="https://github.com/sharkdp/bat/pull/4154">#4154</a> merged, <a href="https://github.com/sharkdp/bat/pull/4165">#4165</a>), <code>Delgan/loguru</code> (<a href="https://github.com/Delgan/loguru/pull/1557">#1557</a> merged), <code>bootandy/dust</code> (<a href="https://github.com/bootandy/dust/pull/664">#664</a>), <code>jqlang/jq</code> (<a href="https://github.com/jqlang/jq/pull/3768">#3768</a>)</div>
             <div class="entry-meta">Rust, C, Python &middot; Nov 2026</div>
           </div>
           <ul>
-            <li><code>sharkdp/bat #4154</code> (merged for <code>v0.26.0</code>): eliminated per-line/token allocations via <code>Cow&lt;'_, str&gt;</code> preprocessing and an ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>, identical SHA-256). <code>Delgan/loguru #1557</code> (merged): landed 4 individually benchmarked commits cutting per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (22/22 CI checks).</li>
+            <li><code>sharkdp/bat #4154</code> (merged for <code>v0.26.0</code>): zero-copy <code>Cow&lt;'_, str&gt;</code> preprocessing and ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>); follow-up <code>#4165</code> adds compile-time syntax matchers/prefilters, lazy theme loading, and 64 KiB buffered output (2.97x plain/piped, -88.7% peak-live heap, 1.70x full style). <code>Delgan/loguru #1557</code> (merged): 4 benchmarked commits across <code>aware_now</code>, <code>_log</code>, and datetime formatters (22/22 CI checks).</li>
             <li>Active upstream performance PRs: <code>bootandy/dust #664</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x faster across 205k files, 90/90 tests) and <code>jqlang/jq #3768</code> (open-addressed hash set for <code>binop_minus</code>, 25.3x to 124.4x faster, 9/9 suites ASan/LSan/UBSan clean).</li>
           </ul>
         </div>
@@ -337,7 +337,7 @@
         </div>
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>boykopovar/AnyPS5</code>: Relinker Codegen &amp; CI Static-Analysis Optimizations (13 merged PRs + approved <a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, open <a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>)</div>
+            <div class="entry-title"><code>boykopovar/AnyPS5</code>: Relinker Codegen &amp; CI Static-Analysis Optimizations (13 merged PRs + approved <a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>)</div>
             <div class="entry-meta">C++20, Python &middot; Nov 2026</div>
           </div>
           <ul>

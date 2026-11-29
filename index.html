@@ -139,11 +139,11 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154: zero-copy <code>Cow&lt;'_, str&gt;</code> preprocessor and ASCII printer fast path</a></h3>
-              <span class="note-date">Merged Nov 2026 (v0.26.0)</span>
+              <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154 &amp; #4165: zero-copy preprocessor, compile-time syntax matchers, and buffered output</a></h3>
+              <span class="note-date">Merged / Open Nov 2026</span>
             </div>
             <p>
-              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> when unchanged, rewrote <code>replace_nonprintable</code> over <code>utf8_chunks()</code>, and added a printable-ASCII fast path in <code>InteractivePrinter::print_line</code>, achieving 1.80x on wrapped output (49.42 ms to 26.88 ms) and 1.32x on <code>--show-all</code> with bit-identical SHA-256 output.
+              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> with an ASCII printer fast path (<a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">#4154</a>, merged for <code>v0.26.0</code>: 1.80x wrapped output, 1.32x <code>--show-all</code>). Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">#4165</a> replaces eager compilation of 129 builtin regex DFAs with build-time fast matchers/prefilters, lazy theme loading, and 64 KiB buffered output: 2.97x plain/piped (-88.7% peak-live heap, -94.3% heap churn) and 1.70x full style (-37.0% peak-live heap) across 503 tests.
             </p>
           </li>
           <li>
@@ -176,10 +176,10 @@
           <li>
             <div class="note-row">
               <h3><a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125 &amp; #28223: streaming AMD64 matcher and <code>consteval</code> x86-64 decoder</a></h3>
-              <span class="note-date">Approved / Open Nov 2026</span>
+              <span class="note-date">Approved Nov 2026</span>
             </div>
             <p>
-              Streamed <code>Amd64OnlyInstructionMatcher</code> on opcode dispatch (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS 164.9 to 54.4 MiB, -67.0%) and replaced branch chains in <code>X64InstructionDecoder</code> with <code>consteval</code> tables and single-pass decoding (<a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>: 1.43x <code>Decode</code>, 1.70x <code>DecodeInstruction</code> over ~9M insns, verified on 472,032 differential vectors).
+              Streamed <code>Amd64OnlyInstructionMatcher</code> on opcode dispatch (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS 164.9 to 54.4 MiB, -67.0%) and replaced branch chains in <code>X64InstructionDecoder</code> with <code>consteval</code> tables and single-pass decoding (<a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>, approved: 1.43x <code>Decode</code>, 1.70x <code>DecodeInstruction</code> over ~9M insns, verified on 472,032 differential vectors).
             </p>
           </li>
           <li>
