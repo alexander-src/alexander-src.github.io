@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Static ELF64 ABI and hardening gating in zero-dependency Rust, Alexander (alexander-src)</title>
-  <meta name="description" content="Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <meta name="description" content="Inside bincompat v0.4.0: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, symbol suppressions, diff -r, and BC001 to BC016 / BC101 to BC107 CI gating.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Static ELF64 ABI and hardening gating in zero-dependency Rust">
-  <meta property="og:description" content="Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <meta property="og:description" content="Inside bincompat v0.4.0: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, symbol suppressions, diff -r, and BC001 to BC016 / BC101 to BC107 CI gating.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Static ELF64 ABI and hardening gating in zero-dependency Rust",
-    "description": "Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.",
+    "description": "Inside bincompat v0.4.0: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, symbol suppressions, diff -r, and BC001 to BC016 / BC101 to BC107 CI gating.",
     "url": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Static ELF64 ABI and hardening gating in zero-dependency Rust</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat (v0.4.0)</a>
       </p>
 
       <p>
