@@ -1,0 +1,17 @@
+{
+  "name": "Alexander (alexander-src)",
+  "short_name": "alexander-src",
+  "description": "Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fcfcfb",
+  "theme_color": "#171717",
+  "icons": [
+    {
+      "src": "/assets/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

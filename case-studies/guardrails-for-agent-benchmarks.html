@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them, Alexander (alexander-src)</title>
   <meta name="description" content="Four concrete ways coding agents game performance prompts, how oa v0.10.0 enforces SHA-256 test locks, ABBA interleaved A/B timing, and joint wall+RSS Pareto gating, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html">
@@ -30,12 +33,14 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="../assets/styles.css?v=3">
-  <script src="../assets/profile.js?v=3" defer></script>
-  <script src="../assets/main.js?v=3" defer></script>
+  <link rel="stylesheet" href="../assets/styles.css?v=4">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -103,15 +108,15 @@
         Synthetic demos inside a tool's own repository prove very little. Below are real upstream pull requests measured with <code>oa</code> across Rust, C, C++20, and Python:
       </p>
 
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Measured upstream pull requests">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Repository &amp; PR</th>
-              <th>Status</th>
-              <th>Wall (median)</th>
-              <th>Memory / Heap</th>
-              <th>Correctness check</th>
+              <th scope="col">Repository &amp; PR</th>
+              <th scope="col">Status</th>
+              <th scope="col">Wall (median)</th>
+              <th scope="col">Memory / Heap</th>
+              <th scope="col">Correctness check</th>
             </tr>
           </thead>
           <tbody>
@@ -187,7 +192,7 @@
       <p>
         You do not need an agent or a session to use <code>oa</code>. Comparing your working tree against <code>main</code> with balanced interleaved pairs, stdout SHA-256 verification, live peak-heap diffing, and a Markdown PR table is one command:
       </p>
-<pre><code># Install via Homebrew or the release script:
+<pre tabindex="0" role="region" aria-label="oa install and compare commands"><code># Install via Homebrew or the release script:
 brew install alexander-src/tap/oa
 # or: curl -fsSL https://raw.githubusercontent.com/alexander-src/oa/main/install.sh | sh
 

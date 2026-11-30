@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>isa-audit write-up, Alexander (alexander-src)</title>
   <meta name="description" content="Architecture, live GCC ground-truth testing, and two real x86-64 and ELF bugs caught while building isa-audit in safe Rust.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/isa-audit.html">
@@ -30,12 +33,14 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="../assets/styles.css?v=3">
-  <script src="../assets/profile.js?v=3" defer></script>
-  <script src="../assets/main.js?v=3" defer></script>
+  <link rel="stylesheet" href="../assets/styles.css?v=4">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -89,7 +94,7 @@
       <p>
         Following standard opcode tables, the decoder initially mapped <code>F3 0F BC</code> (<code>tzcnt</code>) to BMI1. Auditing <code>isa-audit</code>'s own release binary caught the flaw immediately: it claimed a baseline <code>x86-64-v1</code> Rust binary required <code>x86-64-v3</code> because of 26 BMI1 instructions. Inspecting address <code>0x36574</code> in <code>objdump -d</code> showed why:
       </p>
-      <pre><code>36570: 85 c0          test   %eax,%eax
+      <pre tabindex="0" role="region" aria-label="objdump disassembly of baseline tzcnt"><code>36570: 85 c0          test   %eax,%eax
 36572: 74 0e          je     36582
 36574: f3 0f bc c0    tzcnt  %eax,%eax   ; executes as rep bsf on pre-BMI1 CPUs</code></pre>
       <p>
@@ -100,15 +105,15 @@
       <p>
         Single-threaded release build measured over 100 iterations on Linux x86-64:
       </p>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="isa-audit single-threaded decode benchmarks">
         <table class="data-table">
           <thead>
             <tr>
-              <th>Binary</th>
-              <th>Executable bytes</th>
-              <th>Instructions</th>
-              <th>Recovery steps</th>
-              <th>Throughput</th>
+              <th scope="col">Binary</th>
+              <th scope="col">Executable bytes</th>
+              <th scope="col">Instructions</th>
+              <th scope="col">Recovery steps</th>
+              <th scope="col">Throughput</th>
             </tr>
           </thead>
           <tbody>

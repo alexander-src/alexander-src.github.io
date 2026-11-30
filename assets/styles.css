@@ -5,6 +5,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --bg: #fcfcfb;
   --surface: #f4f4f1;
   --surface-hover: #eaeae5;
@@ -28,6 +29,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --bg: #111111;
   --surface: #1a1a1a;
   --surface-hover: #242424;
@@ -95,10 +97,21 @@ a:hover {
 
 a:focus-visible,
 button:focus-visible,
-input:focus-visible {
+input:focus-visible,
+.table-scroll:focus-visible,
+.article pre:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
   border-radius: 3px;
+}
+
+main[id],
+section[id],
+h2[id],
+h3[id],
+.article h2,
+.article h3 {
+  scroll-margin-top: 24px;
 }
 
 .skip-link {
@@ -174,6 +187,11 @@ input:focus-visible {
   color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.site-nav a[aria-current="page"] {
+  color: var(--ink);
+  font-weight: 500;
 }
 
 .theme-btn {
