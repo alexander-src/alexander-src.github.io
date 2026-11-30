@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust, Alexander (alexander-src)</title>
+  <meta name="description" content="Inside convto's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 7 subcommands, pure-Rust binary header probes, fuzz-caught parser fixes, and oa-verified 62.14x speedups.">
+  <link rel="canonical" href="https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html">
+  <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
+  <meta property="og:title" content="Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust">
+  <meta property="og:description" content="Inside convto's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 7 subcommands, pure-Rust binary header probes, fuzz-caught parser fixes, and oa-verified 62.14x speedups.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust",
+    "description": "Inside convto's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 7 subcommands, pure-Rust binary header probes, fuzz-caught parser fixes, and oa-verified 62.14x speedups.",
+    "url": "https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html",
+    "mainEntityOfPage": "https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html",
+    "datePublished": "2026-11-30",
+    "dateModified": "2026-11-30",
+    "author": {
+      "@type": "Person",
+      "name": "Alexander",
+      "alternateName": "alexander-src",
+      "url": "https://alexander-src.github.io/"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=14">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust</h1>
+      <p class="article-meta">
+        November 2026 &middot; Architecture write-up for <a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> (1.2 MB stripped Rust binary, zero external crates, <code>#![forbid(unsafe_code)]</code>)
+      </p>
+
+      <p>
+        Shell scripts and CI pipelines spend an unreasonable amount of glue converting config files and inspecting artifacts. A single repository often installs <code>jq</code> for JSON, <code>yq</code> for YAML, a Python one-liner for TOML, INI, CSV, or XML, <code>file</code> for executables, <code>sqlite3</code> for database headers, and <code>ffprobe</code> just to read image dimensions. Each tool carries its own flag dialect, exit codes, and version drift across developer laptops and minimal Linux containers.
+      </p>
+      <p>
+        <a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> started as a Linux file-manager context menu wrapper around media converters, then grew an internal pure-Rust structured-data and header-probing engine. Compiled with <code>opt-level = "s"</code>, LTO, <code>strip = true</code>, and zero <code>[dependencies]</code> in <code>Cargo.toml</code> (MSRV 1.80, <code>#![forbid(unsafe_code)]</code>), the entire binary weighs 1,196,656 bytes (1.2 MB) and handles all structured formats and binary header inspection without spawning a subprocess. You can test the structured-data converter, path query, and semantic diff engine directly in the <a href="../index.html#convto-sim">browser playground</a>.
+      </p>
+
+      <figure class="article-figure arch-figure">
+        <svg class="arch-svg" viewBox="0 0 760 228" role="img" aria-labelledby="convto-arch-title convto-arch-desc">
+          <title id="convto-arch-title">convto zero-dependency structured data and binary header probe pipeline</title>
+          <desc id="convto-arch-desc">Nine structured data formats parse into a shared ordered Value IR with 128-level depth guards and 64 KiB streaming emission to power seven subcommands, while a two-stage 4 KiB stack header probe inspects binary containers, media, databases, and executables without subprocesses.</desc>
+
+          <rect class="arch-box" x="10" y="14" width="188" height="58" rx="6"></rect>
+          <text class="arch-title" x="104" y="36" text-anchor="middle">9 Structured Formats</text>
+          <text class="arch-sub" x="104" y="54" text-anchor="middle">JSON/L, YAML, TOML, INI, ENV, XML, CSV/TSV</text>
+
+          <rect class="arch-box" x="10" y="86" width="188" height="58" rx="6"></rect>
+          <text class="arch-title" x="104" y="108" text-anchor="middle">Containers &amp; DBs</text>
+          <text class="arch-sub" x="104" y="126" text-anchor="middle">TAR, ZIP64, GZIP, MP4, SQLite 3, Fonts</text>
+
+          <rect class="arch-box" x="10" y="158" width="188" height="58" rx="6"></rect>
+          <text class="arch-title" x="104" y="180" text-anchor="middle">Media &amp; Executables</text>
+          <text class="arch-sub" x="104" y="198" text-anchor="middle">Images, Audio, PDF, ELF, Mach-O, PE32+</text>
+
+          <line class="arch-line" x1="198" y1="43" x2="246" y2="62"></line>
+          <line class="arch-line" x1="198" y1="115" x2="246" y2="156"></line>
+          <line class="arch-line" x1="198" y1="187" x2="246" y2="174"></line>
+
+          <rect class="arch-box-accent" x="246" y="14" width="224" height="96" rx="6"></rect>
+          <text class="arch-title" x="358" y="38" text-anchor="middle">Unified Value IR (src/data.rs)</text>
+          <text class="arch-mono" x="358" y="58" text-anchor="middle">Object(Vec&lt;(String, Value)&gt;)</text>
+          <text class="arch-sub" x="358" y="76" text-anchor="middle">MAX_NESTING_DEPTH = 128</text>
+          <text class="arch-sub" x="358" y="94" text-anchor="middle">OutBuf::streaming (64 KiB)</text>
+
+          <rect class="arch-box" x="246" y="126" width="224" height="90" rx="6"></rect>
+          <text class="arch-title" x="358" y="150" text-anchor="middle">Header Probe (src/info.rs)</text>
+          <text class="arch-mono" x="358" y="170" text-anchor="middle">4 KiB stack -&gt; 256 KiB</text>
+          <text class="arch-sub" x="358" y="188" text-anchor="middle">Single fs::metadata() + seek</text>
+          <text class="arch-sub" x="358" y="204" text-anchor="middle">Zero external subprocesses</text>
+
+          <line class="arch-line" x1="470" y1="62" x2="516" y2="62"></line>
+          <line class="arch-line" x1="470" y1="171" x2="516" y2="171"></line>
+
+          <rect class="arch-box" x="516" y="14" width="234" height="96" rx="6"></rect>
+          <text class="arch-title" x="633" y="38" text-anchor="middle">7 Data Subcommands</text>
+          <text class="arch-sub" x="633" y="58" text-anchor="middle">to, query, diff, merge</text>
+          <text class="arch-sub" x="633" y="76" text-anchor="middle">validate, fmt, stats</text>
+          <text class="arch-sub" x="633" y="94" text-anchor="middle">Atomic temp + sync + rename</text>
+
+          <rect class="arch-box" x="516" y="126" width="234" height="90" rx="6"></rect>
+          <text class="arch-title" x="633" y="150" text-anchor="middle">convto info</text>
+          <text class="arch-sub" x="633" y="170" text-anchor="middle">Dimensions, EXIF, codecs, pages</text>
+          <text class="arch-sub" x="633" y="188" text-anchor="middle">TAR/ZIP/SQLite/ELF/Mach-O/PE</text>
+          <text class="arch-sub" x="633" y="204" text-anchor="middle">Text or NDJSON (--json)</text>
+        </svg>
+        <figcaption>
+          Two zero-dependency subsystems inside one 1.2 MB binary: a single <code>Value</code> IR serving 9 formats across 7 commands, and a two-stage header prober serving <code>convto info</code>.
+        </figcaption>
+      </figure>
+
+      <h2>1. One ordered IR across nine structured formats and seven commands</h2>
+      <p>
+        Every structured-data parser in <code>src/data.rs</code> produces the same seven-variant enum: <code>Null</code>, <code>Bool(bool)</code>, <code>Int(i64)</code>, <code>Float(f64)</code>, <code>Str(String)</code>, <code>Array(Vec&lt;Value&gt;)</code>, and <code>Object(Vec&lt;(String, Value)&gt;)</code>. Storing objects as a key-value vector rather than a hash map keeps original field ordering deterministic across round-trips, while <code>--sort-keys</code> applies recursive alphabetical ordering only when requested.
+      </p>
+      <p>
+        Sharing one representation across <code>JSON</code>, <code>JSONL</code>/<code>NDJSON</code>, <code>YAML</code>, <code>TOML</code>, <code>INI</code>, <code>ENV</code>, <code>XML</code>, <code>CSV</code>, and <code>TSV</code> means adding a format immediately unlocks all seven subcommands: cross-format conversion (<code>to</code>), dotted/bracket/wildcard path evaluation (<code>query</code>), semantic order-insensitive comparison (<code>diff</code>), left-to-right recursive overlay merging (<code>merge</code>, with <code>--array-strategy replace|append|unique</code>), syntax verification (<code>validate</code>), canonical formatting (<code>fmt</code>), and schema/numeric summaries (<code>stats</code>).
+      </p>
+      <p>
+        Real format semantics still require careful boundaries at the IR edges:
+      </p>
+      <ul>
+        <li><code>ENV</code> parses <code>KEY=VALUE</code> and <code>export KEY=VALUE</code>, preserves unquoted <code>#hex</code> values while stripping inline comments, and flattens nested objects with <code>_</code> on output while rejecting non-object roots and flattened key collisions.</li>
+        <li><code>XML</code> maps element attributes to <code>@attr</code> keys, preserves mixed and attributed content under <code>#text</code>, promotes repeated sibling tags to arrays, decodes XML 1.0 predefined entities plus decimal and hexadecimal character references, and enforces exact closing-tag matching.</li>
+        <li><code>convto stats</code> infers column types across heterogeneous documents (including automatic numeric, boolean, and null detection inside string-typed CSV and TSV cells), bounds distinct-value tracking at <code>MAX_UNIQUE_TRACKED = 100_000</code> so high-cardinality columns cannot exhaust memory, and computes <code>min</code>, <code>max</code>, Kahan-summed <code>mean</code>, and <code>median</code>.</li>
+      </ul>
+
+      <h2>2. Parser hardening, a fuzz-caught XML bug, and atomic formatting</h2>
+      <p>
+        Hand-written parsers only hold up if adversarial inputs are treated as first-class test cases. Every recursive parser in <code>src/data.rs</code> enforces <code>const MAX_NESTING_DEPTH: usize = 128</code> across JSON arrays and objects, YAML block and flow structures, TOML inline and dotted tables, INI dotted sections, and XML element trees. In <code>tests/parser_fuzz.rs</code>, deterministic Xorshift64 harnesses feed 1,500 adversarial syntax-soup strings, 1,000 arbitrary UTF-8 strings, and 129-to-512-level nesting bombs through every parser and through <code>parse_query_path</code>, asserting clean errors with zero panics.
+      </p>
+      <p>
+        XML adds a classic parser hazard: internal <code>&lt;!DOCTYPE&gt;</code> subsets can define recursive entity expansions (Billion Laughs) or external entities (XXE). In <code>src/data.rs</code>, <code>skip_doctype()</code> skips the declaration structurally without ever registering or expanding DTD entities. Deterministic fuzzing caught a real crash inside that skipper on its first run. Walking bytes one index at a time (<code>self.pos += 1</code>) allowed <code>self.pos</code> to land inside a multi-byte UTF-8 sequence before checking <code>self.rest().starts_with("&lt;!--")</code>, which sliced <code>&amp;str</code> on a non-character boundary and panicked. Checking the raw byte slice fixed it permanently:
+      </p>
+      <pre tabindex="0" role="region" aria-label="Byte-slice comment matching inside skip_doctype in src/data.rs"><code>} else if self.bytes[self.pos..].starts_with(b"&lt;!--") {
+    self.skip_comment()?;
+} else if b == b'[' &amp;&amp; !in_subset {
+    in_subset = true;
+    self.pos += 1;
+} else if b == b']' &amp;&amp; in_subset {
+    in_subset = false;
+    self.pos += 1;
+}</code></pre>
+      <p>
+        On the write path, both <code>convto merge -o</code> and <code>convto fmt</code> use <code>write_file_atomic()</code> in <code>src/merge.rs</code>. It opens a unique sibling temporary file (<code>.convto-merge-&lt;pid&gt;-&lt;seq&gt;.tmp</code>) guarded by a drop struct that unlinks on early error, writes the full payload, calls <code>file.sync_all()</code>, and commits with <code>fs::rename()</code>. Inside <code>format_file()</code> in <code>src/fmt_cmd.rs</code>, comparing <code>formatted.as_bytes() != original.as_bytes()</code> skips touching disk whenever a file is already canonical, preserving <code>mtime</code> for incremental builds while letting <code>convto fmt --check</code> fail CI with exit code 1 and <code>--diff</code> print bounded LCS unified diffs (capped at 250,000 DP cells).
+      </p>
+
+      <h2>3. Pure-Rust binary header probes with zero subprocesses</h2>
+      <p>
+        Inspecting hundreds of mixed files by spawning <code>file</code> or <code>ffprobe</code> per path spends most of its wall time in <code>fork</code> and <code>exec</code>. In <code>src/info.rs</code>, <code>inspect_file()</code> executes a single <code>fs::metadata()</code> call and reads the opening bytes into a 4 KiB stack array (<code>INITIAL_HEADER_PROBE_BYTES = 4096</code>), escalating up to 256 KiB only for formats that need a deeper scan (such as JPEG segments or PDF page markers) or seeking directly to container trailers.
+      </p>
+      <p>
+        Every probe validates bounds with checked arithmetic before indexing and runs under 4,000 deterministic fuzz inputs in <code>tests/parser_fuzz.rs</code> (2,000 random buffers plus 2,000 mutated real binary headers across 34 seeds):
+      </p>
+      <ul>
+        <li>Images, audio, and PDF: PNG, JPEG SOF0/1/2 plus <code>APP1</code> EXIF orientation, GIF, WebP (VP8, VP8L, VP8X), BMP, little/big-endian TIFF IFD0, ICO (mapping <code>0 =&gt; 256</code>), QOI, PSD, Netpbm (<code>P1</code>..<code>P6</code>), SVG, AVIF/HEIC <code>ispe</code> boxes, WAV, FLAC <code>STREAMINFO</code>, Ogg Opus/Vorbis, MP3 (skipping synchsafe ID3v2 tags), and PDF version/page counts.</li>
+        <li>Archives and containers: tail-seeking ZIP/ZIP64 EOCD and Central Directory (covering JAR, WHL, and EPUB), RFC 1952 GZIP headers and trailer <code>ISIZE</code>, box-seeking ISO BMFF MP4/MOV/M4A (<code>moov</code> -&gt; <code>mvhd</code> and <code>trak</code> -&gt; <code>tkhd</code>), SFNT/WOFF/WOFF2 fonts, and streaming <code>seek</code>-based <code>ustar</code>/GNU TAR (handling GNU base-256 sizes and 512-byte header checksum sniffing for misnamed files).</li>
+        <li>SQLite 3 and native executables: <code>probe_sqlite_info()</code> decodes the 100-byte SQLite header (mapping raw page size <code>1 -&gt; 65536</code>, detecting WAL vs rollback mode, text encoding, schema cookie, user version, and application ID). <code>probe_binary_exec_info()</code> identifies ELF32/ELF64, Mach-O 32/64-bit, Mach-O Universal Fat (disambiguating <code>0xCAFEBABE</code> from Java <code>.class</code> files by bounding <code>1 &lt;= nfat &lt;= 32</code> and validating every slice <code>cputype</code>), and PE32/PE32+/PE ROM including DOS stubs past 4 KiB.</li>
+      </ul>
+
+      <h2>4. The <code>oa</code>-verified 62x serializer and probe rewrite</h2>
+      <p>
+        Early versions of <code>src/data.rs</code> worked on small configs and fell apart on megabyte payloads. Profiling with <a href="dogfooding-oa-three-rust-tools.html">oa</a> in <a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a> pinned down three bottlenecks: <code>JsonParser::parse_string()</code> re-validated UTF-8 over remaining string slices in O(N^2) time, large JSON and YAML objects deduplicated keys via O(K^2) linear scans on every insertion, and <code>inspect_file()</code> issued three <code>stat()</code> calls plus a 256 KiB read per image.
+      </p>
+      <p>
+        Fixing them took targeted data-structure changes rather than unsafe tricks: bulk-slicing contiguous unescaped chunks from borrowed <code>&amp;str</code> in <code>parse_string()</code>, switching <code>ObjectBuilder</code> to a lazy <code>HashMap</code> index once an object reaches 16 keys, dropping the input <code>String</code> right after parsing inside <code>convert_data_to_writer_with_options()</code>, flushing serialized output through a 64 KiB <code>OutBuf::streaming</code> buffer, and adding zero-AST streaming paths for <code>csv</code>/<code>tsv -&gt; json</code>/<code>jsonl</code>. That streaming change came directly from <code>oa</code>'s Pareto gate rejecting an earlier <code>String::with_capacity(input.len())</code> draft over a +7.3% Peak RSS bump.
+      </p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="oa compare verified benchmarks for convto#21">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Workload (<code>--pin-core 0</code>)</th>
+              <th scope="col">Before -&gt; After</th>
+              <th scope="col">Speedup (95% CI, p)</th>
+              <th scope="col">Peak RSS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>json -&gt; toml</code> (592 KB)</td>
+              <td>1164.12 -&gt; 18.25 ms</td>
+              <td><strong>62.14x</strong> <code>[54.30x, 69.79x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+            </tr>
+            <tr>
+              <td><code>json -&gt; yaml</code> (592 KB)</td>
+              <td>1072.40 -&gt; 17.97 ms</td>
+              <td><strong>60.08x</strong> <code>[52.96x, 65.68x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+            </tr>
+            <tr>
+              <td><code>json -&gt; csv</code> (385 KB, 3k rows)</td>
+              <td>820.28 -&gt; 17.73 ms</td>
+              <td><strong>46.22x</strong> <code>[42.51x, 49.17x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+            </tr>
+            <tr>
+              <td>Large-object <code>json -&gt; yaml</code> (5k keys)</td>
+              <td>451.89 -&gt; 17.26 ms</td>
+              <td><strong>24.92x</strong> <code>[24.68x, 26.51x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+            </tr>
+            <tr>
+              <td><code>csv -&gt; json</code> (4.5 MB, 50k rows)</td>
+              <td>62.98 -&gt; 28.87 ms</td>
+              <td><strong>2.17x</strong>, <code>0.0001</code></td>
+              <td>66,104 -&gt; 23,000 KiB (<strong>-65.2%</strong>)</td>
+            </tr>
+            <tr>
+              <td><code>info -r --json</code> (1,000 images, 300 MB)</td>
+              <td>71.51 -&gt; 19.36 ms</td>
+              <td><strong>3.69x</strong> <code>[3.58x, 3.85x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Every run above used <code>oa compare --check-output --pairs 11 --warmup 2 --metric pareto --pin-core 0</code> with bit-for-bit identical output SHA-256 across all 7 benchmark workloads. The repository currently carries 152 Rust tests (120 unit tests plus 32 integration and fuzz tests) alongside the headless Python GUI suite.
+      </p>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>Structured data conversion is zero-dependency, while raster/video/audio transcoding and document conversion still delegate to installed system tools (ImageMagick, <code>ffmpeg</code>, LibreOffice, <code>pandoc</code>), checked up front by <code>convto doctor</code>.</li>
+        <li>XML parsing targets data-oriented XML 1.0 documents and skips <code>&lt;!DOCTYPE&gt;</code> declarations by design; documents that rely on DTD-defined custom entities or XML namespaces with prefix remapping are out of scope.</li>
+        <li>TOML and CSV/TSV cannot represent arbitrary heterogeneous JSON values without loss (for example, top-level arrays or <code>null</code> in TOML, or nested objects in flat tables); <code>convto</code> rejects incompatible shapes with explicit errors instead of silently dropping fields.</li>
+        <li><code>convto stats</code> caps distinct-value tracking at 100,000 unique entries per key to bound memory on multi-million-row datasets, reporting overflow explicitly rather than spilling to disk.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="../index.html#convto-sim">Data playground</a>
+          <a href="dogfooding-oa-three-rust-tools.html">Dogfooding oa</a>
+          <a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

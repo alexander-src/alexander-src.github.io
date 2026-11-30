@@ -5,11 +5,20 @@
   <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
   <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
-  <updated>2026-11-30T04:50:00Z</updated>
+  <updated>2026-11-30T05:20:00Z</updated>
   <author>
     <name>Alexander</name>
     <uri>https://alexander-src.github.io/</uri>
   </author>
+
+  <entry>
+    <title>Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust</title>
+    <link href="https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html" rel="alternate" type="text/html"/>
+    <id>https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html</id>
+    <published>2026-11-30T05:20:00Z</published>
+    <updated>2026-11-30T05:20:00Z</updated>
+    <summary>Inside convto's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 7 subcommands, pure-Rust binary header probes (TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML DOCTYPE UTF-8 fix, and oa-verified 62.14x speedups.</summary>
+  </entry>
 
   <entry>
     <title>Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures</title>
