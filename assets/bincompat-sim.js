@@ -1,7 +1,8 @@
 /**
  * Client-side bincompat v0.3.0 ELF64 compatibility and hardening policy simulator.
- * Mirrors bincompat's Rust src/version.rs, src/distro.rs, src/policy.rs, and src/report.rs
- * (BC001..BC012 rules, 14 glibc distro baselines + alpine/musl, Text/JSON/SARIF 2.1.0).
+ * Mirrors bincompat's Rust src/elf.rs, src/version.rs, src/distro.rs, src/policy.rs,
+ * and src/report.rs (BC001..BC016 rules, PT_GNU_PROPERTY CET/BTI/PAC/x86-64 ISA notes,
+ * symbol suppressions, 14 glibc distro baselines + alpine/musl, Text/JSON/SARIF 2.1.0).
  */
 (function () {
   "use strict";
@@ -10,6 +11,7 @@
   const TOOL_INFO_URI = "https://github.com/alexander-src/bincompat";
   const SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json";
   const U32_MAX = 4294967295;
+  const SAMPLE_SYMBOL_LIMIT = 6;
 
   const DISTRO_BASELINES = [
     {
@@ -236,16 +238,36 @@
       name: "ForbiddenTextrel",
       shortDescription: "Binary contains text relocations (DT_TEXTREL or DF_TEXTREL), requiring writable executable code at load time.",
     },
+    {
+      id: "BC013",
+      name: "MissingCet",
+      shortDescription: "x86-64 binary lacks Intel CET (IBT and SHSTK) GNU property flags.",
+    },
+    {
+      id: "BC014",
+      name: "MissingBti",
+      shortDescription: "AArch64 binary lacks ARM64 BTI GNU property flag.",
+    },
+    {
+      id: "BC015",
+      name: "MissingPac",
+      shortDescription: "AArch64 binary lacks ARM64 PAC GNU property flag.",
+    },
+    {
+      id: "BC016",
+      name: "X86IsaNoteExceeded",
+      shortDescription: "Binary GNU_PROPERTY_X86_ISA_1_NEEDED level exceeds the configured x86-64 ISA ceiling.",
+    },
   ];
 
   const PRESETS = [
     {
       id: "ubuntu24-cpp",
       label: "Ubuntu 24.04 C++ Release",
-      note: "glibc 2.38, GLIBCXX 3.4.32, DT_RELR, libssl.so.3",
+      note: "glibc 2.38, GLIBCXX 3.4.32, DT_RELR, libssl.so.3, CET IBT+SHSTK, x86-64-v3",
       path: "build/release/engine",
       elfType: "ET_DYN",
-      machine: "x86_64",
+      machine: "x86-64",
       isDynamic: true,
       interpreter: "/lib64/ld-linux-x86-64.so.2",
       needed: ["libc.so.6", "libstdc++.so.6", "libssl.so.3", "libm.so.6"],
@@ -277,14 +299,21 @@
         stackCanary: true,
         fortifySymbols: ["__memcpy_chk", "__snprintf_chk"],
       },
+      gnuProperties: {
+        cetIbt: true,
+        cetShstk: true,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: 0x7,
+      },
     },
     {
       id: "static-rust-musl",
       label: "Static-PIE Rust (musl)",
-      note: "Static PIE binary compatible with all glibc and Alpine targets",
+      note: "Static PIE binary (x86-64-v1) compatible with all glibc and Alpine targets",
       path: "target/x86_64-unknown-linux-musl/release/tool",
       elfType: "ET_DYN",
-      machine: "x86_64",
+      machine: "x86-64",
       isDynamic: false,
       interpreter: null,
       needed: [],
@@ -300,14 +329,21 @@
         stackCanary: true,
         fortifySymbols: [],
       },
+      gnuProperties: {
+        cetIbt: false,
+        cetShstk: false,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: 0x1,
+      },
     },
     {
       id: "legacy-unhardened",
       label: "Legacy Build (RPATH + Exec Stack + TEXTREL)",
-      note: "Non-PIE, partial RELRO, RWE stack, RPATH=., no canary, no fortify, DT_TEXTREL",
+      note: "Non-PIE, partial RELRO, RWE stack, RPATH=., no canary, no fortify, DT_TEXTREL, no CET",
       path: "dist/legacy_worker",
       elfType: "ET_EXEC",
-      machine: "x86_64",
+      machine: "x86-64",
       isDynamic: true,
       interpreter: "/lib64/ld-linux-x86-64.so.2",
       needed: ["libc.so.6", "libssl.so.1.1"],
@@ -329,14 +365,21 @@
         stackCanary: false,
         fortifySymbols: [],
       },
+      gnuProperties: {
+        cetIbt: false,
+        cetShstk: false,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: null,
+      },
     },
     {
       id: "manylinux-wheel",
       label: "manylinux_2_28 Wheel Extension",
-      note: "Portable Python C extension targeting glibc 2.28 (RHEL 8+)",
+      note: "Portable Python C extension targeting glibc 2.28 (RHEL 8+), CET IBT+SHSTK, x86-64-v2",
       path: "pkg/_native.cpython-312-x86_64-linux-gnu.so",
       elfType: "ET_DYN",
-      machine: "x86_64",
+      machine: "x86-64",
       isDynamic: true,
       interpreter: null,
       needed: ["libc.so.6", "libm.so.6"],
@@ -358,6 +401,13 @@
         stackCanary: true,
         fortifySymbols: ["__fprintf_chk", "__memmove_chk"],
       },
+      gnuProperties: {
+        cetIbt: true,
+        cetShstk: true,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: 0x3,
+      },
     },
     {
       id: "alpine-dynamic-musl",
@@ -365,7 +415,7 @@
       note: "Links ld-musl-x86_64.so.1; passes Alpine, fails glibc targets (BC008)",
       path: "usr/local/bin/edge-proxy",
       elfType: "ET_DYN",
-      machine: "x86_64",
+      machine: "x86-64",
       isDynamic: true,
       interpreter: "/lib/ld-musl-x86_64.so.1",
       needed: ["libc.musl-x86_64.so.1", "libcrypto.so.3"],
@@ -380,6 +430,170 @@
         nx: "enabled",
         stackCanary: true,
         fortifySymbols: [],
+      },
+      gnuProperties: {
+        cetIbt: false,
+        cetShstk: false,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: null,
+      },
+    },
+    {
+      id: "x86-v3-no-cet",
+      label: "x86-64-v3 AVX2 Build (IBT only)",
+      note: "x86-64-v3 GNU property note with IBT only (missing SHSTK); triggers BC013 and BC016",
+      path: "build/avx2/simd-worker",
+      elfType: "ET_DYN",
+      machine: "x86-64",
+      isDynamic: true,
+      interpreter: "/lib64/ld-linux-x86-64.so.2",
+      needed: ["libc.so.6", "libm.so.6"],
+      requirements: [
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_2.28",
+          symbols: ["fcntl64", "statx"],
+        },
+      ],
+      hasDtRelr: false,
+      hasTextrel: false,
+      rpath: null,
+      runpath: null,
+      hardening: {
+        pie: "pie",
+        relro: "full",
+        nx: "enabled",
+        stackCanary: true,
+        fortifySymbols: ["__memcpy_chk"],
+      },
+      gnuProperties: {
+        cetIbt: true,
+        cetShstk: false,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: 0x7,
+      },
+    },
+    {
+      id: "aarch64-bti-pac",
+      label: "ARM64 BTI+PAC Service",
+      note: "AArch64 binary with BTI and PAC GNU properties; passes --require-bti and --require-pac",
+      path: "build/arm64/grpc-gateway",
+      elfType: "ET_DYN",
+      machine: "aarch64",
+      isDynamic: true,
+      interpreter: "/lib/ld-linux-aarch64.so.1",
+      needed: ["libc.so.6", "libm.so.6"],
+      requirements: [
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_2.34",
+          symbols: ["pthread_create", "dlopen"],
+        },
+      ],
+      hasDtRelr: false,
+      hasTextrel: false,
+      rpath: null,
+      runpath: null,
+      hardening: {
+        pie: "pie",
+        relro: "full",
+        nx: "enabled",
+        stackCanary: true,
+        fortifySymbols: ["__memcpy_chk", "__snprintf_chk"],
+      },
+      gnuProperties: {
+        cetIbt: false,
+        cetShstk: false,
+        aarch64Bti: true,
+        aarch64Pac: true,
+        x86IsaNeeded: null,
+      },
+    },
+    {
+      id: "aarch64-no-bti-pac",
+      label: "ARM64 Unprotected (No BTI/PAC)",
+      note: "AArch64 binary lacking BTI and PAC GNU properties; triggers BC014 and BC015",
+      path: "dist/arm64/legacy-agent",
+      elfType: "ET_DYN",
+      machine: "aarch64",
+      isDynamic: true,
+      interpreter: "/lib/ld-linux-aarch64.so.1",
+      needed: ["libc.so.6"],
+      requirements: [
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_2.28",
+          symbols: ["fcntl64"],
+        },
+      ],
+      hasDtRelr: false,
+      hasTextrel: false,
+      rpath: null,
+      runpath: null,
+      hardening: {
+        pie: "pie",
+        relro: "full",
+        nx: "enabled",
+        stackCanary: true,
+        fortifySymbols: ["__snprintf_chk"],
+      },
+      gnuProperties: {
+        cetIbt: false,
+        cetShstk: false,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: null,
+      },
+    },
+    {
+      id: "weak-symbol-probe",
+      label: "Weak glibc Probe + DT_RELR",
+      note: "Weak arc4random@GLIBC_2.36 + dlopen@GLIBC_2.34, strong pthread_create@GLIBC_2.34, and non-suppressible GLIBC_ABI_DT_RELR",
+      path: "build/release/tls-agent",
+      elfType: "ET_DYN",
+      machine: "x86-64",
+      isDynamic: true,
+      interpreter: "/lib64/ld-linux-x86-64.so.2",
+      needed: ["libc.so.6", "libm.so.6"],
+      requirements: [
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_2.36",
+          symbols: [{ name: "arc4random", weak: true, hidden: false }],
+        },
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_2.34",
+          symbols: [
+            { name: "pthread_create", weak: false, hidden: false },
+            { name: "dlopen", weak: true, hidden: false },
+          ],
+        },
+        {
+          library: "libc.so.6",
+          rawTag: "GLIBC_ABI_DT_RELR",
+          symbols: [],
+        },
+      ],
+      hasDtRelr: true,
+      hasTextrel: false,
+      rpath: null,
+      runpath: null,
+      hardening: {
+        pie: "pie",
+        relro: "full",
+        nx: "enabled",
+        stackCanary: true,
+        fortifySymbols: ["__memcpy_chk", "__snprintf_chk"],
+      },
+      gnuProperties: {
+        cetIbt: true,
+        cetShstk: true,
+        aarch64Bti: false,
+        aarch64Pac: false,
+        x86IsaNeeded: 0x3,
       },
     },
   ];
@@ -427,6 +641,138 @@
       }
     }
     return { kind: "abi_tag", raw: String(raw || "") };
+  }
+
+  function parseX86IsaLevel(spec) {
+    if (typeof spec === "number") {
+      return Number.isInteger(spec) && spec >= 1 && spec <= 4 ? spec : null;
+    }
+    if (typeof spec !== "string") return null;
+    const norm = spec.trim().toLowerCase();
+    if (norm === "v1" || norm === "x86-64-v1") return 1;
+    if (norm === "v2" || norm === "x86-64-v2") return 2;
+    if (norm === "v3" || norm === "x86-64-v3") return 3;
+    if (norm === "v4" || norm === "x86-64-v4") return 4;
+    return null;
+  }
+
+  function normalizeMachine(machine) {
+    const m = String(machine || "").trim().toLowerCase();
+    if (m === "x86-64" || m === "x86_64" || m === "amd64") return "x86-64";
+    if (m === "aarch64" || m === "arm64") return "aarch64";
+    return String(machine || "");
+  }
+
+  function normalizeGnuProperties(raw) {
+    const p = raw || {};
+    const x86Needed =
+      typeof p.x86IsaNeeded === "number"
+        ? p.x86IsaNeeded
+        : typeof p.x86_isa_needed === "number"
+        ? p.x86_isa_needed
+        : null;
+    return {
+      cetIbt: Boolean(p.cetIbt || p.cet_ibt),
+      cetShstk: Boolean(p.cetShstk || p.cet_shstk),
+      aarch64Bti: Boolean(p.aarch64Bti || p.aarch64_bti),
+      aarch64Pac: Boolean(p.aarch64Pac || p.aarch64_pac),
+      x86IsaNeeded: x86Needed,
+    };
+  }
+
+  function gnuPropertiesX86IsaLevel(raw) {
+    const p = normalizeGnuProperties(raw);
+    if (typeof p.x86IsaNeeded !== "number") return null;
+    const bits = p.x86IsaNeeded;
+    if ((bits & 0x8) !== 0) return 4;
+    if ((bits & 0x4) !== 0) return 3;
+    if ((bits & 0x2) !== 0) return 2;
+    if ((bits & 0x1) !== 0) return 1;
+    return null;
+  }
+
+  function gnuPropertiesHasCet(raw) {
+    const p = normalizeGnuProperties(raw);
+    return p.cetIbt && p.cetShstk;
+  }
+
+  function gnuPropertiesLabel(raw) {
+    const p = normalizeGnuProperties(raw);
+    const parts = [];
+    if (p.cetIbt || p.cetShstk) {
+      const cet = [];
+      if (p.cetIbt) cet.push("IBT");
+      if (p.cetShstk) cet.push("SHSTK");
+      parts.push("CET=" + cet.join("+"));
+    }
+    if (p.aarch64Bti) parts.push("BTI=yes");
+    if (p.aarch64Pac) parts.push("PAC=yes");
+    const lvl = gnuPropertiesX86IsaLevel(p);
+    if (lvl !== null) parts.push("x86-64-v" + lvl);
+    return parts.length ? parts.join(", ") : null;
+  }
+
+  function normalizeSymbol(sym) {
+    if (typeof sym === "string") {
+      return { name: sym, weak: false, hidden: false };
+    }
+    return {
+      name: String((sym && sym.name) || ""),
+      weak: Boolean(sym && (sym.weak || sym.is_weak)),
+      hidden: Boolean(sym && (sym.hidden || sym.is_hidden)),
+    };
+  }
+
+  function validateAllowSymbolSpec(spec) {
+    if (typeof spec !== "string" || !spec.length) return false;
+    const at = spec.indexOf("@");
+    if (at !== -1) {
+      const sym = spec.slice(0, at);
+      const tag = spec.slice(at + 1);
+      if (!sym.length || !tag.length) return false;
+    }
+    return true;
+  }
+
+  function wildcardMatch(pattern, text) {
+    const pat = Array.from(String(pattern || ""));
+    const txt = Array.from(String(text || ""));
+    let pi = 0;
+    let ti = 0;
+    let starPi = -1;
+    let starTi = 0;
+
+    while (ti < txt.length) {
+      if (pi < pat.length && (pat[pi] === "?" || pat[pi] === txt[ti])) {
+        pi += 1;
+        ti += 1;
+      } else if (pi < pat.length && pat[pi] === "*") {
+        starPi = pi;
+        pi += 1;
+        starTi = ti;
+      } else if (starPi !== -1) {
+        pi = starPi + 1;
+        starTi += 1;
+        ti = starTi;
+      } else {
+        return false;
+      }
+    }
+    while (pi < pat.length && pat[pi] === "*") {
+      pi += 1;
+    }
+    return pi === pat.length;
+  }
+
+  function symbolRuleMatches(rule, symbol, rawTag) {
+    const str = String(rule || "");
+    const at = str.indexOf("@");
+    if (at !== -1) {
+      const symPat = str.slice(0, at);
+      const tagPat = str.slice(at + 1);
+      return wildcardMatch(symPat, symbol) && wildcardMatch(tagPat, rawTag);
+    }
+    return wildcardMatch(str, symbol);
   }
 
   function isMuslTargetSpec(spec) {
@@ -541,13 +887,60 @@
       .filter(Boolean);
   }
 
+  function parseAllowSymbols(raw) {
+    const tokens = parseListInput(raw);
+    const validSet = new Set();
+    const invalid = [];
+    for (let i = 0; i < tokens.length; i++) {
+      const tok = tokens[i];
+      if (validateAllowSymbolSpec(tok)) {
+        validSet.add(tok);
+      } else {
+        invalid.push(tok);
+      }
+    }
+    return {
+      rules: Array.from(validSet).sort(),
+      invalid: invalid,
+    };
+  }
+
   function formatSymbolPreview(symbols) {
-    if (!symbols || !symbols.length) return "no direct dynsym imports";
-    return symbols.slice(0, 6).join(", ");
+    if (!symbols || !symbols.length) return "(tag-only)";
+    const shown = symbols.slice(0, SAMPLE_SYMBOL_LIMIT).map(function (raw) {
+      const s = normalizeSymbol(raw);
+      return s.weak ? s.name + " (weak)" : s.name;
+    });
+    if (symbols.length > SAMPLE_SYMBOL_LIMIT) {
+      return shown.join(", ") + ", +" + (symbols.length - SAMPLE_SYMBOL_LIMIT) + " more";
+    }
+    return shown.join(", ");
   }
 
   function relroHint(required) {
     return required === "full" ? "-Wl,-z,relro,-z,now" : "-Wl,-z,relro";
+  }
+
+  function normalizeSarifUri(pathLabel) {
+    let trimmed = String(pathLabel || "binary").replace(/\\/g, "/");
+    while (trimmed.length > 2 && trimmed.startsWith("./")) {
+      trimmed = trimmed.slice(2);
+    }
+    trimmed = trimmed.replace(/^\/+/, "");
+    return trimmed
+      .split("/")
+      .map(function (seg) {
+        return encodeURIComponent(seg).replace(/[!*'()]/g, function (c) {
+          return "%" + c.charCodeAt(0).toString(16).toUpperCase();
+        });
+      })
+      .join("/");
+  }
+
+  function shellQuote(arg) {
+    const s = String(arg);
+    if (/^[A-Za-z0-9_./:@=+-]+$/.test(s)) return s;
+    return "'" + s.replace(/'/g, "'\\''") + "'";
   }
 
   function evaluatePolicy(profile, options) {
@@ -555,6 +948,14 @@
     const targetInfo = opts.target ? lookupTarget(opts.target) : null;
     if (opts.target && !targetInfo) {
       throw new Error("Unknown target baseline: " + opts.target);
+    }
+
+    let maxX86Isa = null;
+    if (opts.maxX86Isa !== undefined && opts.maxX86Isa !== null && opts.maxX86Isa !== "" && opts.maxX86Isa !== "none") {
+      maxX86Isa = parseX86IsaLevel(opts.maxX86Isa);
+      if (maxX86Isa === null) {
+        throw new Error("Invalid --max-x86-isa level: " + opts.maxX86Isa);
+      }
     }
 
     const maxVersions = Object.assign({}, opts.maxVersions || {});
@@ -594,6 +995,16 @@
     forbidNeeded.forEach(function (lib) { rules.push("forbid-needed=" + lib); });
     allowNeeded.forEach(function (lib) { rules.push("allow-needed=" + lib); });
 
+    const ignoreWeakSymbols = Boolean(opts.ignoreWeakSymbols);
+    const parsedAllowSymbols = parseAllowSymbols(
+      opts.allowSymbols !== undefined ? opts.allowSymbols : opts.allowSymbol
+    );
+    const allowSymbols = parsedAllowSymbols.rules;
+    const invalidAllowSymbols = parsedAllowSymbols.invalid;
+
+    if (ignoreWeakSymbols) rules.push("ignore-weak-symbols");
+    allowSymbols.forEach(function (sym) { rules.push("allow-symbol=" + sym); });
+
     const forbidRpath = Boolean(opts.forbidRpath);
     const requirePie = Boolean(opts.requirePie);
     const minRelro = opts.minRelro || (opts.requireRelro ? "full" : null);
@@ -601,16 +1012,24 @@
     const requireCanary = Boolean(opts.requireCanary);
     const requireFortify = Boolean(opts.requireFortify);
     const forbidTextrel = Boolean(opts.forbidTextrel);
+    const requireCet = Boolean(opts.requireCet);
+    const requireBti = Boolean(opts.requireBti);
+    const requirePac = Boolean(opts.requirePac);
 
     if (forbidRpath) rules.push("forbid-rpath");
+    if (forbidTextrel) rules.push("forbid-textrel");
     if (requirePie) rules.push("require-pie");
     if (minRelro) rules.push("require-relro=" + minRelro);
     if (requireNx) rules.push("require-nx");
     if (requireCanary) rules.push("require-canary");
     if (requireFortify) rules.push("require-fortify");
-    if (forbidTextrel) rules.push("forbid-textrel");
+    if (requireCet) rules.push("require-cet");
+    if (requireBti) rules.push("require-bti");
+    if (requirePac) rules.push("require-pac");
+    if (maxX86Isa !== null) rules.push("max-x86-isa=v" + maxX86Isa);
 
     const violations = [];
+    const suppressedSet = new Set();
     let reportedDtRelr = false;
 
     // BC008: libc compatibility check
@@ -645,33 +1064,74 @@
     for (let i = 0; i < reqs.length; i++) {
       const req = reqs[i];
       const parsed = parseVersionTag(req.rawTag);
-      const syms = Array.isArray(req.symbols) ? req.symbols.slice() : [];
+      const syms = Array.isArray(req.symbols) ? req.symbols.map(normalizeSymbol) : [];
       if (parsed.kind === "versioned") {
         const maxAllowed = maxVersions[parsed.family];
         if (maxAllowed && compareVersions(parsed.parts, maxAllowed) > 0) {
-          violations.push({
-            ruleId: "BC001",
-            kind: "version_exceeded",
-            library: req.library,
-            family: parsed.family,
-            rawTag: req.rawTag,
-            required: parsed.version,
-            maxAllowed: maxAllowed,
-            symbols: syms,
-            message:
-              req.rawTag +
-              " (" +
-              req.library +
-              ") exceeds max " +
-              parsed.family +
-              " " +
-              maxAllowed +
-              " (found " +
-              parsed.version +
-              "; symbols: " +
-              formatSymbolPreview(syms) +
-              ")",
-          });
+          if (syms.length === 0) {
+            violations.push({
+              ruleId: "BC001",
+              kind: "version_exceeded",
+              library: req.library,
+              family: parsed.family,
+              rawTag: req.rawTag,
+              required: parsed.version,
+              maxAllowed: maxAllowed,
+              symbols: [],
+              message:
+                req.rawTag +
+                " (" +
+                req.library +
+                ") exceeds max " +
+                parsed.family +
+                " " +
+                maxAllowed +
+                " (found " +
+                parsed.version +
+                "; symbols: " +
+                formatSymbolPreview([]) +
+                ")",
+            });
+          } else {
+            const remaining = [];
+            for (let j = 0; j < syms.length; j++) {
+              const sym = syms[j];
+              const suppressedWeak = ignoreWeakSymbols && sym.weak;
+              const suppressedAllow = allowSymbols.some(function (rule) {
+                return symbolRuleMatches(rule, sym.name, req.rawTag);
+              });
+              if (suppressedWeak || suppressedAllow) {
+                suppressedSet.add(sym.name + "@" + req.rawTag);
+              } else {
+                remaining.push(sym);
+              }
+            }
+            if (remaining.length > 0) {
+              violations.push({
+                ruleId: "BC001",
+                kind: "version_exceeded",
+                library: req.library,
+                family: parsed.family,
+                rawTag: req.rawTag,
+                required: parsed.version,
+                maxAllowed: maxAllowed,
+                symbols: remaining,
+                message:
+                  req.rawTag +
+                  " (" +
+                  req.library +
+                  ") exceeds max " +
+                  parsed.family +
+                  " " +
+                  maxAllowed +
+                  " (found " +
+                  parsed.version +
+                  "; symbols: " +
+                  formatSymbolPreview(remaining) +
+                  ")",
+              });
+            }
+          }
         }
       } else if (forbidAbiTags.has(parsed.raw)) {
         if (parsed.raw === "GLIBC_ABI_DT_RELR") {
@@ -706,7 +1166,7 @@
         library: "SHT_DYNAMIC",
         tag: "DT_RELR",
         symbols: [],
-        message: "forbidden ABI tag DT_RELR required by SHT_DYNAMIC (no direct dynsym imports)",
+        message: "forbidden ABI tag DT_RELR required by SHT_DYNAMIC ((tag-only))",
       });
     }
 
@@ -838,6 +1298,58 @@
       });
     }
 
+    const machine = normalizeMachine(profile.machine);
+    const gnuProps = normalizeGnuProperties(profile.gnuProperties || profile.gnu_properties);
+
+    // BC013 (MissingCet)
+    if (requireCet && machine === "x86-64" && !gnuPropertiesHasCet(gnuProps)) {
+      violations.push({
+        ruleId: "BC013",
+        kind: "missing_cet",
+        message:
+          "Intel CET (IBT + SHSTK) required on x86-64, missing from PT_GNU_PROPERTY/.note.gnu.property (compile with -fcf-protection=full)",
+      });
+    }
+
+    // BC014 (MissingBti)
+    if (requireBti && machine === "aarch64" && !gnuProps.aarch64Bti) {
+      violations.push({
+        ruleId: "BC014",
+        kind: "missing_bti",
+        message:
+          "ARM64 BTI required on aarch64, missing from PT_GNU_PROPERTY/.note.gnu.property (compile with -mbranch-protection=bti or standard)",
+      });
+    }
+
+    // BC015 (MissingPac)
+    if (requirePac && machine === "aarch64" && !gnuProps.aarch64Pac) {
+      violations.push({
+        ruleId: "BC015",
+        kind: "missing_pac",
+        message:
+          "ARM64 PAC required on aarch64, missing from PT_GNU_PROPERTY/.note.gnu.property (compile with -mbranch-protection=pac-ret or standard)",
+      });
+    }
+
+    // BC016 (X86IsaNoteExceeded)
+    if (maxX86Isa !== null) {
+      const foundLevel = gnuPropertiesX86IsaLevel(gnuProps);
+      if (foundLevel !== null && foundLevel > maxX86Isa) {
+        violations.push({
+          ruleId: "BC016",
+          kind: "x86_isa_note_exceeded",
+          found: foundLevel,
+          max: maxX86Isa,
+          message:
+            "GNU_PROPERTY_X86_ISA_1_NEEDED requires x86-64-v" +
+            foundLevel +
+            ", exceeding max x86-64-v" +
+            maxX86Isa,
+        });
+      }
+    }
+
+    const suppressedSymbols = Array.from(suppressedSet).sort();
     const passed = violations.length === 0;
     return {
       passed: passed,
@@ -845,20 +1357,78 @@
       target: targetInfo ? targetInfo.id : null,
       rules: rules,
       violations: violations,
+      suppressedSymbols: suppressedSymbols,
+      invalidAllowSymbols: invalidAllowSymbols,
       profile: profile,
+      options: {
+        target: targetInfo ? targetInfo.id : null,
+        forbidNeeded: forbidNeeded,
+        allowNeeded: allowNeeded,
+        ignoreWeakSymbols: ignoreWeakSymbols,
+        allowSymbols: allowSymbols,
+        forbidRpath: forbidRpath,
+        forbidTextrel: forbidTextrel,
+        requirePie: requirePie,
+        minRelro: minRelro,
+        requireNx: requireNx,
+        requireCanary: requireCanary,
+        requireFortify: requireFortify,
+        requireCet: requireCet,
+        requireBti: requireBti,
+        requirePac: requirePac,
+        maxX86Isa: maxX86Isa,
+      },
     };
+  }
+
+  function buildCliCommand(result, format) {
+    const o = result.options || {};
+    const args = ["bincompat", "check"];
+    if (o.target) {
+      args.push("--target", shellQuote(o.target));
+    }
+    (o.forbidNeeded || []).forEach(function (lib) {
+      args.push("--forbid-needed", shellQuote(lib));
+    });
+    (o.allowNeeded || []).forEach(function (lib) {
+      args.push("--allow-needed", shellQuote(lib));
+    });
+    if (o.ignoreWeakSymbols) {
+      args.push("--ignore-weak-symbols");
+    }
+    (o.allowSymbols || []).forEach(function (sym) {
+      args.push("--allow-symbol", shellQuote(sym));
+    });
+    if (o.requirePie) args.push("--require-pie");
+    if (o.minRelro) args.push("--require-relro", shellQuote(o.minRelro));
+    if (o.requireNx) args.push("--require-nx");
+    if (o.requireCanary) args.push("--require-canary");
+    if (o.forbidRpath) args.push("--forbid-rpath");
+    if (o.requireFortify) args.push("--require-fortify");
+    if (o.forbidTextrel) args.push("--forbid-textrel");
+    if (o.requireCet) args.push("--require-cet");
+    if (o.requireBti) args.push("--require-bti");
+    if (o.requirePac) args.push("--require-pac");
+    if (o.maxX86Isa !== null && o.maxX86Isa !== undefined) {
+      args.push("--max-x86-isa", "v" + o.maxX86Isa);
+    }
+    if (format === "json" || format === "sarif") {
+      args.push("--format", format);
+    }
+    args.push(shellQuote((result.profile && result.profile.path) || "binary"));
+    return args.join(" ");
   }
 
   function renderCheckText(result) {
     const p = result.profile;
     const h = p.hardening || {};
+    const machine = normalizeMachine(p.machine);
+    const gnuProps = normalizeGnuProperties(p.gnuProperties || p.gnu_properties);
+    const gnuLabel = gnuPropertiesLabel(gnuProps);
     const lines = [];
     lines.push("bincompat check: " + p.path);
-    lines.push("  elf           : " + p.elfType + " (" + p.machine + ", ELF64-LE)");
+    lines.push("  elf           : " + p.elfType + " (" + machine + ", ELF64-LE)");
     lines.push("  linking       : " + (p.isDynamic ? "dynamic" : "static"));
-    if (p.interpreter) {
-      lines.push("  interpreter   : " + p.interpreter);
-    }
     lines.push(
       "  hardening     : PIE=" +
         (h.pie || "no-pie") +
@@ -867,12 +1437,19 @@
         ", NX=" +
         (h.nx || "disabled") +
         ", canary=" +
-        (h.stackCanary ? "yes" : "no") +
-        ", fortify=" +
-        (h.fortifySymbols && h.fortifySymbols.length ? "yes" : "no")
+        (h.stackCanary ? "present" : "absent")
     );
-    if (p.needed && p.needed.length) {
-      lines.push("  needed        : " + p.needed.join(", "));
+    lines.push(
+      "  fortify       : " +
+        (h.fortifySymbols && h.fortifySymbols.length
+          ? "present (" + h.fortifySymbols.length + ": " + h.fortifySymbols.slice(0, SAMPLE_SYMBOL_LIMIT).join(", ") + ")"
+          : "none")
+    );
+    if (gnuLabel) {
+      lines.push("  gnu-property  : " + gnuLabel);
+    }
+    if (p.interpreter) {
+      lines.push("  interpreter   : " + p.interpreter);
     }
     if (p.rpath) {
       lines.push("  rpath         : " + p.rpath);
@@ -880,16 +1457,28 @@
     if (p.runpath) {
       lines.push("  runpath       : " + p.runpath);
     }
+    if (p.needed && p.needed.length) {
+      lines.push("  needed        : " + p.needed.join(", "));
+    }
+    if (p.hasDtRelr) {
+      lines.push("  dt-relr       : present (SHT_DYNAMIC)");
+    }
+    if (p.hasTextrel) {
+      lines.push("  textrel       : present (DT_TEXTREL/DF_TEXTREL)");
+    }
     lines.push("");
     const rulesStr = result.rules.length ? result.rules.join(", ") : "(none)";
+    const suppressed = result.suppressedSymbols || [];
+    const suppressedSuffix = suppressed.length ? "; suppressed: " + suppressed.length : "";
     if (result.passed) {
-      lines.push("Policy Status: PASS (exit 0; rules: " + rulesStr + ")");
+      lines.push("Policy Status: PASS (exit 0; rules: " + rulesStr + suppressedSuffix + ")");
     } else {
       lines.push(
         "Policy Status: FAIL (exit 1; violations: " +
           result.violations.length +
           "; rules: " +
           rulesStr +
+          suppressedSuffix +
           ")"
       );
       lines.push("");
@@ -898,12 +1487,20 @@
         lines.push("  [" + v.ruleId + "] " + v.message);
       });
     }
+    if (suppressed.length) {
+      lines.push("");
+      lines.push("Suppressed Symbols (" + suppressed.length + "):");
+      suppressed.forEach(function (sym) {
+        lines.push("  - " + sym);
+      });
+    }
     return lines.join("\n");
   }
 
   function renderCheckJson(result) {
     const p = result.profile;
     const h = p.hardening || {};
+    const gnuProps = normalizeGnuProperties(p.gnuProperties || p.gnu_properties);
     const payload = {
       schema_version: "1",
       tool_version: TOOL_VERSION,
@@ -926,9 +1523,13 @@
         if (v.detected !== undefined) out.detected = v.detected;
         if (v.expected !== undefined) out.expected = v.expected;
         if (v.detail !== undefined) out.detail = v.detail;
+        if (v.found !== undefined) out.found = v.found;
+        if (v.max !== undefined) out.max = v.max;
         if (v.symbols !== undefined) out.symbols = v.symbols;
         return out;
       }),
+      suppressed_symbols: result.suppressedSymbols || [],
+      machine: normalizeMachine(p.machine),
       hardening: {
         pie: h.pie || "no-pie",
         relro: h.relro || "none",
@@ -938,6 +1539,14 @@
         has_textrel: Boolean(p.hasTextrel),
         has_dt_relr: Boolean(p.hasDtRelr),
       },
+      gnu_properties: {
+        cet_ibt: gnuProps.cetIbt,
+        cet_shstk: gnuProps.cetShstk,
+        aarch64_bti: gnuProps.aarch64Bti,
+        aarch64_pac: gnuProps.aarch64Pac,
+        x86_isa_needed: gnuProps.x86IsaNeeded,
+        x86_isa_level: gnuPropertiesX86IsaLevel(gnuProps),
+      },
       needed: p.needed || [],
     };
     return JSON.stringify(payload, null, 2);
@@ -945,61 +1554,78 @@
 
   function renderCheckSarif(result) {
     const p = result.profile;
-    const uri = String(p.path || "binary").replace(/^\/+/, "");
+    const uri = normalizeSarifUri(p.path || "binary");
     const ruleIndexById = {};
     CHECK_SARIF_RULES.forEach(function (r, idx) {
       ruleIndexById[r.id] = idx;
     });
 
-    const sarif = {
-      $schema: SARIF_SCHEMA_URI,
-      version: "2.1.0",
-      runs: [
-        {
-          tool: {
-            driver: {
-              name: "bincompat",
-              version: TOOL_VERSION,
-              informationUri: TOOL_INFO_URI,
-              rules: CHECK_SARIF_RULES.map(function (r) {
-                return {
-                  id: r.id,
-                  name: r.name,
-                  shortDescription: { text: r.shortDescription },
-                };
-              }),
-            },
-          },
-          invocations: [{ executionSuccessful: true }],
-          results: result.violations.map(function (v) {
+    const run = {
+      tool: {
+        driver: {
+          name: "bincompat",
+          version: TOOL_VERSION,
+          informationUri: TOOL_INFO_URI,
+          rules: CHECK_SARIF_RULES.map(function (r) {
             return {
-              ruleId: v.ruleId,
-              ruleIndex: ruleIndexById[v.ruleId],
-              level: "error",
-              message: { text: v.message },
-              locations: [
-                {
-                  physicalLocation: {
-                    artifactLocation: { uri: uri },
-                  },
-                },
-              ],
+              id: r.id,
+              name: r.name,
+              shortDescription: { text: r.shortDescription },
             };
           }),
         },
-      ],
+      },
+      invocations: [{ executionSuccessful: true }],
+      results: result.violations.map(function (v) {
+        return {
+          ruleId: v.ruleId,
+          ruleIndex: ruleIndexById[v.ruleId],
+          level: "error",
+          message: { text: v.message },
+          locations: [
+            {
+              physicalLocation: {
+                artifactLocation: { uri: uri },
+              },
+            },
+          ],
+        };
+      }),
+    };
+
+    const suppressed = result.suppressedSymbols || [];
+    if (suppressed.length > 0) {
+      run.properties = {
+        command: "check",
+        suppressedSymbols: suppressed.slice(),
+      };
+    }
+
+    const sarif = {
+      $schema: SARIF_SCHEMA_URI,
+      version: "2.1.0",
+      runs: [run],
     };
     return JSON.stringify(sarif, null, 2);
   }
 
   function summarizeProfile(p) {
-    const parts = [p.path, p.isDynamic ? "dynamic" : "static", p.hardening.pie];
+    const parts = [p.path, normalizeMachine(p.machine), p.isDynamic ? "dynamic" : "static", p.hardening.pie];
+    const gnuLabel = gnuPropertiesLabel(p.gnuProperties || p.gnu_properties);
+    if (gnuLabel) {
+      parts.push(gnuLabel);
+    }
     if (p.interpreter && basename(p.interpreter).startsWith("ld-musl-")) {
       parts.push("musl");
     } else if (p.requirements && p.requirements.length) {
       parts.push(
         p.requirements
-          .map(function (r) { return r.rawTag; })
+          .map(function (r) {
+            const hasWeak =
+              Array.isArray(r.symbols) &&
+              r.symbols.some(function (s) { return normalizeSymbol(s).weak; });
+            return hasWeak ? r.rawTag + " (weak)" : r.rawTag;
+          })
           .join(", ")
       );
     }
@@ -1010,8 +1636,10 @@
     document.addEventListener("DOMContentLoaded", function () {
       const presetsEl = document.getElementById("bc-presets");
       const targetSelect = document.getElementById("bc-target-select");
+      const maxIsaSelect = document.getElementById("bc-max-x86-isa");
       const forbidInput = document.getElementById("bc-forbid-needed");
       const allowInput = document.getElementById("bc-allow-needed");
+      const allowSymbolInput = document.getElementById("bc-allow-symbol");
       const reqPie = document.getElementById("bc-req-pie");
       const reqRelro = document.getElementById("bc-req-relro");
       const reqNx = document.getElementById("bc-req-nx");
@@ -1019,10 +1647,16 @@
       const forbidRpath = document.getElementById("bc-forbid-rpath");
       const reqFortify = document.getElementById("bc-req-fortify");
       const forbidTextrel = document.getElementById("bc-forbid-textrel");
+      const reqCet = document.getElementById("bc-req-cet");
+      const reqBti = document.getElementById("bc-req-bti");
+      const reqPac = document.getElementById("bc-req-pac");
+      const ignoreWeak = document.getElementById("bc-ignore-weak");
       const formatGroup = document.getElementById("bc-format-group");
       const outBinary = document.getElementById("bc-binary");
       const outVerdict = document.getElementById("bc-verdict");
       const outDiag = document.getElementById("bc-diagnostics");
+      const outSuppressed = document.getElementById("bc-suppressed");
+      const outCli = document.getElementById("bc-cli-cmd");
       const outCode = document.getElementById("bc-output-code");
 
       if (!presetsEl || !targetSelect || !outVerdict || !outCode) return;
@@ -1033,8 +1667,11 @@
       function runSim() {
         const res = evaluatePolicy(activePreset, {
           target: targetSelect.value,
+          maxX86Isa: maxIsaSelect ? maxIsaSelect.value : "",
           forbidNeeded: forbidInput ? forbidInput.value : "",
           allowNeeded: allowInput ? allowInput.value : "",
+          allowSymbols: allowSymbolInput ? allowSymbolInput.value : "",
+          ignoreWeakSymbols: ignoreWeak ? ignoreWeak.checked : false,
           requirePie: reqPie ? reqPie.checked : false,
           minRelro: reqRelro && reqRelro.checked ? "full" : null,
           requireNx: reqNx ? reqNx.checked : false,
@@ -1042,6 +1679,9 @@
           forbidRpath: forbidRpath ? forbidRpath.checked : false,
           requireFortify: reqFortify ? reqFortify.checked : false,
           forbidTextrel: forbidTextrel ? forbidTextrel.checked : false,
+          requireCet: reqCet ? reqCet.checked : false,
+          requireBti: reqBti ? reqBti.checked : false,
+          requirePac: reqPac ? reqPac.checked : false,
         });
 
         if (outBinary) {
@@ -1058,12 +1698,28 @@
 
         if (outDiag) {
           if (res.passed) {
-            outDiag.textContent = "None (all enabled compatibility and hardening checks passed).";
+            outDiag.textContent = "None (all enabled compatibility, hardening, and GNU property checks passed).";
           } else {
             outDiag.textContent = res.violations
               .map(function (v) { return v.ruleId + " (" + v.kind + ")"; })
               .join(", ");
           }
+        }
+
+        if (outSuppressed) {
+          if (res.suppressedSymbols.length > 0) {
+            outSuppressed.textContent =
+              res.suppressedSymbols.length + " waived: " + res.suppressedSymbols.join(", ");
+          } else if (res.invalidAllowSymbols.length > 0) {
+            outSuppressed.textContent =
+              "None (ignored malformed --allow-symbol: " + res.invalidAllowSymbols.join(", ") + ")";
+          } else {
+            outSuppressed.textContent = "None";
+          }
+        }
+
+        if (outCli) {
+          outCli.textContent = buildCliCommand(res, activeFormat);
         }
 
         if (activeFormat === "json") {
@@ -1105,13 +1761,27 @@
         });
       }
 
-      [targetSelect, reqPie, reqRelro, reqNx, reqCanary, forbidRpath, reqFortify, forbidTextrel]
+      [
+        targetSelect,
+        maxIsaSelect,
+        reqPie,
+        reqRelro,
+        reqNx,
+        reqCanary,
+        forbidRpath,
+        reqFortify,
+        forbidTextrel,
+        reqCet,
+        reqBti,
+        reqPac,
+        ignoreWeak,
+      ]
         .filter(Boolean)
         .forEach(function (el) {
           el.addEventListener("change", runSim);
         });
 
-      [forbidInput, allowInput].filter(Boolean).forEach(function (el) {
+      [forbidInput, allowInput, allowSymbolInput].filter(Boolean).forEach(function (el) {
         el.addEventListener("input", runSim);
       });
 
@@ -1128,14 +1798,25 @@
       parseVersion: parseVersion,
       compareVersions: compareVersions,
       parseVersionTag: parseVersionTag,
+      parseX86IsaLevel: parseX86IsaLevel,
+      normalizeMachine: normalizeMachine,
+      normalizeGnuProperties: normalizeGnuProperties,
+      gnuPropertiesX86IsaLevel: gnuPropertiesX86IsaLevel,
+      gnuPropertiesHasCet: gnuPropertiesHasCet,
+      gnuPropertiesLabel: gnuPropertiesLabel,
+      validateAllowSymbolSpec: validateAllowSymbolSpec,
+      wildcardMatch: wildcardMatch,
+      symbolRuleMatches: symbolRuleMatches,
       isMuslTargetSpec: isMuslTargetSpec,
       lookupDistro: lookupDistro,
       lookupTarget: lookupTarget,
       sonameMatches: sonameMatches,
       evaluatePolicy: evaluatePolicy,
+      buildCliCommand: buildCliCommand,
       renderCheckText: renderCheckText,
       renderCheckJson: renderCheckJson,
       renderCheckSarif: renderCheckSarif,
+      summarizeProfile: summarizeProfile,
     };
   }
 })();
