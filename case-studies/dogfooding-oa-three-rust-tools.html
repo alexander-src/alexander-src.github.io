@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Dogfooding oa on three zero-dependency Rust tools, Alexander (alexander-src)</title>
+  <meta name="description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.">
+  <link rel="canonical" href="https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html">
+  <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
+  <meta property="og:title" content="Dogfooding oa on three zero-dependency Rust tools">
+  <meta property="og:description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Dogfooding oa on three zero-dependency Rust tools",
+    "description": "Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.",
+    "url": "https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html",
+    "mainEntityOfPage": "https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html",
+    "datePublished": "2026-11-30",
+    "dateModified": "2026-11-30",
+    "author": {
+      "@type": "Person",
+      "name": "Alexander",
+      "alternateName": "alexander-src",
+      "url": "https://alexander-src.github.io/"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=10">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Dogfooding oa on three zero-dependency Rust tools</h1>
+      <p class="article-meta">
+        November 2026 &middot; Empirical optimization write-up for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.12.0</a> across <a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a>, <a href="https://github.com/alexander-src/isa-audit/pull/21" target="_blank" rel="noopener noreferrer">isa-audit#21</a>, and <a href="https://github.com/alexander-src/bincompat/pull/20" target="_blank" rel="noopener noreferrer">bincompat#20</a>
+      </p>
+
+      <p>
+        After shipping <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.12.0</a>, I ran its profile-and-gate loop against three of my own zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust CLIs: <code>convto</code> (structured data conversion and header probing), <code>isa-audit</code> (x86-64 and AArch64 ELF64 instruction auditing), and <code>bincompat</code> (ELF64 ABI and hardening batch scanning).
+      </p>
+      <p>
+        Each pull request started with <code>oa profile</code> (rootless Linux <code>perf</code> plus <code>--heap-track</code>) and then faced <code>oa compare --check-output --pairs 11 --warmup 2 --metric pareto</code> against <code>main</code> in a detached shadow worktree, enforcing exact stdout SHA-256 parity, Mann-Whitney U <code>p &lt;= 0.01</code>, a 95% bootstrap confidence interval, and zero Peak RSS regression. You can inspect the underlying statistical math in the <a href="../index.html#oa-stats-sim">interactive oa playground</a>.
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Headline oa compare results across convto, isa-audit, and bincompat">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">PR / Workload</th>
+              <th scope="col">Wall Time</th>
+              <th scope="col">Speedup (95% CI, p)</th>
+              <th scope="col">Peak RSS</th>
+              <th scope="col">Output Parity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a> <code>json -&gt; toml</code></td>
+              <td>1164.12 to 18.25 ms</td>
+              <td>62.14x <code>[54.30x, 69.79x]</code>, <code>0.0001</code></td>
+              <td>Pareto clean</td>
+              <td>7/7 SHA-256</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a> <code>csv -&gt; json</code> (50k)</td>
+              <td>62.98 to 28.87 ms</td>
+              <td>2.17x, <code>0.0001</code></td>
+              <td>66,104 to 23,000 KiB (-65.2%)</td>
+              <td>SHA-256 match</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/alexander-src/isa-audit/pull/21" target="_blank" rel="noopener noreferrer">isa-audit#21</a> <code>libLLVM.so.23.1</code></td>
+              <td>317.09 to 34.93 ms</td>
+              <td>8.72x <code>[8.35x, 9.16x]</code>, <code>0.0001</code></td>
+              <td>168,340 to 99,104 KiB (-41.1%)</td>
+              <td><code>9cf4151422537746..</code></td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/alexander-src/isa-audit/pull/21" target="_blank" rel="noopener noreferrer">isa-audit#21</a> <code>check icelake</code></td>
+              <td>306.05 to 34.08 ms</td>
+              <td>9.09x <code>[8.88x, 9.48x]</code>, <code>0.0001</code></td>
+              <td>168,296 to 100,092 KiB (-40.5%)</td>
+              <td>SHA-256 match</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/alexander-src/bincompat/pull/20" target="_blank" rel="noopener noreferrer">bincompat#20</a> text (4,958 ELFs)</td>
+              <td>197.11 to 46.74 ms</td>
+              <td>4.21x <code>[4.12x, 4.26x]</code>, <code>0.0001</code></td>
+              <td>77,096 to 47,480 KiB (-38.4%)</td>
+              <td>12/12 SHA-256</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/alexander-src/bincompat/pull/20" target="_blank" rel="noopener noreferrer">bincompat#20</a> JSON (4,958 ELFs)</td>
+              <td>309.68 to 93.96 ms</td>
+              <td>3.27x <code>[3.16x, 3.60x]</code>, <code>0.0001</code></td>
+              <td>156,524 to 86,560 KiB (-44.7%)</td>
+              <td>12/12 SHA-256</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>1. <code>convto#21</code>: Quadratic string parsing and a Pareto RSS catch</h2>
+      <p>
+        Profiling <code>convto</code> exposed three scaling bugs in pure-Rust parsing and probing. In <code>src/data.rs</code>, <code>JsonParser::parse_string()</code> repeatedly re-validated UTF-8 over remaining slices in O(N^2) time, and large JSON/YAML objects ran O(K^2) linear key deduplication on every insertion to preserve override semantics. In <code>src/info.rs</code>, each file triggered three <code>stat()</code> calls and a 256 KiB read even when image headers fit inside 4 KiB.
+      </p>
+      <p>
+        The key guardrail catch came on iteration 1. After borrowing <code>&amp;str</code> directly for bulk unescaped slicing, adding a lazy <code>HashMap</code> index in <code>ObjectBuilder</code> above 16 keys, and moving to a single <code>fs::metadata()</code> plus a 4 KiB stack probe, I added <code>String::with_capacity(input.len())</code> to the serializer. Wall time plunged, yet <code>oa</code>'s Pareto gate blocked the patch on a +7.3% Peak RSS regression: holding the raw input, AST, and pre-sized output string simultaneously inflated peak memory.
+      </p>
+      <p>
+        Dropping the input buffer before emission, streaming through a 64 KiB chunk-flushing <code>OutBuf::streaming</code> writer, and adding a zero-AST streaming path for <code>csv -&gt; json</code> reversed the memory curve. Pinned to core 0 (<code>--pin-core 0</code>) with 7/7 SHA-256 identical outputs: <code>json -&gt; toml</code> ran 62.14x faster (<code>1164.12</code> to <code>18.25 ms</code>, CI <code>[54.30x, 69.79x]</code>, <code>p = 0.0001</code>), <code>json -&gt; yaml</code> 60.08x (<code>1072.40</code> to <code>17.97 ms</code>), <code>json -&gt; csv</code> 46.22x (<code>820.28</code> to <code>17.73 ms</code>), 5,000-key object <code>json -&gt; yaml</code> 24.92x (<code>451.89</code> to <code>17.26 ms</code>), 50,000-row <code>csv -&gt; json</code> 2.17x faster with -65.2% Peak RSS (<code>66,104</code> to <code>23,000 KiB</code>), and recursive <code>info -r</code> across 1,000 images (300 MB) 3.69x faster (<code>71.51</code> to <code>19.36 ms</code>).
+      </p>
+
+      <h2>2. <code>isa-audit#21</code>: 870.8M instructions/sec on <code>libLLVM.so.23.1</code></h2>
+      <p>
+        Profiling <code>/usr/lib/libLLVM.so.23.1</code> (148 MiB total, 78.7 MiB executable <code>.text</code>, 19.3M instructions) with <code>oa profile</code> (<code>linux:perf</code> plus <code>--heap-track</code>) showed two dominant costs: 89.7% of CPU cycles spent inside the legacy prefix loop and 242-way 1-byte opcode jump table in <code>src/decoder.rs</code>, and 150.7 MiB allocated loading non-executable <code>.rodata</code>, <code>.eh_frame</code>, and <code>.data</code> sections before ignoring them.
+      </p>
+      <p>
+        Keeping <code>#![forbid(unsafe_code)]</code>, zero external crates, and Rust 1.75 MSRV, I replaced the hot paths with compile-time lookup tables and selective loading. In <code>src/decoder.rs</code>, constant tables (<code>LEGACY_PREFIX_KIND</code>, <code>MODRM_LEN</code>, <code>OP1_CLASS</code>, <code>OP1_PACKED</code>, <code>OP0F_NO_PREF</code>) drive a branchless 16-byte-window baseline fast path (<code>decode_fast_baseline_x86</code>). In <code>src/decoder_aarch64.rs</code>, a 256-entry top-byte prefilter LUT (<code>A64_TOP_BYTE_FLAGS</code>) classifies 210 of 256 top bytes as guaranteed baseline over <code>chunks_exact(4)</code>.
+      </p>
+      <p>
+        In <code>src/elf.rs</code> and <code>src/analyzer.rs</code>, <code>try_load_selective_elf</code> skips non-executable sections on files &gt;= 1 MiB, a monotonic symbol cursor (<code>resolve_symbol_monotonic</code>) avoids repeated binary searches, and sections &gt;= 1 MiB scan across <code>STT_FUNC</code>-aligned chunks with <code>std::thread::scope</code> and deterministic merges. On <code>libLLVM.so.23.1</code> (identical SHA-256 <code>9cf4151422537746..</code>), multi-core <code>scan</code> sped up 8.72x (<code>317.09</code> to <code>34.93 ms</code>, CI <code>[8.35x, 9.16x]</code>, <code>p = 0.0001</code>) with -41.1% Peak RSS (<code>168,340</code> to <code>99,104 KiB</code>), reaching 3,389 MiB/s (870.8M insns/s). Multi-core <code>check --target icelake</code> ran 9.09x faster (<code>306.05</code> to <code>34.08 ms</code>), single-core <code>--pin-core 0</code> ran 2.36x faster (<code>304.39</code> to <code>129.18 ms</code>, -43.1% RSS), and a synthetic 16 MiB AArch64 single-core scan ran 5.90x faster (<code>44.03</code> to <code>7.51 ms</code>).
+      </p>
+
+      <h2>3. <code>bincompat#20</code>: Cutting 1.29M allocations across 4,958 ELFs</h2>
+      <p>
+        Batch scanning 4,958 ELF binaries across <code>/usr/bin</code> and <code>/usr/lib</code> exposed three allocation-heavy bottlenecks under <code>oa profile --heap-track</code>: repeated <code>read_cstr</code> and <code>Utf8Chunks</code> walks over string tables, 1.29M heap allocations for version vectors and symbol maps, and 143 MiB of transient <code>core::fmt</code> JSON churn before flushing output.
+      </p>
+      <p>
+        Keeping zero dependencies and <code>#![forbid(unsafe_code)]</code>, I added a 16 KiB stack head-buffer with <code>pread64</code> (<code>FileExt::read_at</code>) and a fused single-pass <code>scan_and_attribute_dynsym</code> over a direct-indexed <code>VerIndexMap</code> in <code>src/elf.rs</code>. Inline 4-part small-vec storage in <code>Version</code> and an <code>OnceLock</code> cache for distro baselines eliminated repeated parsing, while <code>DirEntry::file_type()</code> removed extra <code>lstat()</code> calls during directory walks. In <code>src/report.rs</code>, a 256-byte JSON escape LUT and windowed 256-entry streaming emission (<code>write_batch_scan_with_report_options</code>) paired with bounded <code>std::thread::scope</code> batching preserved deterministic lowest-index error order.
+      </p>
+      <p>
+        Across 12/12 SHA-256 identical runs covering all five formats (Text, JSON, Markdown, SARIF 2.1.0, and <code>github</code>): 4,958-ELF text scan sped up 4.21x (<code>197.11</code> to <code>46.74 ms</code>, CI <code>[4.12x, 4.26x]</code>, <code>p = 0.0001</code>, -38.4% Peak RSS) and JSON scan 3.27x (<code>309.68</code> to <code>93.96 ms</code>, Peak RSS <code>156,524</code> to <code>86,560 KiB</code>, -44.7%). Across 1,847 ELFs in <code>/usr/lib</code>, <code>check --target rhel-9</code> sped up 3.27x text (<code>97.38</code> to <code>29.41 ms</code>) and 3.00x JSON (<code>142.84</code> to <code>48.41 ms</code>), and <code>diff -r</code> across 1,847 pairs sped up 3.75x (<code>123.38</code> to <code>33.61 ms</code>).
+      </p>
+
+      <h2>4. Why three flags mattered in practice</h2>
+      <p>
+        Three flags in <code>oa compare</code> prevented real regressions across these PRs:
+      </p>
+      <ul>
+        <li><code>--metric pareto</code> rejected the +7.3% Peak RSS regression in <code>convto#21</code> on iteration 1 and forced the streaming rewrite that cut Peak RSS by 65.2%.</li>
+        <li><code>--check-output</code> proved exact stdout SHA-256 determinism after moving single-threaded loops onto <code>std::thread::scope</code> workers, lookup-table decoders, and windowed JSON streaming.</li>
+        <li><code>--pin-core 0</code> separated serial algorithmic gains (2.36x in <code>isa-audit#21</code>, 62.14x in <code>convto#21</code>) from multi-core scaling (8.72x in <code>isa-audit#21</code>) so parallelism could not hide per-core regressions.</li>
+      </ul>
+
+      <pre tabindex="0" role="region" aria-label="Reproducible oa compare command used across the three Rust repositories"><code>oa compare --git main \
+  --build "cargo build --release" \
+  --bench "./target/release/isa-audit scan /usr/lib/libLLVM.so.23.1 --format json" \
+  --pairs 11 --warmup 2 --metric pareto --check-output --pin-core 0</code></pre>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>All timings ran on one Linux x86-64 host with warm page cache; cold-disk latency dominates first-run scans across thousands of binaries.</li>
+        <li>The AArch64 5.90x figure used a locally generated 16 MiB synthetic ELF because host system libraries are x86-64.</li>
+        <li><code>oa profile --heap-track</code> intercepts dynamically linked libc allocators; static musl builds still gate memory via kernel Peak RSS in <code>oa compare</code>.</li>
+        <li>Thread pools activate only above size cutoffs (1 MiB sections in <code>isa-audit</code>, 16+ files in <code>bincompat</code>) to avoid spawn overhead on tiny inputs.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="../index.html#oa-stats-sim">Stats playground</a>
+          <a href="guardrails-for-agent-benchmarks.html">oa guardrails write-up</a>
+          <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

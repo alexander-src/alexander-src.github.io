@@ -98,6 +98,7 @@
           <a href="https://github.com/alexander-src/oa/releases/tag/v0.12.0" target="_blank" rel="noopener noreferrer">v0.12.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
           <a href="case-studies/guardrails-for-agent-benchmarks.html">Why agents fake benchmarks</a>
+          <a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa</a>
           <a href="case-studies/perf-and-memory.html">Optimization log</a>
         </div>
 
@@ -248,6 +249,15 @@
           <a class="note-date" href="feed.xml">Atom feed</a>
         </div>
         <ul class="item-list">
+          <li>
+            <div class="note-row">
+              <h3><a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa on three zero-dependency Rust tools</a></h3>
+              <span class="note-date">Nov 2026</span>
+            </div>
+            <p>
+              Profile-guided speedups verified with <code>oa compare</code> across <code>convto#21</code> (62.14x <code>json -&gt; toml</code>, -65.2% RSS after a Pareto gate catch), <code>isa-audit#21</code> (8.72x on 148 MiB <code>libLLVM.so.23.1</code>, 3,389 MiB/s), and <code>bincompat#20</code> (4.21x across 4,958 ELFs, -44.7% JSON RSS), all SHA-256 identical.
+            </p>
+          </li>
           <li>
             <div class="note-row">
               <h3><a href="case-studies/bincompat-elf-abi-gate.html">Static ELF64 ABI and hardening gating in zero-dependency Rust</a></h3>
