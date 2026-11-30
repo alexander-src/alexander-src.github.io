@@ -250,6 +250,14 @@ main {
   margin-bottom: 0;
 }
 
+.intro-plain {
+  border-bottom: none;
+}
+
+.not-found-main {
+  padding-top: 96px;
+}
+
 .section {
   padding: 36px 0;
   border-bottom: 1px solid var(--border);
@@ -267,6 +275,14 @@ main {
   color: var(--ink-muted);
 }
 
+.section-head {
+  margin-bottom: 18px;
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
 /* Project Entries */
 .project-head {
   display: flex;
@@ -275,6 +291,10 @@ main {
   align-items: baseline;
   gap: 6px 16px;
   margin-bottom: 8px;
+}
+
+.project-links + .project-head {
+  margin-top: 2rem;
 }
 
 .project-head h3 {
