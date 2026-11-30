@@ -307,7 +307,7 @@
           </tr>
           <tr>
             <th scope="row">Systems &amp; Binaries</th>
-            <td>x86-64 ISA (SSE, AVX/AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512, CET), AArch64 (NEON, LSE, SVE/SVE2, BTI, PAC), ELF64, Mach-O, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
+            <td>x86-64 ISA (SSE, AVX/AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512, CET), AArch64 (NEON, LSE, SVE/SVE2, BTI, PAC), RISC-V 64 (RVC, Zba/Zbb/Zbc/Zbs, V, Zkn), ELF64, Mach-O, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
           </tr>
           <tr>
             <th scope="row">Testing &amp; CI</th>
@@ -322,43 +322,43 @@
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>oa</code>: Cross-language profiler, A/B benchmark harness &amp; MCP optimization loop</div>
-            <div class="entry-meta">Rust (v0.13.0, MSRV 1.75) &middot; github.com/alexander-src/oa</div>
+            <div class="entry-meta">Rust (v0.14.0, MSRV 1.75) &middot; github.com/alexander-src/oa</div>
           </div>
           <ul>
-            <li>Built a cross-language performance CLI and 17-tool <code>oa mcp</code> server (<code>oa_compare_matrix</code>, <code>oa_bisect</code>, <code>oa_trend</code>) combining Linux <code>perf</code>/<code>--heap-track</code> profiling, interleaved A/B and 3+ candidate matrix benchmarking (<code>--git-refs</code>), portable JSON snapshots, longitudinal <code>oa trend</code> SVG sparkline HTML, SARIF 2.1.0/HTML Action guardrails, and an 8,500-case fuzz suite; self-dogfooded to 2.12x HTML / 2.10x text (-49.2% Peak RSS, -68.8% heap allocs).</li>
+            <li>Built a cross-language performance CLI and 19-tool <code>oa mcp</code> server combining Linux <code>perf</code>/<code>--heap-track</code> profiling, <code>oa profile-diff</code> diverging SVG/HTML, cross-platform <code>env_audit</code>, interleaved A/B and 3+ candidate matrix benchmarking, declarative <code>oa suite</code> (<code>oa.toml</code>, <code>OA005</code>, <code>--init</code>), portable JSON snapshots, <code>oa trend</code>, PowerShell completions, zero-injection <code>mode: suite</code> Action, and a 13.3k-case fuzz suite; self-dogfooded to 2.12x HTML / 2.10x text (-49.2% Peak RSS, -68.8% heap allocs).</li>
             <li>Validated against real upstream repositories across Rust, C, C++20, and Python, backing merged and active PRs in <code>sharkdp/bat</code> (1.80x), <code>Delgan/loguru</code> (4 commits merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decode).</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>isa-audit</code>: 3-OS x86-64 &amp; AArch64 binary ISA feature auditor and CI gate</div>
-            <div class="entry-meta">Rust (Zero deps, v0.7.0) &middot; github.com/alexander-src/isa-audit</div>
+            <div class="entry-title"><code>isa-audit</code>: 3-OS, 3-arch binary ISA feature auditor and CI gate</div>
+            <div class="entry-meta">Rust (Zero deps, v0.8.0) &middot; github.com/alexander-src/isa-audit</div>
           </div>
           <ul>
-            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> 3-OS binary parser (Linux ELF64, macOS Mach-O/Universal Fat, Windows PE32+) and dual-arch decoder covering 61 features across 15 profiles (44 x86-64 through <code>zen5</code>/<code>sapphirerapids</code> + 17 ARMv8/v9 through <code>graviton4</code>); <code>oa</code>-verified 8.72x scan / 9.09x check / -41.1% RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s).</li>
-            <li>Verified against live <code>g++ -O2</code> kernels, <code>llvm-mc</code> AArch64 vectors, and a 123.6k-case fuzz suite; ships RFC 8259 JSON baseline diff, dark/light HTML reports, <code>isa-audit explain</code>, <code>diff --by-symbol</code>/<code>-r</code>, <code>isa-audit man</code>, SARIF 2.1.0/<code>github</code> output, and 6-target releases.</li>
+            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> 3-OS parser (Linux ELF64, macOS Mach-O/Universal Fat, Windows PE32+) and 3-arch decoder (x86-64, AArch64, RISC-V 64) covering 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code>; <code>oa</code>-verified 8.72x scan / 9.09x check / -41.1% RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s) and 2.21x single-core / 1.82x multi-core RISC-V 64 fast path (8,289 MiB/s).</li>
+            <li>Verified against live <code>g++ -O2</code> kernels, 154 <code>llvm-mc</code> vectors, and a 194.4k-case fuzz suite; ships <code>--show-offsets</code>/<code>--show-bytes</code>, RFC 8259 JSON baseline diff, dark/light HTML reports, <code>isa-audit explain</code>, <code>diff --by-symbol</code>/<code>-r</code>, PowerShell completions, composite <code>action.yml</code>, SARIF 2.1.0/<code>github</code> output, and 6-target releases.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>bincompat</code> &amp; <code>convto</code>: Zero-dependency Rust Linux binary and CLI utilities</div>
-            <div class="entry-meta">Rust (Zero deps, v0.5.0) &middot; github.com/alexander-src</div>
+            <div class="entry-meta">Rust (Zero deps, v0.6.0) &middot; github.com/alexander-src</div>
           </div>
           <ul>
-            <li><code>bincompat</code>: <code>oa</code>-verified 4.21x text / 3.27x JSON scan (-44.7% RSS on 4,958 ELFs) with stripped <code>PT_DYNAMIC</code>+<code>PT_LOAD</code> fallback, <code>PT_GNU_PROPERTY</code> CET/BTI/PAC/ISA notes (<code>BC013..BC016</code>), <code>bincompat tree</code> (<code>$ORIGIN</code>/<code>RUNPATH</code>/<code>RPATH</code>), <code>bincompat explain</code> (23 rules), JSON snapshot diff, dark/light HTML reports, 14 glibc baselines + <code>alpine</code>, and SARIF 2.1.0.</li>
-            <li><code>convto</code> (MSRV 1.80): <code>oa</code>-verified 62.14x <code>json-&gt;toml</code> / 60.08x <code>json-&gt;yaml</code> / -65.2% RSS <code>csv-&gt;json</code> / 3.69x <code>info -r</code>; ships 7-format data engine (JSON/JSONL/YAML/TOML/INI/CSV/TSV), <code>--compact</code>/<code>--sort-keys</code>/<code>--indent</code>, semantic <code>convto diff</code>, <code>convto query</code>, pure-Rust media/ZIP/ZIP64/GZIP/MP4/font probes, and PowerShell completions.</li>
+            <li><code>bincompat</code>: <code>oa</code>-verified 4.21x text / 3.27x JSON scan (-44.7% RSS on 4,958 ELFs) with stripped <code>PT_DYNAMIC</code>+<code>PT_LOAD</code> fallback, <code>.gnu.version_d</code>/<code>DT_VERDEF</code> parser (100% parity vs <code>nm</code>/<code>readelf</code>), <code>bincompat exports</code>, <code>BC201..BC203</code> DSO ABI diff (26 rules), transitive <code>check --tree</code> across 6 formats, <code>PT_GNU_PROPERTY</code> CET/BTI/PAC/ISA notes, PowerShell completions, composite <code>action.yml</code>, and SARIF 2.1.0.</li>
+            <li><code>convto</code> (MSRV 1.80, 1.2 MB): <code>oa</code>-verified 62.14x <code>json-&gt;toml</code> / 60.08x <code>json-&gt;yaml</code> / -65.2% RSS <code>csv-&gt;json</code> / 3.69x <code>info -r</code>; ships 9 pure-Rust structured formats (adding ENV and XXE/depth-safe XML), <code>query</code>, semantic <code>diff</code>, <code>validate</code>, <code>merge</code>, atomic mtime-preserving <code>fmt</code>, Kahan-summed <code>stats</code>, and streaming TAR/SQLite 3/ELF/Mach-O/PE <code>info</code> probes.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>computer-use</code>: Cross-platform native desktop automation MCP server</div>
-            <div class="entry-meta">Python / C (v2.10.0) &middot; github.com/alexander-src/computer-use</div>
+            <div class="entry-meta">Python / C (v2.11.0) &middot; github.com/alexander-src/computer-use</div>
           </div>
           <ul>
-            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS with 4.5 ms capture + JPEG, 120Hz cyan AI cursor (HiDPI/negative-origin fixes), 8-thread <code>tessdata_fast</code> OCR (bounded IPC timeouts, <code>160x90</code> blake2b cache), unified window ranking, clipboard NUL/4 MiB guards, <code>validate_act_steps()</code> + <code>dry_run: true</code>, audit log rotation (<code>0o600</code> + <code>O_NOFOLLOW</code>), JSONL trace export, <code>--replay-dry-run</code>, 11 fuzz suites, and <code>desktop_status</code> telemetry.</li>
+            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS with 4.5 ms capture + JPEG, 8-connected <code>changed_regions</code>, 120Hz cyan AI cursor (HiDPI/negative-origin fixes), 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> grouping and a <code>160x90</code> blake2b cache, <code>desktop_observe</code> window/area ROI cropping, <code>COMPUTER_USE_ALLOW_APPS</code>/<code>DENY_APPS</code> policy guards, <code>--doctor [--json]</code>, <code>--schema</code>, rotated <code>0o600</code> audit logs, <code>dry_run</code> validation, and 175 tests under <code>python3 -W error</code>.</li>
           </ul>
         </div>
       </section>
