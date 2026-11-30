@@ -1,22 +1,26 @@
 /**
- * Client-side convto structured data converter playground.
- * Mirrors convto's pure-Rust src/data.rs engine across JSON, JSONL/NDJSON,
- * YAML, TOML, CSV, and TSV with --compact, --sort-keys, and --indent support.
+ * Client-side convto structured data playground (Convert, Query, Semantic Diff).
+ * Mirrors convto's pure-Rust src/data.rs, src/query.rs, and src/diff.rs across
+ * JSON, JSONL/NDJSON, YAML, TOML, INI, CSV, and TSV with --compact, --sort-keys,
+ * --indent, path queries (dotted, bracket, negative index, wildcard, --raw),
+ * and cross-format semantic diffing.
  * Zero external dependencies; strict CSP-safe DOM updates (no innerHTML).
  */
 (function () {
   "use strict";
 
-  const FORMATS = ["json", "jsonl", "yaml", "toml", "csv", "tsv"];
+  const FORMATS = ["json", "jsonl", "yaml", "toml", "ini", "csv", "tsv"];
   const FORMAT_LABELS = {
     json: "JSON",
     jsonl: "JSONL / NDJSON",
     yaml: "YAML",
     toml: "TOML",
+    ini: "INI",
     csv: "CSV",
     tsv: "TSV",
   };
   const MAX_DEPTH = 128;
+  const MAX_QUERY_SEGMENTS = 256;
 
   const PRESETS = [
     {
@@ -31,7 +35,7 @@
       input: [
         "[package]",
         'name = "convto"',
-        'version = "0.4.0"',
+        'version = "0.5.0"',
         'edition = "2021"',
         'rust-version = "1.80"',
         'license = "MIT"',
@@ -79,6 +83,34 @@
         "          value: x86-64-v3",
         "        - name: FAIL_ON_REGRESSION",
         '          value: "true"',
+      ].join("\n"),
+    },
+    {
+      id: "server-ini",
+      label: "Config INI -> JSON",
+      filename: "server.ini",
+      from: "ini",
+      to: "json",
+      compact: false,
+      sortKeys: false,
+      indent: 2,
+      input: [
+        "; Production service configuration",
+        "environment = production",
+        "debug = false",
+        "",
+        "[server]",
+        "host = 0.0.0.0",
+        "port = 8080",
+        "timeout_sec = 30.5",
+        "",
+        "[server.tls]",
+        "enabled = true",
+        'cert_path = "/etc/ssl/certs/app.pem"',
+        "",
+        "[logging]",
+        "level = info",
+        "max_files = 10",
       ].join("\n"),
     },
     {
@@ -138,6 +170,166 @@
         '    { "name": "isa-audit", "pairs": 11, "pin_core": 0 }',
         "  ]",
         "}",
+      ].join("\n"),
+    },
+  ];
+
+  const QUERY_PRESETS = [
+    {
+      id: "wildcard-ports",
+      label: "Wildcard: services.*.port",
+      filename: "services.toml",
+      from: "toml",
+      expr: "services.*.port",
+      raw: false,
+      input: [
+        "[server]",
+        'host = "127.0.0.1"',
+        "ports = [8080, 8443, 9090]",
+        "",
+        "[services.api]",
+        "port = 8080",
+        "replicas = 3",
+        "",
+        "[services.worker]",
+        "port = 8081",
+        "replicas = 4",
+        "",
+        "[services.metrics]",
+        "port = 9090",
+        "replicas = 1",
+      ].join("\n"),
+    },
+    {
+      id: "negative-index",
+      label: "Negative index: items[-1].tool",
+      filename: "runs.json",
+      from: "json",
+      expr: "items[-1].tool",
+      raw: true,
+      input: [
+        "{",
+        '  "suite": "round4",',
+        '  "items": [',
+        '    { "tool": "convto", "speedup": 62.14, "passed": true },',
+        '    { "tool": "isa-audit", "speedup": 8.72, "passed": true },',
+        '    { "tool": "bincompat", "speedup": 4.21, "passed": true }',
+        "  ]",
+        "}",
+      ].join("\n"),
+    },
+    {
+      id: "ini-nested",
+      label: "INI nested: server.tls.cert_path",
+      filename: "server.ini",
+      from: "ini",
+      expr: "server.tls.cert_path",
+      raw: true,
+      input: [
+        "[server]",
+        "host = 0.0.0.0",
+        "port = 8080",
+        "",
+        "[server.tls]",
+        "enabled = true",
+        'cert_path = "/etc/ssl/certs/app.pem"',
+      ].join("\n"),
+    },
+    {
+      id: "yaml-array-wildcard",
+      label: "YAML path: spec.containers[0].env[*].name",
+      filename: "service.yaml",
+      from: "yaml",
+      expr: "spec.containers[0].env[*].name",
+      raw: true,
+      input: [
+        "kind: Deployment",
+        "spec:",
+        "  containers:",
+        "    - name: auditor",
+        "      env:",
+        "        - name: ISA_TARGET",
+        "          value: x86-64-v3",
+        "        - name: FAIL_ON_REGRESSION",
+        '          value: "true"',
+      ].join("\n"),
+    },
+  ];
+
+  const DIFF_PRESETS = [
+    {
+      id: "toml-vs-yaml",
+      label: "TOML vs YAML (3 changes)",
+      leftFile: "base.toml",
+      leftFmt: "toml",
+      rightFile: "candidate.yaml",
+      rightFmt: "yaml",
+      leftInput: [
+        "[server]",
+        'host = "127.0.0.1"',
+        "port = 8080",
+        "replicas = 2",
+        "legacy_mode = true",
+        "",
+        "[cache]",
+        "ttl_sec = 60",
+      ].join("\n"),
+      rightInput: [
+        "# Reordered keys and comments are ignored",
+        "cache:",
+        "  ttl_sec: 60",
+        "server:",
+        "  replicas: 4",
+        "  port: 8080",
+        "  host: 127.0.0.1",
+        "  tls:",
+        "    enabled: true",
+      ].join("\n"),
+    },
+    {
+      id: "ini-vs-json-equal",
+      label: "INI vs JSON (identical)",
+      leftFile: "app.ini",
+      leftFmt: "ini",
+      rightFile: "app.json",
+      rightFmt: "json",
+      leftInput: [
+        "; Same semantics, different syntax and key order",
+        "debug = false",
+        "",
+        "[server]",
+        "host = 0.0.0.0",
+        "port = 8080",
+        "",
+        "[server.tls]",
+        "enabled = true",
+      ].join("\n"),
+      rightInput: [
+        "{",
+        '  "server": {',
+        '    "tls": { "enabled": true },',
+        '    "port": 8080.0,',
+        '    "host": "0.0.0.0"',
+        "  },",
+        '  "debug": false',
+        "}",
+      ].join("\n"),
+    },
+    {
+      id: "csv-vs-jsonl",
+      label: "CSV vs JSONL (type + value diff)",
+      leftFile: "metrics.csv",
+      leftFmt: "csv",
+      rightFile: "metrics.jsonl",
+      rightFmt: "jsonl",
+      leftInput: [
+        "tool,speedup,status",
+        "convto,62.14,ok",
+        "isa-audit,8.72,ok",
+      ].join("\n"),
+      rightInput: [
+        '{"tool":"convto","speedup":62.14,"status":"ok"}',
+        '{"tool":"isa-audit","speedup":"9.09","status":"ok","target":"icelake"}',
       ].join("\n"),
     },
   ];
@@ -811,7 +1003,7 @@
     }
 
     function consumeBlockScalar(parentIndent, header) {
-      const style = header[0]; // '|' or '>'
+      const style = header[0];
       const chomp = header.length > 1 ? header[1] : "";
       const collected = [];
       let blockIndent = -1;
@@ -902,7 +1094,7 @@
           continue;
         }
 
-        if (afterDash === "|" || afterDash === "|-" || afterDash === "|+" || afterDash === ">" || afterDash === ">-" || afterDash === ">+") {
+        if (/^[|>][+-]?$/.test(afterDash)) {
           items.push(consumeBlockScalar(seqIndent, afterDash));
           continue;
         }
@@ -998,6 +1190,52 @@
   // =========================================================================
   // TOML Parser (tables, [[array_of_tables]], dotted keys, multiline strings/arrays)
   // =========================================================================
+
+  function parseTomlKeyPathStr(raw) {
+    const src = String(raw || "");
+    let pos = 0;
+
+    function skipWs() {
+      while (pos < src.length && (src[pos] === " " || src[pos] === "\t")) pos += 1;
+    }
+
+    function parseSeg() {
+      skipWs();
+      if (pos >= src.length) throw new Error("expected key segment");
+      if (src[pos] === '"') {
+        const res = decodeQuotedString(src, pos, true);
+        if (res.error) throw new Error(res.error);
+        pos = res.nextPos;
+        return res.value;
+      }
+      if (src[pos] === "'") {
+        pos += 1;
+        const start = pos;
+        while (pos < src.length && src[pos] !== "'" && src[pos] !== "\n") pos += 1;
+        if (src[pos] !== "'") throw new Error("unterminated literal key");
+        const val = src.slice(start, pos);
+        pos += 1;
+        return val;
+      }
+      const start = pos;
+      while (pos < src.length && /[A-Za-z0-9_-]/.test(src[pos])) pos += 1;
+      if (pos === start) throw new Error("invalid key character '" + src[pos] + "'");
+      return src.slice(start, pos);
+    }
+
+    const path = [parseSeg()];
+    while (true) {
+      skipWs();
+      if (pos >= src.length) break;
+      if (src[pos] === ".") {
+        pos += 1;
+        path.push(parseSeg());
+      } else {
+        throw new Error("unexpected character '" + src[pos] + "' in key path");
+      }
+    }
+    return path;
+  }
 
   function parseToml(rawInput) {
     const src = normalizeNewlines(rawInput);
@@ -1223,7 +1461,6 @@
         }
       }
 
-      // Bare scalar token: boolean, number, or RFC 3339 date/time
       const start = pos;
       while (
         pos < src.length &&
@@ -1349,6 +1586,223 @@
   }
 
   // =========================================================================
+  // INI Parser (mirrors convto/src/data.rs parse_ini 1:1)
+  // =========================================================================
+
+  function stripIniSectionTail(line) {
+    let inSingle = false;
+    let inDouble = false;
+    let escaped = false;
+    for (let i = 1; i < line.length; i++) {
+      const ch = line[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inDouble && ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (ch === "]" && !inSingle && !inDouble) {
+        const rest = line.slice(i + 1).trim();
+        if (rest.length > 0 && rest[0] !== ";" && rest[0] !== "#") {
+          throw new Error("unexpected trailing text '" + rest + "' after ']'");
+        }
+        return line.slice(1, i);
+      }
+    }
+    throw new Error("unterminated '[section]' header");
+  }
+
+  function stripIniValueComment(raw) {
+    const trimmed = raw.trimStart();
+    if (
+      trimmed.startsWith(";") ||
+      trimmed.startsWith("# ") ||
+      trimmed.startsWith("#\t") ||
+      trimmed === "#"
+    ) {
+      return "";
+    }
+    let inSingle = false;
+    let inDouble = false;
+    let escaped = false;
+    for (let i = 0; i < trimmed.length; i++) {
+      const ch = trimmed[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inDouble && ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (
+        (ch === ";" || ch === "#") &&
+        !inSingle &&
+        !inDouble &&
+        i > 0 &&
+        (trimmed[i - 1] === " " || trimmed[i - 1] === "\t")
+      ) {
+        return trimmed.slice(0, i).trimEnd();
+      }
+    }
+    return trimmed.trimEnd();
+  }
+
+  function findIniEq(line) {
+    let inSingle = false;
+    let inDouble = false;
+    let escaped = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (inDouble && ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === '"' && !inSingle) inDouble = !inDouble;
+      else if (ch === "'" && !inDouble) inSingle = !inSingle;
+      else if (ch === "=" && !inSingle && !inDouble) return i;
+    }
+    return -1;
+  }
+
+  function parseIniNumber(t) {
+    if (!t) return null;
+    const first = t[0];
+    if (!((first >= "0" && first <= "9") || first === "+" || first === "-" || first === ".")) {
+      return null;
+    }
+    const unsigned = first === "-" || first === "+" ? t.slice(1) : t;
+    const hasLeadingZeroInt =
+      unsigned.length > 1 && unsigned[0] === "0" && unsigned[1] >= "0" && unsigned[1] <= "9";
+    if (!hasLeadingZeroInt && /^[+-]?\d+$/.test(t)) {
+      const num = Number(t);
+      if (Number.isSafeInteger(num) && t !== "-0") return vInt(num);
+    }
+    if (
+      !hasLeadingZeroInt &&
+      !t.startsWith("0x") &&
+      !t.startsWith("0X") &&
+      (t.indexOf(".") !== -1 || t.indexOf("e") !== -1 || t.indexOf("E") !== -1) &&
+      /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/.test(t)
+    ) {
+      const f = Number(t);
+      if (Number.isFinite(f)) return vFloat(f);
+    }
+    return null;
+  }
+
+  function parseIniKey(raw) {
+    const t = raw.trim();
+    if (!t) throw new Error("empty key before '='");
+    if (t.length >= 2 && t[0] === '"' && t[t.length - 1] === '"') {
+      const parsed = parseJson(t);
+      if (parsed.k !== "str") throw new Error("invalid quoted key");
+      return parsed.v;
+    }
+    if (t.length >= 2 && t[0] === "'" && t[t.length - 1] === "'") {
+      return t.slice(1, -1).replace(/''/g, "'");
+    }
+    return t;
+  }
+
+  function parseIniScalar(raw) {
+    const t = stripIniValueComment(raw);
+    if (!t) return vStr("");
+    if (t.length >= 2 && t[0] === '"' && t[t.length - 1] === '"') {
+      return parseJson(t);
+    }
+    if (t.length >= 2 && t[0] === "'" && t[t.length - 1] === "'") {
+      return vStr(t.slice(1, -1).replace(/''/g, "'"));
+    }
+    if (t === "true" || t === "True" || t === "TRUE") return vBool(true);
+    if (t === "false" || t === "False" || t === "FALSE") return vBool(false);
+    if (t === "null" || t === "Null" || t === "NULL") return vNull();
+    const num = parseIniNumber(t);
+    if (num !== null) return num;
+    return vStr(t);
+  }
+
+  function parseIni(rawInput) {
+    const lines = normalizeNewlines(rawInput).split("\n");
+    const root = [];
+    let currentPath = [];
+
+    function ensureTable(entries, path) {
+      let cur = entries;
+      for (let i = 0; i < path.length; i++) {
+        const seg = path[i];
+        let existing = objFind(cur, seg);
+        if (existing === undefined) {
+          existing = vObj([]);
+          cur.push([seg, existing]);
+          cur = existing.v;
+        } else if (existing.k === "obj") {
+          cur = existing.v;
+        } else {
+          throw new Error("section '" + seg + "' conflicts with existing scalar value");
+        }
+      }
+      return cur;
+    }
+
+    for (let i = 0; i < lines.length; i++) {
+      const lineno = i + 1;
+      const trimmed = lines[i].trimStart();
+      if (!trimmed || trimmed[0] === ";" || trimmed[0] === "#") continue;
+      if (trimmed[0] === "[") {
+        let header;
+        try {
+          header = stripIniSectionTail(trimmed);
+        } catch (err) {
+          throw new Error("INI line " + lineno + ": " + err.message);
+        }
+        let path;
+        try {
+          path = parseTomlKeyPathStr(header);
+        } catch (err) {
+          throw new Error("INI line " + lineno + ": invalid section header (" + err.message + ")");
+        }
+        if (path.length > MAX_DEPTH) {
+          throw new Error("INI line " + lineno + ": maximum nesting depth (" + MAX_DEPTH + ") exceeded");
+        }
+        try {
+          ensureTable(root, path);
+        } catch (err) {
+          throw new Error("INI line " + lineno + ": " + err.message);
+        }
+        currentPath = path;
+        continue;
+      }
+      const eq = findIniEq(trimmed);
+      if (eq === -1) {
+        throw new Error("INI line " + lineno + ": expected 'key = value' or '[section]'");
+      }
+      let key;
+      let val;
+      try {
+        key = parseIniKey(trimmed.slice(0, eq));
+        val = parseIniScalar(trimmed.slice(eq + 1));
+        const target = ensureTable(root, currentPath);
+        objSet(target, key, val);
+      } catch (err) {
+        throw new Error("INI line " + lineno + ": " + err.message);
+      }
+    }
+
+    return vObj(root);
+  }
+
+  // =========================================================================
   // CSV / TSV Parser (RFC 4180)
   // =========================================================================
 
@@ -1464,7 +1918,7 @@
   }
 
   // =========================================================================
-  // Emitters (JSON, JSONL, YAML, TOML, CSV, TSV)
+  // Emitters (JSON, JSONL, YAML, TOML, INI, CSV, TSV)
   // =========================================================================
 
   function normalizeOptions(opts) {
@@ -1550,7 +2004,7 @@
       k.length > 0 &&
       /^[A-Za-z0-9_.-]+$/.test(k) &&
       !YAML_RESERVED.has(k) &&
-      !( /^[0-9+\-.]/.test(k) && Number.isFinite(Number(k)) )
+      !(/^[0-9+\-.]/.test(k) && Number.isFinite(Number(k)))
     ) {
       return k;
     }
@@ -1568,7 +2022,7 @@
       s[s.length - 1] === ":" ||
       YAML_RESERVED.has(s) ||
       /^[\-#?:[\]{},&*!|>'"%@`]/.test(s) ||
-      (/^[+-]?(?:0x[0-9a-fA-F_]+|0o[0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?)$/.test(s))
+      /^[+-]?(?:0x[0-9a-fA-F_]+|0o[0-7_]+|\d[\d_]*(?:\.\d[\d_]*)?(?:[eE][+-]?\d[\d_]*)?)$/.test(s)
     ) {
       return escapeJsonString(s);
     }
@@ -1682,14 +2136,12 @@
 
   function writeTomlTable(path, entries, compact, outObj) {
     const eq = compact ? "=" : " = ";
-    // Pass 1: scalars and inline arrays
     for (let i = 0; i < entries.length; i++) {
       const k = entries[i][0];
       const v = entries[i][1];
       if (v.k === "obj" || isArrayOfTables(v) || v.k === "null") continue;
       outObj.text += writeTomlKey(k) + eq + writeTomlInline(v, compact) + "\n";
     }
-    // Pass 2: nested tables and [[array_of_tables]]
     for (let i = 0; i < entries.length; i++) {
       const k = entries[i][0];
       const v = entries[i][1];
@@ -1737,6 +2189,80 @@
     } else {
       throw new Error("TOML requires an object/table root (or array of tables)");
     }
+    if (outObj.text.length > 0 && !outObj.text.endsWith("\n")) {
+      outObj.text += "\n";
+    }
+    return outObj.text;
+  }
+
+  // INI Emitter (mirrors convto/src/data.rs emit_ini_with_options 1:1)
+  const INI_RESERVED = new Set([
+    "true", "True", "TRUE", "false", "False", "FALSE", "null", "Null", "NULL",
+  ]);
+
+  function writeIniKey(k) {
+    const safeBare =
+      k.length > 0 &&
+      !/^[ \t[;#"']/.test(k) &&
+      !/[ \t]$/.test(k) &&
+      !/[\x00-\x1f\x7f=]/.test(k);
+    return safeBare ? k : escapeJsonString(k);
+  }
+
+  function writeIniStr(s) {
+    const needsQuote =
+      s.length === 0 ||
+      /^[ \t"';#]/.test(s) ||
+      /[ \t]$/.test(s) ||
+      /[\x00-\x1f\x7f]/.test(s) ||
+      s.indexOf(" ;") !== -1 ||
+      s.indexOf("\t;") !== -1 ||
+      s.indexOf(" #") !== -1 ||
+      s.indexOf("\t#") !== -1 ||
+      INI_RESERVED.has(s) ||
+      parseIniNumber(s) !== null;
+    return needsQuote ? escapeJsonString(s) : s;
+  }
+
+  function writeIniVal(val) {
+    if (val.k === "null") return "null";
+    if (val.k === "bool") return val.v ? "true" : "false";
+    if (val.k === "int") return String(val.v);
+    if (val.k === "float") return Number.isFinite(val.v) ? formatFloat(val.v) : "null";
+    if (val.k === "str") return writeIniStr(val.v);
+    if (val.k === "arr") return writeIniStr(writeJsonNode(val, 0, 2, false));
+    throw new Error("INI does not support inline nested objects as scalar values");
+  }
+
+  function writeIniTable(path, entries, compact, outObj) {
+    const eq = compact ? "=" : " = ";
+    for (let i = 0; i < entries.length; i++) {
+      const k = entries[i][0];
+      const v = entries[i][1];
+      if (v.k === "obj") continue;
+      outObj.text += writeIniKey(k) + eq + writeIniVal(v) + "\n";
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const k = entries[i][0];
+      const v = entries[i][1];
+      if (v.k === "obj") {
+        path.push(k);
+        if (!compact && outObj.text.length > 0 && !outObj.text.endsWith("\n\n")) {
+          outObj.text += "\n";
+        }
+        outObj.text += "[" + writeTomlPath(path) + "]\n";
+        writeIniTable(path, v.v, compact, outObj);
+        path.pop();
+      }
+    }
+  }
+
+  function emitIni(val, opts) {
+    if (val.k !== "obj") {
+      throw new Error("INI output requires an object/table root");
+    }
+    const outObj = { text: "" };
+    writeIniTable([], val.v, opts.compact, outObj);
     if (outObj.text.length > 0 && !outObj.text.endsWith("\n")) {
       outObj.text += "\n";
     }
@@ -1826,6 +2352,545 @@
   }
 
   // =========================================================================
+  // Structured Data Query Engine (mirrors convto/src/query.rs 1:1)
+  // =========================================================================
+
+  function parseQueryPath(expr) {
+    const s = String(expr == null ? "" : expr).trim();
+    if (!s) throw new Error("empty query expression");
+    if (s === "$" || s === ".") return { segments: [] };
+
+    let pos = 0;
+    const segments = [];
+
+    function parseSingleQuotedKey() {
+      let i = pos + 1;
+      let out = "";
+      while (i < s.length) {
+        const ch = s[i];
+        if (ch === "\\") {
+          i += 1;
+          if (i >= s.length) throw new Error("unterminated escape in single-quoted key");
+          const esc = s[i];
+          if (esc === "'") out += "'";
+          else if (esc === "\\") out += "\\";
+          else if (esc === "n") out += "\n";
+          else if (esc === "r") out += "\r";
+          else if (esc === "t") out += "\t";
+          else out += "\\" + esc;
+          i += 1;
+          continue;
+        }
+        if (ch === "'") {
+          if (s[i + 1] === "'") {
+            out += "'";
+            i += 2;
+            continue;
+          }
+          pos = i + 1;
+          return out;
+        }
+        out += ch;
+        i += 1;
+      }
+      throw new Error("unterminated single-quoted key in query");
+    }
+
+    function parseBracketSegment() {
+      pos += 1; // skip '['
+      while (pos < s.length && (s[pos] === " " || s[pos] === "\t")) pos += 1;
+      if (pos >= s.length) throw new Error("unterminated '[' in query");
+
+      let seg;
+      const ch = s[pos];
+      if (ch === "*") {
+        pos += 1;
+        seg = { kind: "wildcard" };
+      } else if (ch === '"') {
+        const res = decodeQuotedString(s, pos, false);
+        if (res.error) throw new Error("invalid quoted key in query: " + res.error);
+        pos = res.nextPos;
+        seg = { kind: "key", key: res.value };
+      } else if (ch === "'") {
+        seg = { kind: "key", key: parseSingleQuotedKey() };
+      } else if (ch === "-" || (ch >= "0" && ch <= "9")) {
+        const start = pos;
+        if (ch === "-") pos += 1;
+        const digitsStart = pos;
+        while (pos < s.length && s[pos] >= "0" && s[pos] <= "9") pos += 1;
+        if (pos === digitsStart) {
+          throw new Error("invalid array index in query at offset " + start);
+        }
+        const rawNum = s.slice(start, pos);
+        const idx = Number(rawNum);
+        if (!Number.isSafeInteger(idx)) {
+          throw new Error("array index out of range '" + rawNum + "'");
+        }
+        seg = { kind: "index", index: idx };
+      } else if (ch === "]") {
+        throw new Error("empty bracket selector '[]' in query");
+      } else {
+        throw new Error(
+          "invalid bracket selector in query at offset " + pos + " (expected index, '*', or quoted key)"
+        );
+      }
+
+      while (pos < s.length && (s[pos] === " " || s[pos] === "\t")) pos += 1;
+      if (s[pos] !== "]") {
+        throw new Error("expected ']' in query at offset " + pos);
+      }
+      pos += 1;
+      return seg;
+    }
+
+    function parseBareKeySegment() {
+      const start = pos;
+      while (pos < s.length) {
+        const ch = s[pos];
+        if (ch === "." || ch === "[") break;
+        if (ch === "]") throw new Error("unexpected ']' in query at offset " + pos);
+        if (/\s/.test(ch)) {
+          throw new Error(
+            "unexpected whitespace in bare key at offset " + pos + ' (use ["key with spaces"])'
+          );
+        }
+        pos += 1;
+      }
+      const key = s.slice(start, pos);
+      if (!key) throw new Error("empty path segment in query at offset " + start);
+      if (key === "*") return { kind: "wildcard" };
+      return { kind: "key", key: key };
+    }
+
+    if (s[0] === "$") {
+      pos = 1;
+      if (pos < s.length) {
+        if (s[pos] === ".") {
+          pos += 1;
+          if (pos >= s.length) throw new Error("trailing '.' in query expression");
+          segments.push(s[pos] === "[" ? parseBracketSegment() : parseBareKeySegment());
+        } else if (s[pos] === "[") {
+          segments.push(parseBracketSegment());
+        } else {
+          throw new Error("invalid query: expected '.' or '[' after '$'");
+        }
+      }
+    } else if (s[0] === ".") {
+      pos = 1;
+      segments.push(s[pos] === "[" ? parseBracketSegment() : parseBareKeySegment());
+    } else if (s[0] === "[") {
+      segments.push(parseBracketSegment());
+    } else {
+      segments.push(parseBareKeySegment());
+    }
+
+    while (pos < s.length) {
+      if (segments.length >= MAX_QUERY_SEGMENTS) {
+        throw new Error("query path exceeds maximum depth (" + MAX_QUERY_SEGMENTS + " segments)");
+      }
+      if (s[pos] === ".") {
+        pos += 1;
+        if (pos >= s.length) throw new Error("trailing '.' in query expression");
+        if (s[pos] === "[") {
+          throw new Error("unexpected '[' after '.' at offset " + pos + " (use '[...]' directly)");
+        }
+        segments.push(parseBareKeySegment());
+      } else if (s[pos] === "[") {
+        segments.push(parseBracketSegment());
+      } else {
+        throw new Error("expected '.' or '[' in query at offset " + pos + " near '" + s.slice(pos) + "'");
+      }
+    }
+
+    return { segments: segments };
+  }
+
+  function stepQuerySingle(cur, seg) {
+    if (seg.kind === "key") {
+      if (cur.k !== "obj") return null;
+      for (let i = cur.v.length - 1; i >= 0; i--) {
+        if (cur.v[i][0] === seg.key) return cur.v[i][1];
+      }
+      return null;
+    }
+    if (seg.kind === "index") {
+      if (cur.k !== "arr") return null;
+      const resolved = seg.index >= 0 ? seg.index : cur.v.length + seg.index;
+      if (resolved < 0 || resolved >= cur.v.length) return null;
+      return cur.v[resolved];
+    }
+    return null;
+  }
+
+  function evalWildcardCollect(cur, rest, offset, out) {
+    if (offset >= rest.length) {
+      out.push(cloneValue(cur));
+      return;
+    }
+    const seg = rest[offset];
+    if (seg.kind === "wildcard") {
+      if (cur.k === "arr") {
+        for (let i = 0; i < cur.v.length; i++) {
+          evalWildcardCollect(cur.v[i], rest, offset + 1, out);
+        }
+      } else if (cur.k === "obj") {
+        for (let i = 0; i < cur.v.length; i++) {
+          evalWildcardCollect(cur.v[i][1], rest, offset + 1, out);
+        }
+      }
+    } else {
+      const next = stepQuerySingle(cur, seg);
+      if (next !== null) {
+        evalWildcardCollect(next, rest, offset + 1, out);
+      }
+    }
+  }
+
+  function evalQuery(root, parsedPath) {
+    const segs = parsedPath.segments;
+    let firstWc = -1;
+    for (let i = 0; i < segs.length; i++) {
+      if (segs[i].kind === "wildcard") {
+        firstWc = i;
+        break;
+      }
+    }
+
+    if (firstWc === -1) {
+      let cur = root;
+      for (let i = 0; i < segs.length; i++) {
+        cur = stepQuerySingle(cur, segs[i]);
+        if (cur === null) return null;
+      }
+      return cloneValue(cur);
+    }
+
+    let cur = root;
+    for (let i = 0; i < firstWc; i++) {
+      cur = stepQuerySingle(cur, segs[i]);
+      if (cur === null) return null;
+    }
+    if (cur.k !== "arr" && cur.k !== "obj") return null;
+
+    const collected = [];
+    evalWildcardCollect(cur, segs, firstWc, collected);
+    if (collected.length === 0) {
+      const empty = cur.v.length === 0;
+      if (empty && firstWc + 1 === segs.length) {
+        return vArr([]);
+      }
+      return null;
+    }
+    return vArr(collected);
+  }
+
+  function formatRawScalar(val) {
+    if (val.k === "null") return "null";
+    if (val.k === "bool") return val.v ? "true" : "false";
+    if (val.k === "int") return String(val.v);
+    if (val.k === "float") return Number.isFinite(val.v) ? String(val.v) : "null";
+    if (val.k === "str") return val.v;
+    return null;
+  }
+
+  function formatQueryValue(val, rawMode, opts) {
+    const o = normalizeOptions(opts);
+    if (rawMode) {
+      const scalar = formatRawScalar(val);
+      if (scalar !== null) return scalar + "\n";
+      if (val.k === "arr") {
+        const allScalars = val.v.every(function (item) {
+          return item.k !== "arr" && item.k !== "obj";
+        });
+        if (allScalars) {
+          return (
+            val.v
+              .map(function (item) {
+                return formatRawScalar(item);
+              })
+              .join("\n") + (val.v.length > 0 ? "\n" : "")
+          );
+        }
+        return emitJsonl(val);
+      }
+      return emitJson(val, o);
+    }
+    return emitJson(val, o);
+  }
+
+  function valueTypeName(val) {
+    if (val.k === "null") return "null";
+    if (val.k === "bool") return "boolean";
+    if (val.k === "int" || val.k === "float") return "number";
+    if (val.k === "str") return "string";
+    if (val.k === "arr") return "array";
+    if (val.k === "obj") return "object";
+    return "unknown";
+  }
+
+  function runQuery(input, from, expr, opts) {
+    const o = opts || {};
+    const parsedPath = parseQueryPath(expr);
+    const ast = parseData(input, from);
+    const matched = evalQuery(ast, parsedPath);
+    if (matched === null) {
+      const err = new Error("path not found: " + String(expr).trim());
+      err.notFound = true;
+      throw err;
+    }
+    const output = formatQueryValue(matched, Boolean(o.raw), {
+      compact: Boolean(o.compact),
+      sortKeys: Boolean(o.sortKeys),
+      indent: o.indent == null ? 2 : o.indent,
+    });
+    const matchCount = matched.k === "arr" ? matched.v.length : 1;
+    return {
+      ok: true,
+      value: matched,
+      type: valueTypeName(matched),
+      count: matchCount,
+      output: output,
+    };
+  }
+
+  function shellSingleQuote(str) {
+    return "'" + String(str).replace(/'/g, "'\\''") + "'";
+  }
+
+  function buildQueryCliCommand(expr, from, rawMode, filename) {
+    const f = String(from || "json").toLowerCase();
+    const fileArg = filename || "input." + f;
+    const parts = ["convto", "query", shellSingleQuote(String(expr || "$").trim() || "$"), fileArg];
+    if (rawMode) parts.push("--raw");
+    return parts.join(" ");
+  }
+
+  // =========================================================================
+  // Semantic Cross-Format Diff Engine (mirrors convto/src/diff.rs 1:1)
+  // =========================================================================
+
+  function formatDiffChildKey(parent, key) {
+    const simple = key.length > 0 && !/^[0-9]/.test(key) && /^[A-Za-z0-9_-]+$/.test(key);
+    if (simple) return parent + "." + key;
+    return parent + "[" + escapeJsonString(key) + "]";
+  }
+
+  function numbersSemanticallyEqual(a, b) {
+    if (Number.isNaN(a) && Number.isNaN(b)) return true;
+    return a === b;
+  }
+
+  function diffValues(left, right, maxChanges) {
+    const limit = maxChanges == null ? null : Number(maxChanges);
+    let totalChanges = 0;
+    const changes = [];
+
+    function record(pathStr, kind, lVal, rVal) {
+      totalChanges += 1;
+      if (limit === null || changes.length < limit) {
+        changes.push({
+          path: pathStr,
+          kind: kind,
+          leftType: lVal ? valueTypeName(lVal) : null,
+          rightType: rVal ? valueTypeName(rVal) : null,
+          left: lVal ? cloneValue(lVal) : null,
+          right: rVal ? cloneValue(rVal) : null,
+        });
+      }
+    }
+
+    function walk(pathStr, l, r) {
+      if (l.k === "null" && r.k === "null") return;
+      if (l.k === "bool" && r.k === "bool") {
+        if (l.v !== r.v) record(pathStr, "changed", l, r);
+        return;
+      }
+      if (l.k === "str" && r.k === "str") {
+        if (l.v !== r.v) record(pathStr, "changed", l, r);
+        return;
+      }
+      if ((l.k === "int" || l.k === "float") && (r.k === "int" || r.k === "float")) {
+        if (!numbersSemanticallyEqual(l.v, r.v)) record(pathStr, "changed", l, r);
+        return;
+      }
+      if (l.k === "arr" && r.k === "arr") {
+        const common = Math.min(l.v.length, r.v.length);
+        for (let i = 0; i < common; i++) {
+          walk(pathStr + "[" + i + "]", l.v[i], r.v[i]);
+        }
+        for (let i = common; i < l.v.length; i++) {
+          record(pathStr + "[" + i + "]", "removed", l.v[i], null);
+        }
+        for (let i = common; i < r.v.length; i++) {
+          record(pathStr + "[" + i + "]", "added", null, r.v[i]);
+        }
+        return;
+      }
+      if (l.k === "obj" && r.k === "obj") {
+        const lMap = new Map();
+        const rMap = new Map();
+        const keySet = new Set();
+        for (let i = 0; i < l.v.length; i++) {
+          lMap.set(l.v[i][0], l.v[i][1]);
+          keySet.add(l.v[i][0]);
+        }
+        for (let i = 0; i < r.v.length; i++) {
+          rMap.set(r.v[i][0], r.v[i][1]);
+          keySet.add(r.v[i][0]);
+        }
+        const sortedKeys = Array.from(keySet).sort(compareLex);
+        for (let i = 0; i < sortedKeys.length; i++) {
+          const key = sortedKeys[i];
+          const childPath = formatDiffChildKey(pathStr, key);
+          const hasL = lMap.has(key);
+          const hasR = rMap.has(key);
+          if (hasL && hasR) {
+            walk(childPath, lMap.get(key), rMap.get(key));
+          } else if (hasL) {
+            record(childPath, "removed", lMap.get(key), null);
+          } else {
+            record(childPath, "added", null, rMap.get(key));
+          }
+        }
+        return;
+      }
+      record(pathStr, "type_changed", l, r);
+    }
+
+    walk("$", left, right);
+
+    const counts = { added: 0, removed: 0, changed: 0, type_changed: 0 };
+    for (let i = 0; i < changes.length; i++) {
+      counts[changes[i].kind] += 1;
+    }
+
+    return {
+      equal: totalChanges === 0,
+      totalChanges: totalChanges,
+      truncated: totalChanges > changes.length,
+      counts: counts,
+      changes: changes,
+    };
+  }
+
+  function compactSortedJson(val) {
+    if (!val) return "null";
+    const sorted = sortValueKeysInPlace(cloneValue(val));
+    return writeJsonNode(sorted, 0, 2, false);
+  }
+
+  function formatDiffText(report, meta) {
+    const m = meta || {};
+    const leftFile = m.leftFile || "left." + (m.leftFmt || "json");
+    const rightFile = m.rightFile || "right." + (m.rightFmt || "json");
+    const leftFmt = String(m.leftFmt || "json").toLowerCase();
+    const rightFmt = String(m.rightFmt || "json").toLowerCase();
+
+    if (report.equal) {
+      return "No differences (" + leftFile + " [" + leftFmt + "] == " + rightFile + " [" + rightFmt + "])\n";
+    }
+
+    const lines = [
+      "--- " + leftFile + " (" + leftFmt + ")",
+      "+++ " + rightFile + " (" + rightFmt + ")",
+    ];
+    for (let i = 0; i < report.changes.length; i++) {
+      const ch = report.changes[i];
+      if (ch.kind === "added") {
+        lines.push("+ " + ch.path + ": " + compactSortedJson(ch.right));
+      } else if (ch.kind === "removed") {
+        lines.push("- " + ch.path + ": " + compactSortedJson(ch.left));
+      } else if (ch.kind === "changed") {
+        lines.push("~ " + ch.path + ": " + compactSortedJson(ch.left) + " -> " + compactSortedJson(ch.right));
+      } else if (ch.kind === "type_changed") {
+        lines.push(
+          "! " +
+            ch.path +
+            ": (" +
+            (ch.leftType || "unknown") +
+            ") " +
+            compactSortedJson(ch.left) +
+            " -> (" +
+            (ch.rightType || "unknown") +
+            ") " +
+            compactSortedJson(ch.right)
+        );
+      }
+    }
+    if (report.truncated) {
+      lines.push(
+        "... showing " + report.changes.length + " of " + report.totalChanges + " changes (use --max-changes to adjust)"
+      );
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function formatDiffJson(report, meta) {
+    const m = meta || {};
+    const changeNodes = report.changes.map(function (ch) {
+      const entries = [
+        ["path", vStr(ch.path)],
+        ["kind", vStr(ch.kind)],
+      ];
+      if (ch.leftType) entries.push(["left_type", vStr(ch.leftType)]);
+      if (ch.rightType) entries.push(["right_type", vStr(ch.rightType)]);
+      if (ch.left) entries.push(["left", ch.left]);
+      if (ch.right) entries.push(["right", ch.right]);
+      return vObj(entries);
+    });
+    const root = vObj([
+      ["left_path", vStr(m.leftFile || "left." + (m.leftFmt || "json"))],
+      ["left_format", vStr(String(m.leftFmt || "json").toLowerCase())],
+      ["right_path", vStr(m.rightFile || "right." + (m.rightFmt || "json"))],
+      ["right_format", vStr(String(m.rightFmt || "json").toLowerCase())],
+      ["equal", vBool(report.equal)],
+      ["total_changes", vInt(report.totalChanges)],
+      ["truncated", vBool(report.truncated)],
+      ["changes", vArr(changeNodes)],
+    ]);
+    return emitJson(root, { compact: false, sortKeys: false, indent: 2 });
+  }
+
+  function runDiff(leftInput, leftFmt, rightInput, rightFmt, opts) {
+    const o = opts || {};
+    let leftVal;
+    let rightVal;
+    try {
+      leftVal = parseData(leftInput, leftFmt);
+    } catch (err) {
+      throw new Error("Left (" + String(leftFmt).toUpperCase() + "): " + err.message);
+    }
+    try {
+      rightVal = parseData(rightInput, rightFmt);
+    } catch (err) {
+      throw new Error("Right (" + String(rightFmt).toUpperCase() + "): " + err.message);
+    }
+    const report = diffValues(leftVal, rightVal, o.maxChanges);
+    const meta = {
+      leftFile: o.leftFile || "base." + String(leftFmt).toLowerCase(),
+      rightFile: o.rightFile || "candidate." + String(rightFmt).toLowerCase(),
+      leftFmt: String(leftFmt).toLowerCase(),
+      rightFmt: String(rightFmt).toLowerCase(),
+    };
+    const format = o.format === "json" ? "json" : "text";
+    const output = format === "json" ? formatDiffJson(report, meta) : formatDiffText(report, meta);
+    return {
+      ok: true,
+      report: report,
+      output: output,
+      meta: meta,
+    };
+  }
+
+  function buildDiffCliCommand(leftFmt, rightFmt, leftFile, rightFile, diffFormat) {
+    const lf = leftFile || "base." + String(leftFmt || "toml").toLowerCase();
+    const rf = rightFile || "candidate." + String(rightFmt || "yaml").toLowerCase();
+    const parts = ["convto", "diff", lf, rf];
+    if (diffFormat === "json") parts.push("--format", "json");
+    return parts.join(" ");
+  }
+
+  // =========================================================================
   // Public Conversion, CLI Preview, and Size Delta Helpers
   // =========================================================================
 
@@ -1835,6 +2900,7 @@
     if (fmt === "jsonl") return parseJsonl(input);
     if (fmt === "yaml") return parseYaml(input);
     if (fmt === "toml") return parseToml(input);
+    if (fmt === "ini") return parseIni(input);
     if (fmt === "csv") return parseDelimited(input, ",");
     if (fmt === "tsv") return parseDelimited(input, "\t");
     throw new Error("Unsupported input format: " + from);
@@ -1848,6 +2914,7 @@
     if (fmt === "jsonl") return emitJsonl(target);
     if (fmt === "yaml") return emitYaml(target, opts);
     if (fmt === "toml") return emitToml(target, opts);
+    if (fmt === "ini") return emitIni(target, opts);
     if (fmt === "csv") return emitDelimited(target, ",", opts);
     if (fmt === "tsv") return emitDelimited(target, "\t", opts);
     throw new Error("Unsupported output format: " + to);
@@ -1937,8 +3004,24 @@
     return parts.join(" ");
   }
 
+  function copyTextToClipboard(text, feedbackEl) {
+    if (!text) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(text)
+        .then(function () {
+          if (feedbackEl) feedbackEl.textContent = "Output copied to clipboard.";
+        })
+        .catch(function () {
+          if (feedbackEl) feedbackEl.textContent = "Clipboard access unavailable; copy from the output pane.";
+        });
+    } else if (feedbackEl) {
+      feedbackEl.textContent = "Clipboard API unavailable; select and copy from the output pane.";
+    }
+  }
+
   // =========================================================================
-  // Browser DOM wiring (CSP-clean, accessible)
+  // Browser DOM wiring (CSP-clean, accessible tabs + Convert / Query / Diff)
   // =========================================================================
 
   if (typeof document !== "undefined") {
@@ -1946,6 +3029,53 @@
       const root = document.getElementById("convto-sim");
       if (!root) return;
 
+      // Mode tabs (Convert / Query / Semantic Diff)
+      const tabConvert = document.getElementById("cv-tab-convert");
+      const tabQuery = document.getElementById("cv-tab-query");
+      const tabDiff = document.getElementById("cv-tab-diff");
+      const panelConvert = document.getElementById("cv-panel-convert");
+      const panelQuery = document.getElementById("cv-panel-query");
+      const panelDiff = document.getElementById("cv-panel-diff");
+
+      const tabs = [
+        { mode: "convert", tab: tabConvert, panel: panelConvert },
+        { mode: "query", tab: tabQuery, panel: panelQuery },
+        { mode: "diff", tab: tabDiff, panel: panelDiff },
+      ].filter(function (entry) {
+        return Boolean(entry.tab && entry.panel);
+      });
+
+      function activateMode(mode, focusTab) {
+        tabs.forEach(function (entry) {
+          const active = entry.mode === mode;
+          entry.tab.setAttribute("aria-selected", active ? "true" : "false");
+          entry.tab.setAttribute("tabindex", active ? "0" : "-1");
+          entry.panel.hidden = !active;
+          if (active && focusTab && typeof entry.tab.focus === "function") {
+            entry.tab.focus();
+          }
+        });
+      }
+
+      tabs.forEach(function (entry, idx) {
+        entry.tab.addEventListener("click", function () {
+          activateMode(entry.mode, false);
+        });
+        entry.tab.addEventListener("keydown", function (ev) {
+          if (!ev || !ev.key) return;
+          let nextIdx = -1;
+          if (ev.key === "ArrowRight") nextIdx = (idx + 1) % tabs.length;
+          else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + tabs.length) % tabs.length;
+          else if (ev.key === "Home") nextIdx = 0;
+          else if (ev.key === "End") nextIdx = tabs.length - 1;
+          if (nextIdx !== -1) {
+            if (typeof ev.preventDefault === "function") ev.preventDefault();
+            activateMode(tabs[nextIdx].mode, true);
+          }
+        });
+      });
+
+      // ----- Convert Mode -----
       const presetsEl = document.getElementById("cv-presets");
       const fromEl = document.getElementById("cv-from");
       const toEl = document.getElementById("cv-to");
@@ -1961,147 +3091,398 @@
       const copyBtn = document.getElementById("cv-copy-btn");
       const copyFeedbackEl = document.getElementById("cv-copy-feedback");
 
-      if (!presetsEl || !fromEl || !toEl || !inputEl || !outputCodeEl) return;
+      if (presetsEl && fromEl && toEl && inputEl && outputCodeEl) {
+        let activeFilename = PRESETS[0].filename;
+        let lastValidOutput = "";
 
-      let activeFilename = PRESETS[0].filename;
-      let lastValidOutput = "";
-
-      function syncOptionStates() {
-        const isCompact = Boolean(compactEl && compactEl.checked);
-        const toFmt = toEl.value;
-        if (indentEl) {
-          indentEl.disabled = isCompact || (toFmt !== "json" && toFmt !== "yaml");
-        }
-      }
-
-      function clearPresetPressed() {
-        presetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
-          btn.setAttribute("aria-pressed", "false");
-        });
-      }
-
-      function runConvert() {
-        syncOptionStates();
-        const from = fromEl.value;
-        const to = toEl.value;
-        const opts = {
-          compact: Boolean(compactEl && compactEl.checked),
-          sortKeys: Boolean(sortKeysEl && sortKeysEl.checked),
-          indent: indentEl ? Number(indentEl.value) : 2,
-        };
-        const raw = inputEl.value;
-
-        if (cliCmdEl) {
-          cliCmdEl.textContent = buildCliCommand(from, to, opts, activeFilename);
+        function syncOptionStates() {
+          const isCompact = Boolean(compactEl && compactEl.checked);
+          const toFmt = toEl.value;
+          if (indentEl) {
+            indentEl.disabled = isCompact || (toFmt !== "json" && toFmt !== "yaml");
+          }
         }
 
-        try {
-          const res = convertData(raw, from, to, opts);
-          lastValidOutput = res.output;
-          outputCodeEl.textContent = res.output;
-          if (statusEl) {
-            statusEl.textContent =
-              "OK: " +
-              (FORMAT_LABELS[from] || from.toUpperCase()) +
-              " -> " +
-              (FORMAT_LABELS[to] || to.toUpperCase());
-            statusEl.className = "policy-ok";
-          }
-          if (deltaEl) {
-            deltaEl.textContent = res.delta.summary;
-          }
-          if (copyBtn) copyBtn.disabled = false;
-        } catch (err) {
-          lastValidOutput = "";
-          const msg = err && err.message ? err.message : String(err);
-          outputCodeEl.textContent = "Error: " + msg;
-          if (statusEl) {
-            statusEl.textContent = "Parse / Convert error: " + msg;
-            statusEl.className = "policy-bad";
-          }
-          if (deltaEl) {
-            deltaEl.textContent = utf8ByteLength(raw) + " B input | fix syntax or target format";
-          }
-          if (copyBtn) copyBtn.disabled = true;
-        }
-      }
-
-      function applyPreset(preset, clickedBtn) {
-        activeFilename = preset.filename;
-        fromEl.value = preset.from;
-        toEl.value = preset.to;
-        if (compactEl) compactEl.checked = Boolean(preset.compact);
-        if (sortKeysEl) sortKeysEl.checked = Boolean(preset.sortKeys);
-        if (indentEl) indentEl.value = String(preset.indent || 2);
-        inputEl.value = preset.input;
-        presetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
-          btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
-        });
-        if (copyFeedbackEl) copyFeedbackEl.textContent = "";
-        runConvert();
-      }
-
-      PRESETS.forEach(function (preset, idx) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "preset-btn";
-        btn.textContent = preset.label;
-        btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
-        btn.addEventListener("click", function () {
-          applyPreset(preset, btn);
-        });
-        presetsEl.appendChild(btn);
-        if (idx === 0) applyPreset(preset, btn);
-      });
-
-      [fromEl, toEl, compactEl, sortKeysEl, indentEl]
-        .filter(Boolean)
-        .forEach(function (el) {
-          el.addEventListener("change", function () {
-            if (el === fromEl) {
-              activeFilename = "input." + fromEl.value;
-            }
-            clearPresetPressed();
-            runConvert();
+        function clearPresetPressed() {
+          presetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", "false");
           });
+        }
+
+        function runConvert() {
+          syncOptionStates();
+          const from = fromEl.value;
+          const to = toEl.value;
+          const opts = {
+            compact: Boolean(compactEl && compactEl.checked),
+            sortKeys: Boolean(sortKeysEl && sortKeysEl.checked),
+            indent: indentEl ? Number(indentEl.value) : 2,
+          };
+          const raw = inputEl.value;
+
+          if (cliCmdEl) {
+            cliCmdEl.textContent = buildCliCommand(from, to, opts, activeFilename);
+          }
+
+          try {
+            const res = convertData(raw, from, to, opts);
+            lastValidOutput = res.output;
+            outputCodeEl.textContent = res.output;
+            if (statusEl) {
+              statusEl.textContent =
+                "OK: " +
+                (FORMAT_LABELS[from] || from.toUpperCase()) +
+                " -> " +
+                (FORMAT_LABELS[to] || to.toUpperCase());
+              statusEl.className = "policy-ok";
+            }
+            if (deltaEl) {
+              deltaEl.textContent = res.delta.summary;
+            }
+            if (copyBtn) copyBtn.disabled = false;
+          } catch (err) {
+            lastValidOutput = "";
+            const msg = err && err.message ? err.message : String(err);
+            outputCodeEl.textContent = "Error: " + msg;
+            if (statusEl) {
+              statusEl.textContent = "Parse / Convert error: " + msg;
+              statusEl.className = "policy-bad";
+            }
+            if (deltaEl) {
+              deltaEl.textContent = utf8ByteLength(raw) + " B input | fix syntax or target format";
+            }
+            if (copyBtn) copyBtn.disabled = true;
+          }
+        }
+
+        function applyPreset(preset, clickedBtn) {
+          activeFilename = preset.filename;
+          fromEl.value = preset.from;
+          toEl.value = preset.to;
+          if (compactEl) compactEl.checked = Boolean(preset.compact);
+          if (sortKeysEl) sortKeysEl.checked = Boolean(preset.sortKeys);
+          if (indentEl) indentEl.value = String(preset.indent || 2);
+          inputEl.value = preset.input;
+          presetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
+          });
+          if (copyFeedbackEl) copyFeedbackEl.textContent = "";
+          runConvert();
+        }
+
+        PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            applyPreset(preset, btn);
+          });
+          presetsEl.appendChild(btn);
+          if (idx === 0) applyPreset(preset, btn);
         });
 
-      inputEl.addEventListener("input", function () {
-        clearPresetPressed();
-        runConvert();
-      });
+        [fromEl, toEl, compactEl, sortKeysEl, indentEl]
+          .filter(Boolean)
+          .forEach(function (el) {
+            el.addEventListener("change", function () {
+              if (el === fromEl) activeFilename = "input." + fromEl.value;
+              clearPresetPressed();
+              runConvert();
+            });
+          });
 
-      if (swapBtn) {
-        swapBtn.addEventListener("click", function () {
-          const prevFrom = fromEl.value;
-          const prevTo = toEl.value;
-          fromEl.value = prevTo;
-          toEl.value = prevFrom;
-          activeFilename = "input." + prevTo;
-          if (lastValidOutput) {
-            inputEl.value = lastValidOutput;
-          }
+        inputEl.addEventListener("input", function () {
           clearPresetPressed();
           runConvert();
         });
+
+        if (swapBtn) {
+          swapBtn.addEventListener("click", function () {
+            const prevFrom = fromEl.value;
+            const prevTo = toEl.value;
+            fromEl.value = prevTo;
+            toEl.value = prevFrom;
+            activeFilename = "input." + prevTo;
+            if (lastValidOutput) inputEl.value = lastValidOutput;
+            clearPresetPressed();
+            runConvert();
+          });
+        }
+
+        if (copyBtn) {
+          copyBtn.addEventListener("click", function () {
+            copyTextToClipboard(lastValidOutput, copyFeedbackEl);
+          });
+        }
       }
 
-      if (copyBtn) {
-        copyBtn.addEventListener("click", function () {
-          if (!lastValidOutput) return;
-          if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard
-              .writeText(lastValidOutput)
-              .then(function () {
-                if (copyFeedbackEl) copyFeedbackEl.textContent = "Output copied to clipboard.";
-              })
-              .catch(function () {
-                if (copyFeedbackEl) copyFeedbackEl.textContent = "Clipboard access unavailable; copy from the output pane.";
-              });
-          } else if (copyFeedbackEl) {
-            copyFeedbackEl.textContent = "Clipboard API unavailable; select and copy from the output pane.";
+      // ----- Query Mode -----
+      const qPresetsEl = document.getElementById("cv-q-presets");
+      const qFromEl = document.getElementById("cv-q-from");
+      const qExprEl = document.getElementById("cv-q-expr");
+      const qRawEl = document.getElementById("cv-q-raw");
+      const qInputEl = document.getElementById("cv-q-input");
+      const qOutputCodeEl = document.getElementById("cv-q-output-code");
+      const qStatusEl = document.getElementById("cv-q-status");
+      const qMetaEl = document.getElementById("cv-q-meta");
+      const qCliCmdEl = document.getElementById("cv-q-cli-cmd");
+      const qCopyBtn = document.getElementById("cv-q-copy-btn");
+      const qCopyFeedbackEl = document.getElementById("cv-q-copy-feedback");
+
+      if (qPresetsEl && qFromEl && qExprEl && qInputEl && qOutputCodeEl) {
+        let qFilename = QUERY_PRESETS[0].filename;
+        let qLastOutput = "";
+
+        function clearQPresetPressed() {
+          qPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+          });
+        }
+
+        function runQueryUi() {
+          const from = qFromEl.value;
+          const expr = qExprEl.value;
+          const rawMode = Boolean(qRawEl && qRawEl.checked);
+          if (qCliCmdEl) {
+            qCliCmdEl.textContent = buildQueryCliCommand(expr, from, rawMode, qFilename);
           }
+          try {
+            const res = runQuery(qInputEl.value, from, expr, { raw: rawMode, indent: 2 });
+            qLastOutput = res.output;
+            qOutputCodeEl.textContent = res.output;
+            if (qStatusEl) {
+              qStatusEl.textContent =
+                "Matched (" + res.type + (res.type === "array" ? ", " + res.count + " items" : "") + ")";
+              qStatusEl.className = "policy-ok";
+            }
+            if (qMetaEl) {
+              qMetaEl.textContent =
+                (FORMAT_LABELS[from] || from.toUpperCase()) +
+                " -> " +
+                (rawMode ? "raw" : "JSON") +
+                " (" +
+                utf8ByteLength(res.output) +
+                " B)";
+            }
+            if (qCopyBtn) qCopyBtn.disabled = false;
+          } catch (err) {
+            qLastOutput = "";
+            const msg = err && err.message ? err.message : String(err);
+            qOutputCodeEl.textContent = (err && err.notFound ? "Not found: " : "Error: ") + msg;
+            if (qStatusEl) {
+              qStatusEl.textContent = (err && err.notFound ? "Not found (exit 1): " : "Query error: ") + msg;
+              qStatusEl.className = "policy-bad";
+            }
+            if (qMetaEl) {
+              qMetaEl.textContent = "Check path syntax or input format";
+            }
+            if (qCopyBtn) qCopyBtn.disabled = true;
+          }
+        }
+
+        function applyQPreset(preset, clickedBtn) {
+          qFilename = preset.filename;
+          qFromEl.value = preset.from;
+          qExprEl.value = preset.expr;
+          if (qRawEl) qRawEl.checked = Boolean(preset.raw);
+          qInputEl.value = preset.input;
+          qPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
+          });
+          if (qCopyFeedbackEl) qCopyFeedbackEl.textContent = "";
+          runQueryUi();
+        }
+
+        QUERY_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            applyQPreset(preset, btn);
+          });
+          qPresetsEl.appendChild(btn);
+          if (idx === 0) applyQPreset(preset, btn);
         });
+
+        qFromEl.addEventListener("change", function () {
+          qFilename = "input." + qFromEl.value;
+          clearQPresetPressed();
+          runQueryUi();
+        });
+        qExprEl.addEventListener("input", function () {
+          clearQPresetPressed();
+          runQueryUi();
+        });
+        qInputEl.addEventListener("input", function () {
+          clearQPresetPressed();
+          runQueryUi();
+        });
+        if (qRawEl) {
+          qRawEl.addEventListener("change", function () {
+            clearQPresetPressed();
+            runQueryUi();
+          });
+        }
+        if (qCopyBtn) {
+          qCopyBtn.addEventListener("click", function () {
+            copyTextToClipboard(qLastOutput, qCopyFeedbackEl);
+          });
+        }
+      }
+
+      // ----- Semantic Diff Mode -----
+      const dPresetsEl = document.getElementById("cv-d-presets");
+      const dLeftFmtEl = document.getElementById("cv-d-left-fmt");
+      const dRightFmtEl = document.getElementById("cv-d-right-fmt");
+      const dLeftInputEl = document.getElementById("cv-d-left-input");
+      const dRightInputEl = document.getElementById("cv-d-right-input");
+      const dFormatGroupEl = document.getElementById("cv-d-format-group");
+      const dOutputCodeEl = document.getElementById("cv-d-output-code");
+      const dStatusEl = document.getElementById("cv-d-status");
+      const dSummaryEl = document.getElementById("cv-d-summary");
+      const dCliCmdEl = document.getElementById("cv-d-cli-cmd");
+      const dCopyBtn = document.getElementById("cv-d-copy-btn");
+      const dCopyFeedbackEl = document.getElementById("cv-d-copy-feedback");
+
+      if (dPresetsEl && dLeftFmtEl && dRightFmtEl && dLeftInputEl && dRightInputEl && dOutputCodeEl) {
+        let dLeftFile = DIFF_PRESETS[0].leftFile;
+        let dRightFile = DIFF_PRESETS[0].rightFile;
+        let dOutFormat = "text";
+        let dLastOutput = "";
+
+        function clearDPresetPressed() {
+          dPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+          });
+        }
+
+        function runDiffUi() {
+          const lf = dLeftFmtEl.value;
+          const rf = dRightFmtEl.value;
+          if (dCliCmdEl) {
+            dCliCmdEl.textContent = buildDiffCliCommand(lf, rf, dLeftFile, dRightFile, dOutFormat);
+          }
+          try {
+            const res = runDiff(dLeftInputEl.value, lf, dRightInputEl.value, rf, {
+              leftFile: dLeftFile,
+              rightFile: dRightFile,
+              format: dOutFormat,
+            });
+            dLastOutput = res.output;
+            dOutputCodeEl.textContent = res.output;
+            const rep = res.report;
+            if (dStatusEl) {
+              if (rep.equal) {
+                dStatusEl.textContent = "Semantically identical (exit 0)";
+                dStatusEl.className = "policy-ok";
+              } else {
+                dStatusEl.textContent =
+                  rep.totalChanges + " semantic " + (rep.totalChanges === 1 ? "change" : "changes") + " (exit 1)";
+                dStatusEl.className = "policy-bad";
+              }
+            }
+            if (dSummaryEl) {
+              if (rep.equal) {
+                dSummaryEl.textContent =
+                  (FORMAT_LABELS[lf] || lf.toUpperCase()) +
+                  " == " +
+                  (FORMAT_LABELS[rf] || rf.toUpperCase()) +
+                  " (key order and formatting ignored)";
+              } else {
+                const c = rep.counts;
+                const parts = [];
+                if (c.added) parts.push(c.added + " added");
+                if (c.removed) parts.push(c.removed + " removed");
+                if (c.changed) parts.push(c.changed + " changed");
+                if (c.type_changed) parts.push(c.type_changed + " type_changed");
+                dSummaryEl.textContent = parts.join(", ");
+              }
+            }
+            if (dCopyBtn) dCopyBtn.disabled = false;
+          } catch (err) {
+            dLastOutput = "";
+            const msg = err && err.message ? err.message : String(err);
+            dOutputCodeEl.textContent = "Error: " + msg;
+            if (dStatusEl) {
+              dStatusEl.textContent = "Parse error: " + msg;
+              dStatusEl.className = "policy-bad";
+            }
+            if (dSummaryEl) {
+              dSummaryEl.textContent = "Fix syntax in Left or Right input";
+            }
+            if (dCopyBtn) dCopyBtn.disabled = true;
+          }
+        }
+
+        function applyDPreset(preset, clickedBtn) {
+          dLeftFile = preset.leftFile;
+          dRightFile = preset.rightFile;
+          dLeftFmtEl.value = preset.leftFmt;
+          dRightFmtEl.value = preset.rightFmt;
+          dLeftInputEl.value = preset.leftInput;
+          dRightInputEl.value = preset.rightInput;
+          dPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
+          });
+          if (dCopyFeedbackEl) dCopyFeedbackEl.textContent = "";
+          runDiffUi();
+        }
+
+        DIFF_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            applyDPreset(preset, btn);
+          });
+          dPresetsEl.appendChild(btn);
+          if (idx === 0) applyDPreset(preset, btn);
+        });
+
+        dLeftFmtEl.addEventListener("change", function () {
+          dLeftFile = "base." + dLeftFmtEl.value;
+          clearDPresetPressed();
+          runDiffUi();
+        });
+        dRightFmtEl.addEventListener("change", function () {
+          dRightFile = "candidate." + dRightFmtEl.value;
+          clearDPresetPressed();
+          runDiffUi();
+        });
+        dLeftInputEl.addEventListener("input", function () {
+          clearDPresetPressed();
+          runDiffUi();
+        });
+        dRightInputEl.addEventListener("input", function () {
+          clearDPresetPressed();
+          runDiffUi();
+        });
+
+        if (dFormatGroupEl) {
+          dFormatGroupEl.querySelectorAll("[data-cv-diff-format]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const fmt = btn.getAttribute("data-cv-diff-format");
+              if (fmt !== "text" && fmt !== "json") return;
+              dOutFormat = fmt;
+              dFormatGroupEl.querySelectorAll("[data-cv-diff-format]").forEach(function (other) {
+                other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+              });
+              runDiffUi();
+            });
+          });
+        }
+
+        if (dCopyBtn) {
+          dCopyBtn.addEventListener("click", function () {
+            copyTextToClipboard(dLastOutput, dCopyFeedbackEl);
+          });
+        }
       }
     });
   }
@@ -2111,14 +3492,27 @@
       FORMATS: FORMATS,
       FORMAT_LABELS: FORMAT_LABELS,
       PRESETS: PRESETS,
+      QUERY_PRESETS: QUERY_PRESETS,
+      DIFF_PRESETS: DIFF_PRESETS,
       parseJson: parseJson,
       parseJsonl: parseJsonl,
       parseYaml: parseYaml,
       parseToml: parseToml,
+      parseIni: parseIni,
       parseDelimited: parseDelimited,
       parseData: parseData,
       emitData: emitData,
       convertData: convertData,
+      parseQueryPath: parseQueryPath,
+      evalQuery: evalQuery,
+      formatQueryValue: formatQueryValue,
+      runQuery: runQuery,
+      buildQueryCliCommand: buildQueryCliCommand,
+      diffValues: diffValues,
+      formatDiffText: formatDiffText,
+      formatDiffJson: formatDiffJson,
+      runDiff: runDiff,
+      buildDiffCliCommand: buildDiffCliCommand,
       computeDelta: computeDelta,
       buildCliCommand: buildCliCommand,
       utf8ByteLength: utf8ByteLength,

@@ -393,7 +393,8 @@ code {
   color: var(--ink);
 }
 
-.preset-btn[aria-pressed="true"] {
+.preset-btn[aria-pressed="true"],
+.preset-btn[aria-selected="true"] {
   background-color: var(--ink);
   border-color: var(--ink);
   color: var(--bg);
@@ -482,7 +483,8 @@ code {
   color: var(--warn-fg);
 }
 
-.decoder-result dd.policy-block {
+.decoder-result dd.policy-block,
+.decoder-result dd.policy-bad {
   font-family: var(--font-sans);
   font-size: 0.86rem;
   padding: 4px 8px;
@@ -712,12 +714,60 @@ code {
   background: transparent;
 }
 
-/* Interactive convto Structured Data Converter Playground */
+/* Interactive convto Structured Data Playground (Convert, Query, Semantic Diff) */
+.convto-mode-tabs {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 12px;
+}
+
+.convto-mode-tabs .preset-btn {
+  font-family: var(--font-sans);
+  font-weight: 500;
+  font-size: 0.84rem;
+}
+
+.convto-panel[hidden] {
+  display: none;
+}
+
 .convto-format-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   gap: 10px 12px;
   align-items: end;
+}
+
+.convto-query-row {
+  display: grid;
+  grid-template-columns: minmax(0, 150px) minmax(0, 1fr) auto;
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.convto-raw-cell {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.convto-diff-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 12px;
+  margin-bottom: 8px;
+}
+
+.convto-diff-bar .preset-row {
+  margin-bottom: 0;
+}
+
+.convto-diff-output {
+  min-height: 140px;
+  max-height: 280px;
 }
 
 .convto-swap-btn {
@@ -794,6 +844,10 @@ code {
 
 .convto-pane-head .input-label {
   margin-bottom: 0;
+}
+
+.convto-pane .decoder-field + .convto-pane-head {
+  margin-top: 10px;
 }
 
 .convto-copy-btn {
@@ -1149,7 +1203,8 @@ code {
   .sim-controls,
   .oa-controls,
   .oa-guard-grid,
-  .convto-format-row {
+  .convto-format-row,
+  .convto-query-row {
     grid-template-columns: 1fr;
   }
 
