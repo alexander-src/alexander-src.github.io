@@ -43,10 +43,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=14">
+  <link rel="stylesheet" href="assets/styles.css?v=15">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
-  <script src="assets/oa-stats-demo.js?v=1" defer></script>
+  <script src="assets/oa-stats-demo.js?v=2" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
   <script src="assets/bincompat-sim.js?v=5" defer></script>
   <script src="assets/convto-demo.js?v=3" defer></script>
@@ -103,73 +103,177 @@
           <a href="case-studies/perf-and-memory.html">Optimization log</a>
         </div>
 
-        <div id="oa-stats-sim" class="decoder-box sim-box" role="region" aria-label="Interactive oa statistical benchmark and gate playground">
-          <p class="decoder-title">Try the oa statistical benchmark gate</p>
+        <div id="oa-stats-sim" class="decoder-box sim-box" role="region" aria-label="Interactive oa compare gate, suite budgets, and profile diff playground">
+          <p class="decoder-title">Try oa: Compare Gate, Suite Budgets, and Profile Diff</p>
           <p class="decoder-sub">
-            Pick a benchmark scenario or edit paired ABBA timing samples (ms), Peak RSS, and guardrail thresholds to compute Mann-Whitney U p-values, seeded bootstrap 95% CIs, and Pareto verdicts.
+            Compute Mann-Whitney U p-values and seeded bootstrap 95% CIs, gate <code>oa.toml</code> wall and RSS budgets (<code>OA005</code>), or diff folded-stack CPU profiles directly in the browser.
           </p>
 
-          <div id="oa-presets" class="preset-row" role="group" aria-label="Sample benchmark scenarios"></div>
-
-          <div class="oa-controls">
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-base-samples">Baseline samples (ms)</label>
-              <textarea id="oa-base-samples" class="hex-field oa-textarea" rows="2" spellcheck="false" autocomplete="off" aria-describedby="oa-status"></textarea>
-            </div>
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-cand-samples">Candidate samples (ms)</label>
-              <textarea id="oa-cand-samples" class="hex-field oa-textarea" rows="2" spellcheck="false" autocomplete="off" aria-describedby="oa-status"></textarea>
-            </div>
+          <div id="oa-mode-tabs" class="preset-row sim-mode-tabs" role="tablist" aria-label="oa playground mode">
+            <button id="oa-tab-compare" type="button" role="tab" class="preset-btn" data-oa-mode="compare" aria-selected="true" aria-controls="oa-panel-compare" tabindex="0">Compare Gate</button>
+            <button id="oa-tab-suite" type="button" role="tab" class="preset-btn" data-oa-mode="suite" aria-selected="false" aria-controls="oa-panel-suite" tabindex="-1">Suite Budgets (oa.toml)</button>
+            <button id="oa-tab-pdiff" type="button" role="tab" class="preset-btn" data-oa-mode="pdiff" aria-selected="false" aria-controls="oa-panel-pdiff" tabindex="-1">Profile Diff</button>
           </div>
 
-          <div class="oa-guard-grid">
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-base-rss">Baseline Peak RSS (MiB)</label>
-              <input id="oa-base-rss" class="hex-field" type="number" step="0.1" min="0.1" value="64.0">
+          <div id="oa-panel-compare" class="sim-panel" role="tabpanel" aria-labelledby="oa-tab-compare">
+            <div id="oa-presets" class="preset-row" role="group" aria-label="Sample benchmark scenarios"></div>
+
+            <div class="oa-controls">
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-base-samples">Baseline samples (ms)</label>
+                <textarea id="oa-base-samples" class="hex-field oa-textarea" rows="2" spellcheck="false" autocomplete="off" aria-describedby="oa-status"></textarea>
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-cand-samples">Candidate samples (ms)</label>
+                <textarea id="oa-cand-samples" class="hex-field oa-textarea" rows="2" spellcheck="false" autocomplete="off" aria-describedby="oa-status"></textarea>
+              </div>
             </div>
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-cand-rss">Candidate Peak RSS (MiB)</label>
-              <input id="oa-cand-rss" class="hex-field" type="number" step="0.1" min="0.1" value="62.8">
+
+            <div class="oa-guard-grid">
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-base-rss">Baseline Peak RSS (MiB)</label>
+                <input id="oa-base-rss" class="hex-field" type="number" step="0.1" min="0.1" value="64.0">
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-cand-rss">Candidate Peak RSS (MiB)</label>
+                <input id="oa-cand-rss" class="hex-field" type="number" step="0.1" min="0.1" value="62.8">
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-max-rss">Max RSS growth (<code>--max-rss-regression</code> %)</label>
+                <input id="oa-max-rss" class="hex-field" type="number" step="1" min="0" value="10">
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-threshold">Min speedup (<code>--threshold</code> %)</label>
+                <input id="oa-threshold" class="hex-field" type="number" step="0.5" min="0.1" value="3">
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-alpha">Significance (<code>--alpha</code>)</label>
+                <input id="oa-alpha" class="hex-field" type="number" step="0.005" min="0.0001" max="0.5" value="0.01">
+              </div>
+              <div class="decoder-field-group oa-equiv-cell">
+                <label class="sim-check-item oa-equiv-check" for="oa-equivalent"><input id="oa-equivalent" type="checkbox" checked> <code>--equivalent</code> (SHA-256 match)</label>
+              </div>
             </div>
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-max-rss">Max RSS growth (<code>--max-rss-regression</code> %)</label>
-              <input id="oa-max-rss" class="hex-field" type="number" step="1" min="0" value="10">
-            </div>
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-threshold">Min speedup (<code>--threshold</code> %)</label>
-              <input id="oa-threshold" class="hex-field" type="number" step="0.5" min="0.1" value="3">
-            </div>
-            <div class="decoder-field-group">
-              <label class="input-label" for="oa-alpha">Significance (<code>--alpha</code>)</label>
-              <input id="oa-alpha" class="hex-field" type="number" step="0.005" min="0.0001" max="0.5" value="0.01">
-            </div>
-            <div class="decoder-field-group oa-equiv-cell">
-              <label class="sim-check-item oa-equiv-check" for="oa-equivalent"><input id="oa-equivalent" type="checkbox" checked> <code>--equivalent</code> (SHA-256 match)</label>
-            </div>
+
+            <div id="oa-status" class="decoder-status" role="status" aria-live="polite" hidden></div>
+
+            <div id="oa-plot" class="oa-plot-wrap" role="region" aria-label="Baseline versus candidate distribution and bootstrap 95% confidence interval chart"></div>
+
+            <dl id="oa-result" class="decoder-result">
+              <dt>Verdict</dt>
+              <dd id="oa-verdict" aria-live="polite"></dd>
+              <dt>Speedup</dt>
+              <dd id="oa-speedup"></dd>
+              <dt>95% CI</dt>
+              <dd id="oa-ci"></dd>
+              <dt>Mann-Whitney</dt>
+              <dd id="oa-pvalue"></dd>
+              <dt>Baseline</dt>
+              <dd id="oa-base-stats"></dd>
+              <dt>Candidate</dt>
+              <dd id="oa-cand-stats"></dd>
+              <dt>Peak RSS</dt>
+              <dd id="oa-rss-stats"></dd>
+              <dt>CLI command</dt>
+              <dd id="oa-cli-cmd" class="sim-cli-cmd"></dd>
+            </dl>
           </div>
 
-          <div id="oa-status" class="decoder-status" role="status" aria-live="polite" hidden></div>
+          <div id="oa-panel-suite" class="sim-panel" role="tabpanel" aria-labelledby="oa-tab-suite" hidden>
+            <div id="oa-s-presets" class="preset-row" role="group" aria-label="Sample oa.toml suite scenarios"></div>
 
-          <div id="oa-plot" class="oa-plot-wrap" role="region" aria-label="Baseline versus candidate distribution and bootstrap 95% confidence interval chart"></div>
+            <div class="sim-controls">
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-s-tag">Tag filter (<code>--tag</code>)</label>
+                <input id="oa-s-tag" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. fast or memory">
+              </div>
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-s-filter">Name glob/substring (<code>--filter</code>)</label>
+                <input id="oa-s-filter" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. json_* or yaml">
+              </div>
+              <div class="decoder-field-group sim-field-full">
+                <label class="input-label" for="oa-s-toml">Suite manifest (<code>oa.toml</code> with <code>max_wall_ms</code> and <code>max_rss_kib</code>)</label>
+                <textarea id="oa-s-toml" class="convto-textarea oa-suite-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+              </div>
+            </div>
 
-          <dl id="oa-result" class="decoder-result">
-            <dt>Verdict</dt>
-            <dd id="oa-verdict" aria-live="polite"></dd>
-            <dt>Speedup</dt>
-            <dd id="oa-speedup"></dd>
-            <dt>95% CI</dt>
-            <dd id="oa-ci"></dd>
-            <dt>Mann-Whitney</dt>
-            <dd id="oa-pvalue"></dd>
-            <dt>Baseline</dt>
-            <dd id="oa-base-stats"></dd>
-            <dt>Candidate</dt>
-            <dd id="oa-cand-stats"></dd>
-            <dt>Peak RSS</dt>
-            <dd id="oa-rss-stats"></dd>
-            <dt>CLI command</dt>
-            <dd id="oa-cli-cmd" class="sim-cli-cmd"></dd>
-          </dl>
+            <div class="oa-suite-table-wrap" tabindex="0" role="region" aria-label="Evaluated oa.toml benchmark budget table">
+              <table class="oa-suite-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Benchmark</th>
+                    <th scope="col">Tags</th>
+                    <th scope="col">Wall / Budget</th>
+                    <th scope="col">Peak RSS / Budget</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="oa-s-table-body"></tbody>
+              </table>
+            </div>
+
+            <dl class="decoder-result">
+              <dt>Verdict</dt>
+              <dd id="oa-s-verdict" aria-live="polite"></dd>
+              <dt>SARIF rules</dt>
+              <dd id="oa-s-rules"></dd>
+              <dt>CLI command</dt>
+              <dd id="oa-s-cli-cmd" class="sim-cli-cmd"></dd>
+            </dl>
+
+            <div id="oa-s-format-group" class="preset-row sim-format-row" role="group" aria-label="oa suite output format">
+              <button type="button" class="preset-btn" data-oa-suite-format="text" aria-pressed="true">Text</button>
+              <button type="button" class="preset-btn" data-oa-suite-format="json" aria-pressed="false">JSON</button>
+              <button type="button" class="preset-btn" data-oa-suite-format="sarif" aria-pressed="false">SARIF 2.1.0</button>
+            </div>
+
+            <pre id="oa-s-output" class="sim-output" tabindex="0" role="region" aria-label="oa suite output"><code id="oa-s-output-code"></code></pre>
+          </div>
+
+          <div id="oa-panel-pdiff" class="sim-panel" role="tabpanel" aria-labelledby="oa-tab-pdiff" hidden>
+            <div id="oa-p-presets" class="preset-row" role="group" aria-label="Sample folded-stack profile diff scenarios"></div>
+
+            <div class="sim-controls">
+              <div class="decoder-field-group">
+                <label class="input-label" for="oa-p-min-delta">Min shift (<code>--min-delta</code> pp)</label>
+                <input id="oa-p-min-delta" class="hex-field" type="number" step="0.5" min="0" value="0.5">
+              </div>
+              <div class="decoder-field-group oa-equiv-cell">
+                <label class="sim-check-item oa-equiv-check" for="oa-p-inclusive"><input id="oa-p-inclusive" type="checkbox"> <code>--inclusive</code> (caller-inclusive share)</label>
+              </div>
+            </div>
+
+            <div class="convto-panes">
+              <div class="convto-pane">
+                <div class="convto-pane-head">
+                  <label class="input-label" for="oa-p-base">Before folded stacks (<code>before.folded</code>)</label>
+                </div>
+                <textarea id="oa-p-base" class="convto-textarea oa-pdiff-textarea" rows="7" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+              </div>
+              <div class="convto-pane">
+                <div class="convto-pane-head">
+                  <label class="input-label" for="oa-p-cand">After folded stacks (<code>after.folded</code>)</label>
+                </div>
+                <textarea id="oa-p-cand" class="convto-textarea oa-pdiff-textarea" rows="7" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+              </div>
+            </div>
+
+            <div id="oa-p-chart" class="oa-plot-wrap" role="region" aria-label="Profile diff hotspot percentage-point shift chart"></div>
+
+            <dl class="decoder-result">
+              <dt>Summary</dt>
+              <dd id="oa-p-summary" aria-live="polite"></dd>
+              <dt>CLI command</dt>
+              <dd id="oa-p-cli-cmd" class="sim-cli-cmd"></dd>
+            </dl>
+
+            <div id="oa-p-format-group" class="preset-row sim-format-row" role="group" aria-label="oa profile-diff output format">
+              <button type="button" class="preset-btn" data-oa-pdiff-format="text" aria-pressed="true">Text</button>
+              <button type="button" class="preset-btn" data-oa-pdiff-format="json" aria-pressed="false">JSON</button>
+            </div>
+
+            <pre id="oa-p-output" class="sim-output" tabindex="0" role="region" aria-label="oa profile-diff output"><code id="oa-p-output-code"></code></pre>
+          </div>
         </div>
 
         <div class="project-head">
