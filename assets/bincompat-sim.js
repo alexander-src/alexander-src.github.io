@@ -1,8 +1,14 @@
 /**
- * Client-side bincompat v0.5.0 ELF64 compatibility and hardening policy simulator.
+ * Client-side bincompat ELF64 policy gate, dependency tree, and DSO exports simulator.
  * Mirrors bincompat's Rust src/elf.rs, src/version.rs, src/distro.rs, src/policy.rs,
- * and src/report.rs (BC001..BC016 rules, PT_GNU_PROPERTY CET/BTI/PAC/x86-64 ISA notes,
- * symbol suppressions, 14 glibc distro baselines + alpine/musl, Text/JSON/SARIF 2.1.0).
+ * src/tree.rs, src/exports.rs, src/diff.rs, and src/report.rs:
+ * - Policy Gate: BC001..BC016 rules, PT_GNU_PROPERTY CET/BTI/PAC/x86-64 ISA notes,
+ *   symbol suppressions, 14 glibc baselines + alpine/musl, Text/JSON/SARIF 2.1.0.
+ * - Dependency Tree (bincompat tree): DT_NEEDED, DT_RPATH vs DT_RUNPATH precedence,
+ *   $ORIGIN/$LIB expansion, --search-path, --sysroot, cycles, missing libs, and
+ *   transitive max GLIBC/GLIBCXX floor aggregation.
+ * - DSO Exports & ABI Diff (bincompat exports / diff --check-exports): DT_VERDEF
+ *   version definitions, @@VER / @VER symbols, BC201..BC203 checks in Text and JSON.
  */
 (function () {
   "use strict";
@@ -1632,8 +1638,1536 @@
     return parts.join(" \u00b7 ");
   }
 
+  // =========================================================================
+  // Dependency Tree Simulator (bincompat tree)
+  // 1:1 port of bincompat/src/tree.rs loader search-path resolution & summary
+  // =========================================================================
+
+  const DEFAULT_TREE_MAX_DEPTH = 32;
+
+  const TREE_PRESETS = [
+    {
+      id: "origin-relocatable",
+      label: "Relocatable $ORIGIN App",
+      note: "DT_RUNPATH=$ORIGIN/../lib resolves bundled libs; transitive libacme_crypto raises GLIBC to 2.34 and GLIBCXX to 3.4.30",
+      rootPath: "/opt/acme/bin/worker",
+      defaultSearchPath: "",
+      defaultSysroot: "",
+      defaultNoDefaultPaths: false,
+      defaultMaxDepth: 32,
+      hint: "Try setting --sysroot to /srv/sysroot (glibc 2.28 sysroot) or clearing DT_RUNPATH to see bundled libs go missing.",
+      rootElf: {
+        elfType: "ET_DYN",
+        machine: "x86-64",
+        isDynamic: true,
+        interpreter: "/lib64/ld-linux-x86-64.so.2",
+        rpath: null,
+        runpath: "$ORIGIN/../lib",
+        needed: ["libacme_core.so.1", "libstdc++.so.6", "libc.so.6"],
+        maxVersions: { GLIBC: "2.28" },
+        hasDtRelr: false,
+        abiTags: [],
+      },
+      files: {
+        "/opt/acme/lib/libacme_core.so.1": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libacme_core.so.1",
+          rpath: null,
+          runpath: "$ORIGIN",
+          needed: ["libacme_crypto.so.2", "libc.so.6"],
+          maxVersions: { GLIBC: "2.32" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/opt/acme/lib/libacme_crypto.so.2": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libacme_crypto.so.2",
+          rpath: null,
+          runpath: null,
+          needed: ["libc.so.6"],
+          maxVersions: { GLIBC: "2.34", GLIBCXX: "3.4.30" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libstdc++.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libstdc++.so.6",
+          rpath: null,
+          runpath: null,
+          needed: ["libm.so.6", "libc.so.6"],
+          maxVersions: { GLIBC: "2.32", GLIBCXX: "3.4.30" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libm.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libm.so.6",
+          rpath: null,
+          runpath: null,
+          needed: ["libc.so.6"],
+          maxVersions: { GLIBC: "2.29" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libc.so.6",
+          rpath: null,
+          runpath: null,
+          needed: [],
+          maxVersions: { GLIBC: "2.34" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/srv/sysroot/lib/x86_64-linux-gnu/libstdc++.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libstdc++.so.6",
+          rpath: null,
+          runpath: null,
+          needed: ["libm.so.6", "libc.so.6"],
+          maxVersions: { GLIBC: "2.28", GLIBCXX: "3.4.25" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/srv/sysroot/lib/x86_64-linux-gnu/libm.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libm.so.6",
+          rpath: null,
+          runpath: null,
+          needed: ["libc.so.6"],
+          maxVersions: { GLIBC: "2.28" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/srv/sysroot/lib/x86_64-linux-gnu/libc.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libc.so.6",
+          rpath: null,
+          runpath: null,
+          needed: [],
+          maxVersions: { GLIBC: "2.28" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+      },
+    },
+    {
+      id: "missing-bundled",
+      label: "Missing Bundled Lib (exit 1)",
+      note: "libplugin_codec.so.4 lives in /app/vendor without RPATH/RUNPATH; add --search-path /app/vendor or DT_RUNPATH=$ORIGIN/../vendor to fix",
+      rootPath: "/app/bin/ingest",
+      defaultSearchPath: "",
+      defaultSysroot: "",
+      defaultNoDefaultPaths: false,
+      defaultMaxDepth: 32,
+      hint: "libplugin_codec.so.4 sits in /app/vendor. Add /app/vendor to --search-path or set DT_RUNPATH to $ORIGIN/../vendor to resolve it.",
+      rootElf: {
+        elfType: "ET_DYN",
+        machine: "x86-64",
+        isDynamic: true,
+        interpreter: "/lib64/ld-linux-x86-64.so.2",
+        rpath: null,
+        runpath: null,
+        needed: ["libplugin_codec.so.4", "libz.so.1", "libc.so.6"],
+        maxVersions: { GLIBC: "2.31" },
+        hasDtRelr: false,
+        abiTags: [],
+      },
+      files: {
+        "/app/vendor/libplugin_codec.so.4": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libplugin_codec.so.4",
+          rpath: null,
+          runpath: null,
+          needed: ["libz.so.1", "libc.so.6"],
+          maxVersions: { GLIBC: "2.35" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libz.so.1": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libz.so.1",
+          rpath: null,
+          runpath: null,
+          needed: ["libc.so.6"],
+          maxVersions: { GLIBC: "2.17" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libc.so.6",
+          rpath: null,
+          runpath: null,
+          needed: [],
+          maxVersions: { GLIBC: "2.31" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+      },
+    },
+    {
+      id: "circular-cycle",
+      label: "Circular DT_NEEDED Cycle",
+      note: "Inherited DT_RPATH=$ORIGIN/../lib resolves libalpha <-> libbeta cycle cleanly; moving it to DT_RUNPATH breaks libbeta (non-inherited)",
+      rootPath: "/opt/graph/bin/runner",
+      defaultSearchPath: "",
+      defaultSysroot: "",
+      defaultNoDefaultPaths: false,
+      defaultMaxDepth: 32,
+      hint: "DT_RPATH is inherited by libalpha.so.1 when resolving libbeta.so.1. Move $ORIGIN/../lib into DT_RUNPATH to see ld.so non-inheritance.",
+      rootElf: {
+        elfType: "ET_DYN",
+        machine: "x86-64",
+        isDynamic: true,
+        interpreter: "/lib64/ld-linux-x86-64.so.2",
+        rpath: "$ORIGIN/../lib",
+        runpath: null,
+        needed: ["libalpha.so.1", "libc.so.6"],
+        maxVersions: { GLIBC: "2.28" },
+        hasDtRelr: false,
+        abiTags: [],
+      },
+      files: {
+        "/opt/graph/lib/libalpha.so.1": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libalpha.so.1",
+          rpath: null,
+          runpath: null,
+          needed: ["libbeta.so.1", "libc.so.6"],
+          maxVersions: { GLIBC: "2.31" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/opt/graph/lib/libbeta.so.1": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libbeta.so.1",
+          rpath: null,
+          runpath: null,
+          needed: ["libalpha.so.1", "libc.so.6"],
+          maxVersions: { GLIBC: "2.34" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+        "/lib/x86_64-linux-gnu/libc.so.6": {
+          elfType: "ET_DYN",
+          machine: "x86-64",
+          soname: "libc.so.6",
+          rpath: null,
+          runpath: null,
+          needed: [],
+          maxVersions: { GLIBC: "2.34" },
+          hasDtRelr: false,
+          abiTags: [],
+        },
+      },
+    },
+  ];
+
+  function resolveDotSegments(segments, isAbs) {
+    const stack = [];
+    for (let i = 0; i < segments.length; i++) {
+      const seg = segments[i];
+      if (!seg || seg === ".") continue;
+      if (seg === "..") {
+        if (stack.length && stack[stack.length - 1] !== "..") {
+          stack.pop();
+        } else if (!isAbs) {
+          stack.push("..");
+        }
+      } else {
+        stack.push(seg);
+      }
+    }
+    return stack;
+  }
+
+  function normalizePosixPath(raw) {
+    const str = String(raw || "");
+    const isAbs = str.startsWith("/");
+    const stack = resolveDotSegments(str.split("/"), isAbs);
+    if (isAbs) {
+      return "/" + stack.join("/");
+    }
+    return stack.length ? stack.join("/") : ".";
+  }
+
+  function joinPosixPath(dir, name) {
+    if (!dir || dir === ".") return normalizePosixPath(name);
+    if (dir === "/") return normalizePosixPath("/" + name);
+    return normalizePosixPath(dir + "/" + name);
+  }
+
+  function originDirFor(filePath) {
+    const norm = normalizePosixPath(filePath);
+    const idx = norm.lastIndexOf("/");
+    if (idx < 0) return ".";
+    if (idx === 0) return "/";
+    return norm.slice(0, idx);
+  }
+
+  function libDirToken(machine) {
+    const m = normalizeMachine(machine);
+    if (
+      m === "x86-64" ||
+      m === "aarch64" ||
+      m === "powerpc64" ||
+      m === "s390x" ||
+      m === "riscv" ||
+      m === "loongarch"
+    ) {
+      return "lib64";
+    }
+    return "lib";
+  }
+
+  function isTokenWordChar(ch) {
+    return /^[A-Za-z0-9_]$/.test(ch);
+  }
+
+  function expandElfTokens(entry, originDir, libToken) {
+    const str = String(entry || "");
+    const origin = String(originDir || ".");
+    const lib = String(libToken || "lib64");
+    let out = "";
+    let i = 0;
+    while (i < str.length) {
+      if (str[i] === "$") {
+        const rest = str.slice(i + 1);
+        if (rest.startsWith("{ORIGIN}")) {
+          out += origin;
+          i += 9;
+          continue;
+        }
+        if (rest.startsWith("ORIGIN") && (rest.length === 6 || !isTokenWordChar(rest[6]))) {
+          out += origin;
+          i += 7;
+          continue;
+        }
+        if (rest.startsWith("{LIB}")) {
+          out += lib;
+          i += 6;
+          continue;
+        }
+        if (rest.startsWith("LIB") && (rest.length === 3 || !isTokenWordChar(rest[3]))) {
+          out += lib;
+          i += 4;
+          continue;
+        }
+      }
+      out += str[i];
+      i += 1;
+    }
+    return out;
+  }
+
+  function rebaseUnderSysroot(sysroot, absPosixPath) {
+    const root = normalizePosixPath(sysroot);
+    const segments = resolveDotSegments(String(absPosixPath || "").split("/"), true);
+    if (!segments.length) return root;
+    if (root === "/") return "/" + segments.join("/");
+    return normalizePosixPath(root + "/" + segments.join("/"));
+  }
+
+  function expandSearchList(raw, originDir, libToken, sysroot) {
+    const out = [];
+    const parts = String(raw || "").split(":");
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      if (!part.length) {
+        out.push(".");
+        continue;
+      }
+      const startedWithSlash = part.startsWith("/");
+      const expanded = expandElfTokens(part, originDir, libToken);
+      if (startedWithSlash && sysroot) {
+        out.push(rebaseUnderSysroot(sysroot, expanded));
+      } else {
+        out.push(normalizePosixPath(expanded));
+      }
+    }
+    return out;
+  }
+
+  function defaultSystemDirs(machine, sysroot) {
+    const m = normalizeMachine(machine);
+    const raw = [];
+    if (m === "x86-64") {
+      raw.push("/lib/x86_64-linux-gnu", "/usr/lib/x86_64-linux-gnu");
+    } else if (m === "aarch64") {
+      raw.push("/lib/aarch64-linux-gnu", "/usr/lib/aarch64-linux-gnu");
+    } else if (m === "riscv") {
+      raw.push("/lib/riscv64-linux-gnu", "/usr/lib/riscv64-linux-gnu");
+    }
+    raw.push("/lib64", "/usr/lib64", "/lib", "/usr/lib", "/usr/local/lib64", "/usr/local/lib");
+    return raw.map(function (dir) {
+      return sysroot ? rebaseUnderSysroot(sysroot, dir) : dir;
+    });
+  }
+
+  function parseSearchPathList(raw) {
+    if (Array.isArray(raw)) {
+      return raw
+        .map(function (s) { return String(s || "").trim(); })
+        .filter(Boolean);
+    }
+    return String(raw || "")
+      .split(/[,:]/)
+      .map(function (s) { return s.trim(); })
+      .filter(Boolean);
+  }
+
+  function sortedVersionsObject(map) {
+    const out = {};
+    Object.keys(map || {})
+      .sort()
+      .forEach(function (k) {
+        out[k] = map[k];
+      });
+    return out;
+  }
+
+  function formatVersionsInline(versions) {
+    const keys = Object.keys(versions || {}).sort();
+    return keys
+      .map(function (k) { return k + "_" + versions[k]; })
+      .join(", ");
+  }
+
+  function mergeVersionsInto(target, source) {
+    Object.keys(source || {}).forEach(function (family) {
+      const ver = source[family];
+      if (!parseVersion(ver)) return;
+      if (!target[family] || compareVersions(ver, target[family]) > 0) {
+        target[family] = ver;
+      }
+    });
+  }
+
+  function evaluateDistroMatrix(mergedMaxVersions, mergedHasDtRelr) {
+    return DISTRO_BASELINES.map(function (baseline) {
+      const reasons = [];
+      if (mergedMaxVersions.GLIBC && compareVersions(mergedMaxVersions.GLIBC, baseline.glibc) > 0) {
+        reasons.push("GLIBC " + mergedMaxVersions.GLIBC + " > " + baseline.glibc);
+      }
+      if (
+        mergedMaxVersions.GLIBCXX &&
+        compareVersions(mergedMaxVersions.GLIBCXX, baseline.glibcxx) > 0
+      ) {
+        reasons.push("GLIBCXX " + mergedMaxVersions.GLIBCXX + " > " + baseline.glibcxx);
+      }
+      if (mergedHasDtRelr && !baseline.supportsDtRelr) {
+        reasons.push("requires DT_RELR");
+      }
+      return {
+        baseline: baseline,
+        compatible: reasons.length === 0,
+        reasons: reasons,
+      };
+    });
+  }
+
+  function resolveDependencyTree(scenario, opts) {
+    const o = opts || {};
+    const rootPath = normalizePosixPath(scenario.rootPath || "/app/bin/app");
+    const baseRoot = scenario.rootElf || {};
+    const rootRpath =
+      o.rpathOverride !== undefined
+        ? String(o.rpathOverride || "").trim() || null
+        : baseRoot.rpath || null;
+    const rootRunpath =
+      o.runpathOverride !== undefined
+        ? String(o.runpathOverride || "").trim() || null
+        : baseRoot.runpath || null;
+    const rootElf = {
+      elfType: baseRoot.elfType || "ET_DYN",
+      machine: normalizeMachine(baseRoot.machine || "x86-64"),
+      isDynamic: baseRoot.isDynamic !== false,
+      interpreter: baseRoot.interpreter || null,
+      rpath: rootRpath,
+      runpath: rootRunpath,
+      needed: Array.isArray(baseRoot.needed) ? baseRoot.needed.slice() : [],
+      maxVersions: Object.assign({}, baseRoot.maxVersions || {}),
+      hasDtRelr: Boolean(baseRoot.hasDtRelr),
+      abiTags: Array.isArray(baseRoot.abiTags) ? baseRoot.abiTags.slice() : [],
+    };
+
+    const sysrootRaw = String(o.sysroot || "").trim();
+    const sysroot = sysrootRaw ? normalizePosixPath(sysrootRaw) : null;
+    const noDefaultPaths = Boolean(o.noDefaultPaths);
+    const parsedDepth = Number(o.maxDepth);
+    const maxDepth =
+      o.maxDepth !== undefined && o.maxDepth !== "" && Number.isInteger(parsedDepth) && parsedDepth >= 0
+        ? Math.min(parsedDepth, DEFAULT_TREE_MAX_DEPTH)
+        : DEFAULT_TREE_MAX_DEPTH;
+    const searchPathsRaw = parseSearchPathList(o.searchPaths);
+    const searchPaths = searchPathsRaw.map(function (p) {
+      return normalizePosixPath(p);
+    });
+
+    const files = {};
+    Object.keys(scenario.files || {}).forEach(function (k) {
+      files[normalizePosixPath(k)] = scenario.files[k];
+    });
+
+    const libToken = libDirToken(rootElf.machine);
+    const defaultPaths = noDefaultPaths ? [] : defaultSystemDirs(rootElf.machine, sysroot);
+
+    const activeStack = [rootPath];
+    const inheritedRpaths = [];
+    if (!rootElf.runpath && rootElf.rpath) {
+      inheritedRpaths.push(
+        expandSearchList(rootElf.rpath, originDirFor(rootPath), libToken, sysroot)
+      );
+    }
+
+    const cache = {};
+    const expanded = new Set();
+    const missingSet = new Set();
+    let cycleCount = 0;
+    let depthLimitedCount = 0;
+
+    function lookupVirtualElf(candidatePath) {
+      const norm = normalizePosixPath(candidatePath);
+      if (norm === rootPath) return rootElf;
+      const hit = files[norm];
+      if (!hit) return null;
+      if (normalizeMachine(hit.machine || "x86-64") !== rootElf.machine) return null;
+      return hit;
+    }
+
+    function findCandidate(needed, originDir, parentHasRunpath, ownRpath, ownRunpath) {
+      const searched = [];
+      const seenDirs = new Set();
+
+      // Direct path in DT_NEEDED (contains '/') bypasses search dirs per ld.so(8).
+      if (needed.indexOf("/") !== -1) {
+        const startedWithSlash = needed.startsWith("/");
+        const exp = expandElfTokens(needed, originDir, libToken);
+        const candidate =
+          startedWithSlash && sysroot ? rebaseUnderSysroot(sysroot, exp) : normalizePosixPath(exp);
+        if (lookupVirtualElf(candidate)) {
+          return { found: { path: candidate, source: "direct" }, searched: [] };
+        }
+        searched.push(candidate);
+        return { found: null, searched: searched };
+      }
+
+      function tryDirs(dirs, source) {
+        for (let i = 0; i < dirs.length; i++) {
+          const dir = dirs[i];
+          if (seenDirs.has(dir)) continue;
+          seenDirs.add(dir);
+          const candidate = joinPosixPath(dir, needed);
+          if (lookupVirtualElf(candidate)) {
+            return { path: candidate, source: source };
+          }
+          searched.push(dir);
+        }
+        return null;
+      }
+
+      // 1. DT_RPATH (own + inherited ancestors) only when parent has no DT_RUNPATH.
+      if (!parentHasRunpath) {
+        if (ownRpath) {
+          const hitOwn = tryDirs(ownRpath, "rpath");
+          if (hitOwn) return { found: hitOwn, searched: [] };
+        }
+        for (let i = inheritedRpaths.length - 1; i >= 0; i--) {
+          const hitAnc = tryDirs(inheritedRpaths[i], "rpath");
+          if (hitAnc) return { found: hitAnc, searched: [] };
+        }
+      }
+
+      // 2. Explicit CLI --search-path directories.
+      const hitSearch = tryDirs(searchPaths, "search-path");
+      if (hitSearch) return { found: hitSearch, searched: [] };
+
+      // 3. Referencing object's own DT_RUNPATH (never inherited).
+      const hitRunpath = tryDirs(ownRunpath, "runpath");
+      if (hitRunpath) return { found: hitRunpath, searched: [] };
+
+      // 4. Default system library directories (skipped when --no-default-paths).
+      if (!noDefaultPaths) {
+        const hitDef = tryDirs(defaultPaths, "default");
+        if (hitDef) return { found: hitDef, searched: [] };
+      }
+
+      return { found: null, searched: searched };
+    }
+
+    function resolveChildren(parentPath, parentElf, depth) {
+      if (!parentElf.needed || !parentElf.needed.length) return [];
+      const originDir = originDirFor(parentPath);
+      const parentHasRunpath = Boolean(parentElf.runpath);
+      const ownRpath =
+        !parentHasRunpath && parentElf.rpath
+          ? expandSearchList(parentElf.rpath, originDir, libToken, sysroot)
+          : null;
+      const ownRunpath = parentElf.runpath
+        ? expandSearchList(parentElf.runpath, originDir, libToken, sysroot)
+        : [];
+
+      const nodes = [];
+      for (let i = 0; i < parentElf.needed.length; i++) {
+        const needed = parentElf.needed[i];
+        const res = findCandidate(needed, originDir, parentHasRunpath, ownRpath, ownRunpath);
+        if (!res.found) {
+          missingSet.add(needed);
+          nodes.push({
+            needed: needed,
+            status: "missing",
+            resolvedPath: null,
+            source: null,
+            searchedPaths: res.searched,
+            soname: null,
+            maxVersions: {},
+            rpath: null,
+            runpath: null,
+            children: [],
+          });
+          continue;
+        }
+
+        const resolvedPath = res.found.path;
+        const source = res.found.source;
+        const libElf = lookupVirtualElf(resolvedPath);
+        if (resolvedPath !== rootPath && !cache[resolvedPath]) {
+          cache[resolvedPath] = {
+            path: resolvedPath,
+            source: source,
+            elf: libElf,
+          };
+        }
+
+        const libVersions = sortedVersionsObject(libElf.maxVersions || {});
+        const hasNeeded = Boolean(libElf.needed && libElf.needed.length);
+
+        if (activeStack.indexOf(resolvedPath) !== -1) {
+          cycleCount += 1;
+          nodes.push({
+            needed: needed,
+            status: "cycle",
+            resolvedPath: resolvedPath,
+            source: source,
+            searchedPaths: [],
+            soname: libElf.soname || null,
+            maxVersions: libVersions,
+            rpath: libElf.rpath || null,
+            runpath: libElf.runpath || null,
+            children: [],
+          });
+          continue;
+        }
+
+        if (expanded.has(resolvedPath)) {
+          nodes.push({
+            needed: needed,
+            status: "seen",
+            resolvedPath: resolvedPath,
+            source: source,
+            searchedPaths: [],
+            soname: libElf.soname || null,
+            maxVersions: libVersions,
+            rpath: libElf.rpath || null,
+            runpath: libElf.runpath || null,
+            children: [],
+          });
+          continue;
+        }
+
+        if (depth >= maxDepth && hasNeeded) {
+          depthLimitedCount += 1;
+          nodes.push({
+            needed: needed,
+            status: "depth-limit",
+            resolvedPath: resolvedPath,
+            source: source,
+            searchedPaths: [],
+            soname: libElf.soname || null,
+            maxVersions: libVersions,
+            rpath: libElf.rpath || null,
+            runpath: libElf.runpath || null,
+            children: [],
+          });
+          continue;
+        }
+
+        expanded.add(resolvedPath);
+        let pushedRpath = false;
+        if (!libElf.runpath && libElf.rpath) {
+          inheritedRpaths.push(
+            expandSearchList(libElf.rpath, originDirFor(resolvedPath), libToken, sysroot)
+          );
+          pushedRpath = true;
+        }
+        activeStack.push(resolvedPath);
+        const children = resolveChildren(resolvedPath, libElf, depth + 1);
+        activeStack.pop();
+        if (pushedRpath) inheritedRpaths.pop();
+
+        nodes.push({
+          needed: needed,
+          status: "resolved",
+          resolvedPath: resolvedPath,
+          source: source,
+          searchedPaths: [],
+          soname: libElf.soname || null,
+          maxVersions: libVersions,
+          rpath: libElf.rpath || null,
+          runpath: libElf.runpath || null,
+          children: children,
+        });
+      }
+      return nodes;
+    }
+
+    let rootChildren = [];
+    if (maxDepth === 0) {
+      if (rootElf.needed.length > 0) depthLimitedCount += 1;
+    } else {
+      rootChildren = resolveChildren(rootPath, rootElf, 1);
+    }
+
+    // Aggregate transitive ABI floor across root + unique resolved libraries
+    const mergedVersions = {};
+    mergeVersionsInto(mergedVersions, rootElf.maxVersions);
+    let mergedHasDtRelr = Boolean(rootElf.hasDtRelr);
+    const mergedAbiTagKeys = new Set();
+    const mergedAbiTags = [];
+    (rootElf.abiTags || []).forEach(function (t) {
+      const k = t.library + "|" + t.tag;
+      if (!mergedAbiTagKeys.has(k)) {
+        mergedAbiTagKeys.add(k);
+        mergedAbiTags.push({ library: t.library, tag: t.tag });
+      }
+    });
+
+    const resolvedLibraries = Object.keys(cache)
+      .sort()
+      .map(function (p) {
+        const entry = cache[p];
+        mergeVersionsInto(mergedVersions, entry.elf.maxVersions);
+        if (entry.elf.hasDtRelr) mergedHasDtRelr = true;
+        (entry.elf.abiTags || []).forEach(function (t) {
+          const k = t.library + "|" + t.tag;
+          if (!mergedAbiTagKeys.has(k)) {
+            mergedAbiTagKeys.add(k);
+            mergedAbiTags.push({ library: t.library, tag: t.tag });
+          }
+        });
+        return {
+          path: entry.path,
+          soname: entry.elf.soname || null,
+          source: entry.source,
+          maxVersions: sortedVersionsObject(entry.elf.maxVersions || {}),
+          hasDtRelr: Boolean(entry.elf.hasDtRelr),
+          abiTags: (entry.elf.abiTags || []).slice(),
+        };
+      });
+
+    const sortedMergedVersions = sortedVersionsObject(mergedVersions);
+    const distroMatrix = evaluateDistroMatrix(sortedMergedVersions, mergedHasDtRelr);
+    const firstCompat = distroMatrix.find(function (d) { return d.compatible; });
+    const missingLibraries = Array.from(missingSet).sort();
+    const passed = missingLibraries.length === 0;
+
+    return {
+      passed: passed,
+      exitCode: passed ? 0 : 1,
+      rootPath: rootPath,
+      rootElf: rootElf,
+      rootChildren: rootChildren,
+      resolvedLibraries: resolvedLibraries,
+      options: {
+        searchPaths: searchPaths,
+        sysroot: sysroot,
+        noDefaultPaths: noDefaultPaths,
+        maxDepth: maxDepth,
+      },
+      summary: {
+        uniqueResolved: resolvedLibraries.length,
+        missingCount: missingLibraries.length,
+        missingLibraries: missingLibraries,
+        cycleCount: cycleCount,
+        depthLimitedCount: depthLimitedCount,
+        maxVersions: sortedMergedVersions,
+        abiTags: mergedAbiTags,
+        hasDtRelr: mergedHasDtRelr,
+        distroMatrix: distroMatrix,
+        minCompatibleDistro: firstCompat ? firstCompat.baseline.id : null,
+      },
+    };
+  }
+
+  function buildTreeCliCommand(tree, format) {
+    const o = tree.options || {};
+    const args = ["bincompat", "tree"];
+    (o.searchPaths || []).forEach(function (dir) {
+      args.push("--search-path", shellQuote(dir));
+    });
+    if (o.sysroot) {
+      args.push("--sysroot", shellQuote(o.sysroot));
+    }
+    if (o.noDefaultPaths) {
+      args.push("--no-default-paths");
+    }
+    if (typeof o.maxDepth === "number" && o.maxDepth !== DEFAULT_TREE_MAX_DEPTH) {
+      args.push("--max-depth", String(o.maxDepth));
+    }
+    if (format === "json") {
+      args.push("--format", "json");
+    }
+    args.push(shellQuote(tree.rootPath || "binary"));
+    return args.join(" ");
+  }
+
+  function formatTreeNodeLine(node) {
+    if (node.status === "resolved") {
+      const vers = formatVersionsInline(node.maxVersions);
+      return (
+        node.needed +
+        " => " +
+        node.resolvedPath +
+        " [" +
+        node.source +
+        "]" +
+        (vers ? " (" + vers + ")" : "")
+      );
+    }
+    if (node.status === "seen") {
+      return node.needed + " => " + node.resolvedPath + " [seen]";
+    }
+    if (node.status === "cycle") {
+      return node.needed + " => " + node.resolvedPath + " [cycle]";
+    }
+    if (node.status === "depth-limit") {
+      return node.needed + " => " + node.resolvedPath + " [" + node.source + ", depth-limit]";
+    }
+    return node.needed + " => [MISSING]";
+  }
+
+  function writeAsciiTreeLines(lines, nodes, prefix) {
+    for (let i = 0; i < nodes.length; i++) {
+      const node = nodes[i];
+      const isLast = i + 1 === nodes.length;
+      const branch = isLast ? "`-- " : "|-- ";
+      lines.push(prefix + branch + formatTreeNodeLine(node));
+      if (node.children && node.children.length) {
+        const childPrefix = prefix + (isLast ? "    " : "|   ");
+        writeAsciiTreeLines(lines, node.children, childPrefix);
+      }
+    }
+  }
+
+  function renderTreeText(tree) {
+    const r = tree.rootElf;
+    const s = tree.summary;
+    const lines = [];
+    lines.push("Root Binary: " + tree.rootPath);
+    lines.push(
+      "ELF Format:  " +
+        r.elfType +
+        " (" +
+        r.machine +
+        ", little-endian, " +
+        (r.isDynamic ? "dynamic" : "static") +
+        ")"
+    );
+    if (r.interpreter) lines.push("Interpreter: " + r.interpreter);
+    if (r.rpath) lines.push("DT_RPATH:    " + r.rpath);
+    if (r.runpath) lines.push("DT_RUNPATH:  " + r.runpath);
+    lines.push("");
+
+    lines.push("Dependency Tree:");
+    const rootVers = formatVersionsInline(r.maxVersions);
+    lines.push(rootVers ? tree.rootPath + " (" + rootVers + ")" : tree.rootPath);
+    if (!tree.rootChildren.length) {
+      lines.push("  (no DT_NEEDED dependencies)");
+    } else {
+      writeAsciiTreeLines(lines, tree.rootChildren, "");
+    }
+
+    lines.push("");
+    lines.push("Transitive ABI Summary:");
+    lines.push(
+      "  Unique Libraries: " +
+        s.uniqueResolved +
+        " resolved, " +
+        s.missingCount +
+        " missing, " +
+        s.cycleCount +
+        " cycle(s)" +
+        (s.depthLimitedCount > 0 ? ", " + s.depthLimitedCount + " depth-limited" : "")
+    );
+    if (s.missingLibraries.length) {
+      lines.push("  Missing Libraries: " + s.missingLibraries.join(", "));
+    }
+    const mergedVers = formatVersionsInline(s.maxVersions);
+    lines.push("  Merged Max Versions: " + (mergedVers || "(none)"));
+    lines.push(
+      "  Min Compatible Distro: " +
+        (s.minCompatibleDistro || "none (exceeds Ubuntu 26.04)")
+    );
+    return lines.join("\n");
+  }
+
+  function mapTreeNodeJson(node) {
+    return {
+      needed: node.needed,
+      status: node.status,
+      resolved_path: node.resolvedPath,
+      source: node.source,
+      soname: node.soname,
+      rpath: node.rpath,
+      runpath: node.runpath,
+      max_versions: node.maxVersions,
+      searched_paths: node.searchedPaths,
+      children: (node.children || []).map(mapTreeNodeJson),
+    };
+  }
+
+  function renderTreeJson(tree) {
+    const r = tree.rootElf;
+    const s = tree.summary;
+    return JSON.stringify(
+      {
+        schema_version: "1",
+        tool_version: TOOL_VERSION,
+        command: "tree",
+        passed: tree.passed,
+        exit_code: tree.exitCode,
+        root: {
+          path: tree.rootPath,
+          elf_type: r.elfType,
+          machine: r.machine,
+          endianness: "little-endian",
+          is_dynamic: r.isDynamic,
+          interpreter: r.interpreter,
+          rpath: r.rpath,
+          runpath: r.runpath,
+          has_dt_relr: r.hasDtRelr,
+          max_versions: sortedVersionsObject(r.maxVersions),
+          abi_tags: r.abiTags,
+        },
+        tree: tree.rootChildren.map(mapTreeNodeJson),
+        resolved_libraries: tree.resolvedLibraries.map(function (lib) {
+          return {
+            path: lib.path,
+            soname: lib.soname,
+            source: lib.source,
+            max_versions: lib.maxVersions,
+            has_dt_relr: lib.hasDtRelr,
+            abi_tags: lib.abiTags,
+          };
+        }),
+        summary: {
+          unique_resolved: s.uniqueResolved,
+          missing_count: s.missingCount,
+          missing_libraries: s.missingLibraries,
+          cycle_count: s.cycleCount,
+          depth_limited_count: s.depthLimitedCount,
+          max_versions: s.maxVersions,
+          has_dt_relr: s.hasDtRelr,
+          min_compatible_distro: s.minCompatibleDistro,
+        },
+      },
+      null,
+      2
+    );
+  }
+
+  // =========================================================================
+  // DSO Exports & ABI Diff Simulator (bincompat exports / diff --check-exports)
+  // 1:1 port of bincompat/src/exports.rs, src/diff.rs (BC201..BC203)
+  // =========================================================================
+
+  const EXPORT_DIFF_RULES = [
+    {
+      id: "BC201",
+      name: "RemovedExportedSymbol",
+      shortDescription: "Candidate shared library removed a previously exported dynamic symbol.",
+    },
+    {
+      id: "BC202",
+      name: "ExportedVersionDefChanged",
+      shortDescription:
+        "Candidate shared library removed or altered an exported DT_VERDEF symbol version definition.",
+    },
+    {
+      id: "BC203",
+      name: "IncompatibleExportChange",
+      shortDescription:
+        "Candidate shared library changed an exported symbol's type, visibility, or default version status.",
+    },
+  ];
+
+  const VALID_SYM_TYPES = ["FUNC", "OBJECT", "TLS", "IFUNC", "NOTYPE", "COMMON"];
+  const VALID_SYM_BINDS = ["GLOBAL", "WEAK", "UNIQUE"];
+  const VALID_SYM_VIS = ["DEFAULT", "PROTECTED", "HIDDEN", "INTERNAL"];
+
+  const EXPORTS_DIFF_PRESETS = [
+    {
+      id: "safe-minor",
+      label: "Safe Minor Release (+exports)",
+      note: "Preserves LIBCODEC_1.0 and adds LIBCODEC_1.1 -> LIBCODEC_1.0 with 2 new symbols (PASS, exit 0)",
+      baselinePath: "dist/libcodec.so.1.0",
+      candidatePath: "dist/libcodec.so.1.1",
+      baselineSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 128",
+        "SYM: codec_decode@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 416",
+        "SYM: codec_close@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 64",
+        "SYM: codec_abi_version@@LIBCODEC_1.0 OBJECT GLOBAL DEFAULT 4",
+      ].join("\n"),
+      candidateSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "VERDEF: LIBCODEC_1.1 -> LIBCODEC_1.0",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 128",
+        "SYM: codec_decode@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 416",
+        "SYM: codec_close@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 64",
+        "SYM: codec_abi_version@@LIBCODEC_1.0 OBJECT GLOBAL DEFAULT 4",
+        "SYM: codec_decode_batch@@LIBCODEC_1.1 FUNC GLOBAL DEFAULT 512",
+        "SYM: codec_set_threads@@LIBCODEC_1.1 FUNC GLOBAL DEFAULT 48",
+      ].join("\n"),
+    },
+    {
+      id: "breaking-removal",
+      label: "Breaking Removal (BC201/BC202)",
+      note: "Deletes LIBCODEC_1.1 node, reparents LIBCODEC_1.2, and drops 2 exported symbols (FAIL, BC201 + BC202)",
+      baselinePath: "dist/libcodec.so.1.1",
+      candidatePath: "dist/libcodec.so.1.2",
+      baselineSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "VERDEF: LIBCODEC_1.1 -> LIBCODEC_1.0",
+        "VERDEF: LIBCODEC_1.2 -> LIBCODEC_1.1",
+        "SYM: codec_legacy_parse@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 96",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 128",
+        "SYM: codec_decode@@LIBCODEC_1.1 FUNC GLOBAL DEFAULT 416",
+        "SYM: codec_close@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 64",
+      ].join("\n"),
+      candidateSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "VERDEF: LIBCODEC_1.2 -> LIBCODEC_1.0",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 128",
+        "SYM: codec_close@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 64",
+      ].join("\n"),
+    },
+    {
+      id: "default-demotion-type-flip",
+      label: "Default Demotion & Type Flip (BC203)",
+      note: "Demotes @@LIBCODEC_1.0 to hidden @LIBCODEC_1.0, flips OBJECT -> FUNC, and changes DEFAULT -> PROTECTED (FAIL, BC203)",
+      baselinePath: "dist/libcodec.so.1.1",
+      candidatePath: "dist/libcodec.so.1.2",
+      baselineSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "SYM: codec_decode@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 416",
+        "SYM: codec_flags@@LIBCODEC_1.0 OBJECT GLOBAL DEFAULT 8",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 128",
+      ].join("\n"),
+      candidateSpec: [
+        "SONAME: libcodec.so.1",
+        "VERDEF: libcodec.so.1 [BASE]",
+        "VERDEF: LIBCODEC_1.0",
+        "VERDEF: LIBCODEC_1.2 -> LIBCODEC_1.0",
+        "SYM: codec_decode@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 416",
+        "SYM: codec_decode@@LIBCODEC_1.2 FUNC GLOBAL DEFAULT 448",
+        "SYM: codec_flags@@LIBCODEC_1.0 FUNC GLOBAL DEFAULT 64",
+        "SYM: codec_open@@LIBCODEC_1.0 FUNC GLOBAL PROTECTED 128",
+      ].join("\n"),
+    },
+  ];
+
+  function formatQualifiedExport(sym) {
+    if (sym && sym.version) {
+      return sym.name + (sym.isDefaultVersion ? "@@" : "@") + sym.version;
+    }
+    return String((sym && sym.name) || "");
+  }
+
+  function parseExportsSpec(text) {
+    const lines = String(text || "").split(/\r?\n/);
+    let soname = null;
+    const verdefs = [];
+    const exportedSymbols = [];
+
+    for (let idx = 0; idx < lines.length; idx++) {
+      const lineNo = idx + 1;
+      const raw = lines[idx].trim();
+      if (!raw || raw.startsWith("#")) continue;
+
+      if (raw.startsWith("SONAME:")) {
+        soname = raw.slice(7).trim() || null;
+        continue;
+      }
+
+      if (raw.startsWith("VERDEF:")) {
+        let body = raw.slice(7).trim();
+        if (!body) {
+          return { error: "Line " + lineNo + ": empty VERDEF directive." };
+        }
+        let isBase = false;
+        let isWeak = false;
+        body = body.replace(/\[([^\]]+)\]/g, function (_m, inner) {
+          inner.split(/[,\s]+/).forEach(function (flag) {
+            const up = flag.trim().toUpperCase();
+            if (up === "BASE") isBase = true;
+            if (up === "WEAK") isWeak = true;
+          });
+          return "";
+        }).trim();
+
+        const arrowIdx = body.indexOf("->");
+        let name = body;
+        let parents = [];
+        if (arrowIdx !== -1) {
+          name = body.slice(0, arrowIdx).trim();
+          const parentPart = body.slice(arrowIdx + 2).trim();
+          if (parentPart) {
+            parents = parentPart
+              .split(",")
+              .map(function (p) { return p.trim(); })
+              .filter(Boolean);
+          }
+        }
+        if (!name) {
+          return { error: "Line " + lineNo + ": missing version name in VERDEF." };
+        }
+        verdefs.push({
+          index: verdefs.length + 1,
+          name: name,
+          parents: parents,
+          isBase: isBase,
+          isWeak: isWeak,
+        });
+        continue;
+      }
+
+      if (raw.startsWith("SYM:")) {
+        const body = raw.slice(4).trim();
+        if (!body) {
+          return { error: "Line " + lineNo + ": empty SYM directive." };
+        }
+        const parts = body.split(/\s+/);
+        const rawSym = parts[0];
+        let name = rawSym;
+        let version = null;
+        let isDefaultVersion = true;
+        const ddIdx = rawSym.indexOf("@@");
+        const singleIdx = rawSym.indexOf("@");
+        if (ddIdx !== -1) {
+          name = rawSym.slice(0, ddIdx);
+          version = rawSym.slice(ddIdx + 2);
+          isDefaultVersion = true;
+        } else if (singleIdx !== -1) {
+          name = rawSym.slice(0, singleIdx);
+          version = rawSym.slice(singleIdx + 1);
+          isDefaultVersion = false;
+        }
+        if (!name || (version !== null && !version.length)) {
+          return {
+            error: "Line " + lineNo + ": malformed symbol specifier '" + rawSym + "'.",
+          };
+        }
+
+        const symType = parts[1] ? parts[1].toUpperCase() : "FUNC";
+        const binding = parts[2] ? parts[2].toUpperCase() : "GLOBAL";
+        const visibility = parts[3] ? parts[3].toUpperCase() : "DEFAULT";
+        const sizeStr = parts[4] !== undefined ? parts[4] : "0";
+        if (VALID_SYM_TYPES.indexOf(symType) === -1) {
+          return {
+            error:
+              "Line " +
+              lineNo +
+              ": unknown symbol type '" +
+              symType +
+              "' (expected FUNC, OBJECT, TLS, IFUNC, NOTYPE, or COMMON).",
+          };
+        }
+        if (VALID_SYM_BINDS.indexOf(binding) === -1) {
+          return {
+            error:
+              "Line " +
+              lineNo +
+              ": unknown symbol binding '" +
+              binding +
+              "' (expected GLOBAL, WEAK, or UNIQUE).",
+          };
+        }
+        if (VALID_SYM_VIS.indexOf(visibility) === -1) {
+          return {
+            error:
+              "Line " +
+              lineNo +
+              ": unknown symbol visibility '" +
+              visibility +
+              "' (expected DEFAULT, PROTECTED, HIDDEN, or INTERNAL).",
+          };
+        }
+        if (!/^[0-9]+$/.test(sizeStr)) {
+          return {
+            error: "Line " + lineNo + ": invalid symbol size '" + sizeStr + "'.",
+          };
+        }
+        exportedSymbols.push({
+          name: name,
+          version: version,
+          isDefaultVersion: version ? isDefaultVersion : true,
+          symType: symType,
+          binding: binding,
+          visibility: visibility,
+          size: Number(sizeStr),
+        });
+        continue;
+      }
+
+      return {
+        error:
+          "Line " +
+          lineNo +
+          ": expected SONAME:, VERDEF:, or SYM: directive (got '" +
+          raw.slice(0, 32) +
+          "').",
+      };
+    }
+
+    return {
+      error: null,
+      soname: soname,
+      verdefs: verdefs,
+      exportedSymbols: exportedSymbols,
+    };
+  }
+
+  function arraysEqual(a, b) {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  }
+
+  function exportSymKey(sym) {
+    return sym.name + "\u0000" + (sym.version || "");
+  }
+
+  function diffExportedAbi(baselineInput, candidateInput, opts) {
+    const o = opts || {};
+    const baseline =
+      typeof baselineInput === "string" ? parseExportsSpec(baselineInput) : baselineInput;
+    if (!baseline || baseline.error) {
+      return { error: "Old DSO parse error: " + ((baseline && baseline.error) || "invalid input") };
+    }
+    const candidate =
+      typeof candidateInput === "string" ? parseExportsSpec(candidateInput) : candidateInput;
+    if (!candidate || candidate.error) {
+      return { error: "New DSO parse error: " + ((candidate && candidate.error) || "invalid input") };
+    }
+
+    const regressions = [];
+    const improvements = {
+      addedVerdefs: [],
+      addedExports: [],
+    };
+
+    // 1. Compare non-base DT_VERDEF nodes (BC202)
+    const baseDefs = {};
+    (baseline.verdefs || []).forEach(function (vd) {
+      if (!vd.isBase) baseDefs[vd.name] = vd;
+    });
+    const candDefs = {};
+    (candidate.verdefs || []).forEach(function (vd) {
+      if (!vd.isBase) candDefs[vd.name] = vd;
+    });
+
+    Object.keys(baseDefs)
+      .sort()
+      .forEach(function (verName) {
+        const baseVd = baseDefs[verName];
+        const candVd = candDefs[verName];
+        if (!candVd) {
+          const detail = "removed version definition node";
+          regressions.push({
+            ruleId: "BC202",
+            kind: "exported_version_def_changed",
+            version: verName,
+            detail: detail,
+            message: "exported version " + verName + ": " + detail,
+          });
+        } else if (!arraysEqual(baseVd.parents || [], candVd.parents || [])) {
+          const before = baseVd.parents && baseVd.parents.length ? baseVd.parents.join(", ") : "none";
+          const after = candVd.parents && candVd.parents.length ? candVd.parents.join(", ") : "none";
+          const detail = "parent version inheritance changed (" + before + " -> " + after + ")";
+          regressions.push({
+            ruleId: "BC202",
+            kind: "exported_version_def_changed",
+            version: verName,
+            detail: detail,
+            message: "exported version " + verName + ": " + detail,
+          });
+        }
+      });
+
+    Object.keys(candDefs)
+      .sort()
+      .forEach(function (verName) {
+        if (!baseDefs[verName]) {
+          improvements.addedVerdefs.push(verName);
+        }
+      });
+
+    // 2. Compare exported symbols keyed by (name, version) (BC201, BC203)
+    const baseSyms = {};
+    (baseline.exportedSymbols || []).forEach(function (sym) {
+      baseSyms[exportSymKey(sym)] = sym;
+    });
+    const candSyms = {};
+    (candidate.exportedSymbols || []).forEach(function (sym) {
+      candSyms[exportSymKey(sym)] = sym;
+    });
+
+    Object.keys(baseSyms)
+      .sort()
+      .forEach(function (key) {
+        const baseSym = baseSyms[key];
+        const candSym = candSyms[key];
+        const baseQual = formatQualifiedExport(baseSym);
+        if (!candSym) {
+          regressions.push({
+            ruleId: "BC201",
+            kind: "removed_exported_symbol",
+            symbol: baseQual,
+            message: "removed exported symbol: " + baseQual,
+          });
+          return;
+        }
+        if (baseSym.symType !== candSym.symType) {
+          const detail = "symbol type changed (" + baseSym.symType + " -> " + candSym.symType + ")";
+          regressions.push({
+            ruleId: "BC203",
+            kind: "incompatible_export_change",
+            symbol: baseQual,
+            detail: detail,
+            message: "exported symbol " + baseQual + ": " + detail,
+          });
+        }
+        if (baseSym.visibility !== candSym.visibility) {
+          const detail =
+            "symbol visibility changed (" + baseSym.visibility + " -> " + candSym.visibility + ")";
+          regressions.push({
+            ruleId: "BC203",
+            kind: "incompatible_export_change",
+            symbol: baseQual,
+            detail: detail,
+            message: "exported symbol " + baseQual + ": " + detail,
+          });
+        }
+        if (baseSym.version && baseSym.isDefaultVersion && !candSym.isDefaultVersion) {
+          const candQual = formatQualifiedExport(candSym);
+          const detail =
+            "default version demoted to hidden compatibility symbol (" +
+            baseQual +
+            " -> " +
+            candQual +
+            ")";
+          regressions.push({
+            ruleId: "BC203",
+            kind: "incompatible_export_change",
+            symbol: baseQual,
+            detail: detail,
+            message: "exported symbol " + baseQual + ": " + detail,
+          });
+        }
+      });
+
+    Object.keys(candSyms)
+      .sort()
+      .forEach(function (key) {
+        if (!baseSyms[key]) {
+          improvements.addedExports.push(formatQualifiedExport(candSyms[key]));
+        }
+      });
+
+    const passed = regressions.length === 0;
+    return {
+      error: null,
+      passed: passed,
+      exitCode: passed ? 0 : 1,
+      baselinePath: o.baselinePath || "old/libfoo.so.1",
+      candidatePath: o.candidatePath || "new/libfoo.so.1",
+      baseline: baseline,
+      candidate: candidate,
+      regressions: regressions,
+      improvements: improvements,
+    };
+  }
+
+  function buildExportsDiffCliCommand(result, format) {
+    const args = ["bincompat", "diff", "--check-exports"];
+    if (format === "json") {
+      args.push("--format", "json");
+    }
+    args.push(shellQuote(result.baselinePath || "old/libfoo.so.1"));
+    args.push(shellQuote(result.candidatePath || "new/libfoo.so.1"));
+    return args.join(" ");
+  }
+
+  function renderExportsDiffText(result) {
+    const lines = [];
+    lines.push("bincompat diff: " + result.baselinePath + " -> " + result.candidatePath);
+    if (result.passed) {
+      lines.push("Diff Status: PASS (regressions: 0)");
+    } else {
+      lines.push("Diff Status: FAIL (regressions: " + result.regressions.length + ")");
+      lines.push("");
+      lines.push("Regressions:");
+      result.regressions.forEach(function (reg) {
+        if (reg.ruleId === "BC201") {
+          lines.push("  [" + reg.ruleId + "] [EXPORT] removed exported symbol: " + reg.symbol);
+        } else if (reg.ruleId === "BC202") {
+          lines.push("  [" + reg.ruleId + "] [VERDEF] " + reg.version + ": " + reg.detail);
+        } else {
+          lines.push("  [" + reg.ruleId + "] [EXPORT] " + reg.symbol + ": " + reg.detail);
+        }
+      });
+    }
+
+    const imp = result.improvements;
+    if (imp.addedVerdefs.length || imp.addedExports.length) {
+      lines.push("");
+      lines.push("Improvements:");
+      imp.addedVerdefs.forEach(function (ver) {
+        lines.push("  [VERDEF] added version definition: " + ver);
+      });
+      imp.addedExports.forEach(function (sym) {
+        lines.push("  [EXPORT] added exported symbol: " + sym);
+      });
+    }
+
+    const cand = result.candidate;
+    if (cand && cand.verdefs && cand.verdefs.length) {
+      lines.push("");
+      lines.push("Candidate Version Definitions (DT_VERDEF):");
+      cand.verdefs.forEach(function (vd) {
+        const flags = [];
+        if (vd.isBase) flags.push("BASE");
+        if (vd.isWeak) flags.push("WEAK");
+        const flagStr = flags.length ? " [" + flags.join(", ") + "]" : "";
+        const parentStr = vd.parents && vd.parents.length ? " -> " + vd.parents.join(", ") : "";
+        const idxStr = String(vd.index).padStart(2, " ");
+        lines.push("  [" + idxStr + "] " + vd.name + parentStr + flagStr);
+      });
+    }
+
+    return lines.join("\n");
+  }
+
+  function renderExportsDiffJson(result) {
+    return JSON.stringify(
+      {
+        schema_version: "1",
+        tool_version: TOOL_VERSION,
+        command: "diff",
+        check_exports: true,
+        baseline: result.baselinePath,
+        candidate: result.candidatePath,
+        passed: result.passed,
+        exit_code: result.exitCode,
+        regressions: result.regressions.map(function (reg) {
+          const out = { rule_id: reg.ruleId, kind: reg.kind };
+          if (reg.symbol !== undefined) out.symbol = reg.symbol;
+          if (reg.version !== undefined) out.version = reg.version;
+          if (reg.detail !== undefined) out.detail = reg.detail;
+          out.message = reg.message;
+          return out;
+        }),
+        improvements: {
+          added_verdefs: result.improvements.addedVerdefs,
+          added_exports: result.improvements.addedExports,
+        },
+        candidate_exports: {
+          soname: result.candidate.soname,
+          verdef_count: result.candidate.verdefs.filter(function (v) { return !v.isBase; }).length,
+          exported_count: result.candidate.exportedSymbols.length,
+        },
+      },
+      null,
+      2
+    );
+  }
+
   if (typeof document !== "undefined") {
     document.addEventListener("DOMContentLoaded", function () {
+      // ----- Mode tabs (Policy Gate / Dependency Tree / DSO Exports & ABI Diff) -----
+      const tabPolicy = document.getElementById("bc-tab-policy");
+      const tabTree = document.getElementById("bc-tab-tree");
+      const tabExports = document.getElementById("bc-tab-exports");
+      const panelPolicy = document.getElementById("bc-panel-policy");
+      const panelTree = document.getElementById("bc-panel-tree");
+      const panelExports = document.getElementById("bc-panel-exports");
+
+      const modeTabs = [
+        { mode: "policy", tab: tabPolicy, panel: panelPolicy },
+        { mode: "tree", tab: tabTree, panel: panelTree },
+        { mode: "exports", tab: tabExports, panel: panelExports },
+      ].filter(function (entry) {
+        return Boolean(entry.tab && entry.panel);
+      });
+
+      function activateMode(mode, focusTab) {
+        modeTabs.forEach(function (entry) {
+          const active = entry.mode === mode;
+          entry.tab.setAttribute("aria-selected", active ? "true" : "false");
+          entry.tab.setAttribute("tabindex", active ? "0" : "-1");
+          entry.panel.hidden = !active;
+          if (active && focusTab && typeof entry.tab.focus === "function") {
+            entry.tab.focus();
+          }
+        });
+      }
+
+      modeTabs.forEach(function (entry, idx) {
+        entry.tab.addEventListener("click", function () {
+          activateMode(entry.mode, false);
+        });
+        entry.tab.addEventListener("keydown", function (ev) {
+          if (!ev || !ev.key) return;
+          let nextIdx = -1;
+          if (ev.key === "ArrowRight") nextIdx = (idx + 1) % modeTabs.length;
+          else if (ev.key === "ArrowLeft") nextIdx = (idx - 1 + modeTabs.length) % modeTabs.length;
+          else if (ev.key === "Home") nextIdx = 0;
+          else if (ev.key === "End") nextIdx = modeTabs.length - 1;
+          if (nextIdx !== -1) {
+            if (typeof ev.preventDefault === "function") ev.preventDefault();
+            activateMode(modeTabs[nextIdx].mode, true);
+          }
+        });
+      });
+
+      // ----- Mode 1: Policy Gate (BC001..BC016) -----
       const presetsEl = document.getElementById("bc-presets");
       const targetSelect = document.getElementById("bc-target-select");
       const maxIsaSelect = document.getElementById("bc-max-x86-isa");
@@ -1659,133 +3193,358 @@
       const outCli = document.getElementById("bc-cli-cmd");
       const outCode = document.getElementById("bc-output-code");
 
-      if (!presetsEl || !targetSelect || !outVerdict || !outCode) return;
+      if (presetsEl && targetSelect && outVerdict && outCode) {
+        let activePreset = PRESETS[0];
+        let activeFormat = "text";
 
-      let activePreset = PRESETS[0];
-      let activeFormat = "text";
-
-      function runSim() {
-        const res = evaluatePolicy(activePreset, {
-          target: targetSelect.value,
-          maxX86Isa: maxIsaSelect ? maxIsaSelect.value : "",
-          forbidNeeded: forbidInput ? forbidInput.value : "",
-          allowNeeded: allowInput ? allowInput.value : "",
-          allowSymbols: allowSymbolInput ? allowSymbolInput.value : "",
-          ignoreWeakSymbols: ignoreWeak ? ignoreWeak.checked : false,
-          requirePie: reqPie ? reqPie.checked : false,
-          minRelro: reqRelro && reqRelro.checked ? "full" : null,
-          requireNx: reqNx ? reqNx.checked : false,
-          requireCanary: reqCanary ? reqCanary.checked : false,
-          forbidRpath: forbidRpath ? forbidRpath.checked : false,
-          requireFortify: reqFortify ? reqFortify.checked : false,
-          forbidTextrel: forbidTextrel ? forbidTextrel.checked : false,
-          requireCet: reqCet ? reqCet.checked : false,
-          requireBti: reqBti ? reqBti.checked : false,
-          requirePac: reqPac ? reqPac.checked : false,
-        });
-
-        if (outBinary) {
-          outBinary.textContent = summarizeProfile(activePreset);
-        }
-        outVerdict.textContent = res.passed
-          ? "PASS (exit 0) under --target " + res.target
-          : "FAIL (exit 1, " +
-            res.violations.length +
-            (res.violations.length === 1 ? " violation" : " violations") +
-            ") under --target " +
-            res.target;
-        outVerdict.className = res.passed ? "policy-ok" : "policy-block";
-
-        if (outDiag) {
-          if (res.passed) {
-            outDiag.textContent = "None (all enabled compatibility, hardening, and GNU property checks passed).";
-          } else {
-            outDiag.textContent = res.violations
-              .map(function (v) { return v.ruleId + " (" + v.kind + ")"; })
-              .join(", ");
-          }
-        }
-
-        if (outSuppressed) {
-          if (res.suppressedSymbols.length > 0) {
-            outSuppressed.textContent =
-              res.suppressedSymbols.length + " waived: " + res.suppressedSymbols.join(", ");
-          } else if (res.invalidAllowSymbols.length > 0) {
-            outSuppressed.textContent =
-              "None (ignored malformed --allow-symbol: " + res.invalidAllowSymbols.join(", ") + ")";
-          } else {
-            outSuppressed.textContent = "None";
-          }
-        }
-
-        if (outCli) {
-          outCli.textContent = buildCliCommand(res, activeFormat);
-        }
-
-        if (activeFormat === "json") {
-          outCode.textContent = renderCheckJson(res);
-        } else if (activeFormat === "sarif") {
-          outCode.textContent = renderCheckSarif(res);
-        } else {
-          outCode.textContent = renderCheckText(res);
-        }
-      }
-
-      PRESETS.forEach(function (preset, idx) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "preset-btn";
-        btn.textContent = preset.label;
-        btn.title = preset.note;
-        btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
-        btn.addEventListener("click", function () {
-          activePreset = preset;
-          presetsEl.querySelectorAll(".preset-btn").forEach(function (b) {
-            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+        function runSim() {
+          const res = evaluatePolicy(activePreset, {
+            target: targetSelect.value,
+            maxX86Isa: maxIsaSelect ? maxIsaSelect.value : "",
+            forbidNeeded: forbidInput ? forbidInput.value : "",
+            allowNeeded: allowInput ? allowInput.value : "",
+            allowSymbols: allowSymbolInput ? allowSymbolInput.value : "",
+            ignoreWeakSymbols: ignoreWeak ? ignoreWeak.checked : false,
+            requirePie: reqPie ? reqPie.checked : false,
+            minRelro: reqRelro && reqRelro.checked ? "full" : null,
+            requireNx: reqNx ? reqNx.checked : false,
+            requireCanary: reqCanary ? reqCanary.checked : false,
+            forbidRpath: forbidRpath ? forbidRpath.checked : false,
+            requireFortify: reqFortify ? reqFortify.checked : false,
+            forbidTextrel: forbidTextrel ? forbidTextrel.checked : false,
+            requireCet: reqCet ? reqCet.checked : false,
+            requireBti: reqBti ? reqBti.checked : false,
+            requirePac: reqPac ? reqPac.checked : false,
           });
-          runSim();
-        });
-        presetsEl.appendChild(btn);
-      });
 
-      if (formatGroup) {
-        const fmtBtns = formatGroup.querySelectorAll("[data-bc-format]");
-        fmtBtns.forEach(function (btn) {
+          if (outBinary) {
+            outBinary.textContent = summarizeProfile(activePreset);
+          }
+          outVerdict.textContent = res.passed
+            ? "PASS (exit 0) under --target " + res.target
+            : "FAIL (exit 1, " +
+              res.violations.length +
+              (res.violations.length === 1 ? " violation" : " violations") +
+              ") under --target " +
+              res.target;
+          outVerdict.className = res.passed ? "policy-ok" : "policy-block";
+
+          if (outDiag) {
+            if (res.passed) {
+              outDiag.textContent =
+                "None (all enabled compatibility, hardening, and GNU property checks passed).";
+            } else {
+              outDiag.textContent = res.violations
+                .map(function (v) { return v.ruleId + " (" + v.kind + ")"; })
+                .join(", ");
+            }
+          }
+
+          if (outSuppressed) {
+            if (res.suppressedSymbols.length > 0) {
+              outSuppressed.textContent =
+                res.suppressedSymbols.length + " waived: " + res.suppressedSymbols.join(", ");
+            } else if (res.invalidAllowSymbols.length > 0) {
+              outSuppressed.textContent =
+                "None (ignored malformed --allow-symbol: " +
+                res.invalidAllowSymbols.join(", ") +
+                ")";
+            } else {
+              outSuppressed.textContent = "None";
+            }
+          }
+
+          if (outCli) {
+            outCli.textContent = buildCliCommand(res, activeFormat);
+          }
+
+          if (activeFormat === "json") {
+            outCode.textContent = renderCheckJson(res);
+          } else if (activeFormat === "sarif") {
+            outCode.textContent = renderCheckSarif(res);
+          } else {
+            outCode.textContent = renderCheckText(res);
+          }
+        }
+
+        PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.title = preset.note;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
           btn.addEventListener("click", function () {
-            activeFormat = btn.getAttribute("data-bc-format") || "text";
-            fmtBtns.forEach(function (b) {
+            activePreset = preset;
+            presetsEl.querySelectorAll(".preset-btn").forEach(function (b) {
               b.setAttribute("aria-pressed", b === btn ? "true" : "false");
             });
             runSim();
           });
+          presetsEl.appendChild(btn);
         });
+
+        if (formatGroup) {
+          const fmtBtns = formatGroup.querySelectorAll("[data-bc-format]");
+          fmtBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              activeFormat = btn.getAttribute("data-bc-format") || "text";
+              fmtBtns.forEach(function (b) {
+                b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+              });
+              runSim();
+            });
+          });
+        }
+
+        [
+          targetSelect,
+          maxIsaSelect,
+          reqPie,
+          reqRelro,
+          reqNx,
+          reqCanary,
+          forbidRpath,
+          reqFortify,
+          forbidTextrel,
+          reqCet,
+          reqBti,
+          reqPac,
+          ignoreWeak,
+        ]
+          .filter(Boolean)
+          .forEach(function (el) {
+            el.addEventListener("change", runSim);
+          });
+
+        [forbidInput, allowInput, allowSymbolInput].filter(Boolean).forEach(function (el) {
+          el.addEventListener("input", runSim);
+        });
+
+        runSim();
       }
 
-      [
-        targetSelect,
-        maxIsaSelect,
-        reqPie,
-        reqRelro,
-        reqNx,
-        reqCanary,
-        forbidRpath,
-        reqFortify,
-        forbidTextrel,
-        reqCet,
-        reqBti,
-        reqPac,
-        ignoreWeak,
-      ]
-        .filter(Boolean)
-        .forEach(function (el) {
-          el.addEventListener("change", runSim);
+      // ----- Mode 2: Dependency Tree (bincompat tree) -----
+      const treePresetsEl = document.getElementById("bc-t-presets");
+      const treeRpathInput = document.getElementById("bc-t-rpath");
+      const treeRunpathInput = document.getElementById("bc-t-runpath");
+      const treeSearchInput = document.getElementById("bc-t-search-path");
+      const treeSysrootInput = document.getElementById("bc-t-sysroot");
+      const treeNoDefault = document.getElementById("bc-t-no-default");
+      const treeFormatGroup = document.getElementById("bc-t-format-group");
+      const treeHintEl = document.getElementById("bc-t-hint");
+      const treeStatusEl = document.getElementById("bc-t-status");
+      const treeFloorEl = document.getElementById("bc-t-floor");
+      const treeCliEl = document.getElementById("bc-t-cli-cmd");
+      const treeCodeEl = document.getElementById("bc-t-output-code");
+
+      if (treePresetsEl && treeStatusEl && treeCodeEl) {
+        let activeTreePreset = TREE_PRESETS[0];
+        let activeTreeFormat = "text";
+
+        function loadTreePreset(preset) {
+          activeTreePreset = preset;
+          if (treeRpathInput) treeRpathInput.value = preset.rootElf.rpath || "";
+          if (treeRunpathInput) treeRunpathInput.value = preset.rootElf.runpath || "";
+          if (treeSearchInput) treeSearchInput.value = preset.defaultSearchPath || "";
+          if (treeSysrootInput) treeSysrootInput.value = preset.defaultSysroot || "";
+          if (treeNoDefault) treeNoDefault.checked = Boolean(preset.defaultNoDefaultPaths);
+          if (treeHintEl) treeHintEl.textContent = preset.hint || "";
+          runTreeSim();
+        }
+
+        function runTreeSim() {
+          const res = resolveDependencyTree(activeTreePreset, {
+            rpathOverride: treeRpathInput ? treeRpathInput.value : undefined,
+            runpathOverride: treeRunpathInput ? treeRunpathInput.value : undefined,
+            searchPaths: treeSearchInput ? treeSearchInput.value : "",
+            sysroot: treeSysrootInput ? treeSysrootInput.value : "",
+            noDefaultPaths: treeNoDefault ? treeNoDefault.checked : false,
+          });
+          const s = res.summary;
+
+          treeStatusEl.textContent = res.passed
+            ? "PASS (exit 0): " +
+              s.uniqueResolved +
+              " resolved, 0 missing, " +
+              s.cycleCount +
+              " cycle(s)"
+            : "FAIL (exit 1): " +
+              s.missingCount +
+              " missing (" +
+              s.missingLibraries.join(", ") +
+              "), " +
+              s.uniqueResolved +
+              " resolved";
+          treeStatusEl.className = res.passed
+            ? s.cycleCount > 0
+              ? "policy-warn"
+              : "policy-ok"
+            : "policy-block";
+
+          if (treeFloorEl) {
+            const vers = formatVersionsInline(s.maxVersions) || "(none)";
+            treeFloorEl.textContent =
+              vers +
+              (s.minCompatibleDistro ? " (min baseline: " + s.minCompatibleDistro + ")" : "");
+          }
+          if (treeCliEl) {
+            treeCliEl.textContent = buildTreeCliCommand(res, activeTreeFormat);
+          }
+          treeCodeEl.textContent =
+            activeTreeFormat === "json" ? renderTreeJson(res) : renderTreeText(res);
+        }
+
+        TREE_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.title = preset.note;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            treePresetsEl.querySelectorAll(".preset-btn").forEach(function (b) {
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            loadTreePreset(preset);
+          });
+          treePresetsEl.appendChild(btn);
         });
 
-      [forbidInput, allowInput, allowSymbolInput].filter(Boolean).forEach(function (el) {
-        el.addEventListener("input", runSim);
-      });
+        if (treeFormatGroup) {
+          const fmtBtns = treeFormatGroup.querySelectorAll("[data-bc-tree-format]");
+          fmtBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              activeTreeFormat = btn.getAttribute("data-bc-tree-format") || "text";
+              fmtBtns.forEach(function (b) {
+                b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+              });
+              runTreeSim();
+            });
+          });
+        }
 
-      runSim();
+        [treeRpathInput, treeRunpathInput, treeSearchInput, treeSysrootInput]
+          .filter(Boolean)
+          .forEach(function (el) {
+            el.addEventListener("input", runTreeSim);
+          });
+        if (treeNoDefault) {
+          treeNoDefault.addEventListener("change", runTreeSim);
+        }
+
+        loadTreePreset(TREE_PRESETS[0]);
+      }
+
+      // ----- Mode 3: DSO Exports & ABI Diff (BC201..BC203) -----
+      const expPresetsEl = document.getElementById("bc-e-presets");
+      const expOldInput = document.getElementById("bc-e-old");
+      const expNewInput = document.getElementById("bc-e-new");
+      const expFormatGroup = document.getElementById("bc-e-format-group");
+      const expVerdictEl = document.getElementById("bc-e-verdict");
+      const expRulesEl = document.getElementById("bc-e-rules");
+      const expCliEl = document.getElementById("bc-e-cli-cmd");
+      const expCodeEl = document.getElementById("bc-e-output-code");
+
+      if (expPresetsEl && expOldInput && expNewInput && expVerdictEl && expCodeEl) {
+        let activeExpPreset = EXPORTS_DIFF_PRESETS[0];
+        let activeExpFormat = "text";
+
+        function loadExpPreset(preset) {
+          activeExpPreset = preset;
+          expOldInput.value = preset.baselineSpec;
+          expNewInput.value = preset.candidateSpec;
+          runExportsSim();
+        }
+
+        function runExportsSim() {
+          const res = diffExportedAbi(expOldInput.value, expNewInput.value, {
+            baselinePath: activeExpPreset.baselinePath,
+            candidatePath: activeExpPreset.candidatePath,
+          });
+          if (res.error) {
+            expVerdictEl.textContent = "Parse error: " + res.error;
+            expVerdictEl.className = "policy-block";
+            if (expRulesEl) expRulesEl.textContent = "Fix DSO spec syntax to evaluate BC201..BC203.";
+            if (expCliEl) {
+              expCliEl.textContent = buildExportsDiffCliCommand(
+                {
+                  baselinePath: activeExpPreset.baselinePath,
+                  candidatePath: activeExpPreset.candidatePath,
+                },
+                activeExpFormat
+              );
+            }
+            expCodeEl.textContent = res.error;
+            return;
+          }
+
+          expVerdictEl.textContent = res.passed
+            ? "PASS (exit 0): 0 ABI breaks (+" +
+              res.improvements.addedVerdefs.length +
+              " verdef, +" +
+              res.improvements.addedExports.length +
+              " exports)"
+            : "FAIL (exit 1): " +
+              res.regressions.length +
+              (res.regressions.length === 1 ? " ABI break" : " ABI breaks");
+          expVerdictEl.className = res.passed ? "policy-ok" : "policy-block";
+
+          if (expRulesEl) {
+            if (res.passed) {
+              expRulesEl.textContent = "None (backward-compatible DSO export update).";
+            } else {
+              expRulesEl.textContent = res.regressions
+                .map(function (r) {
+                  return r.ruleId + " (" + (r.symbol || r.version) + ")";
+                })
+                .join(", ");
+            }
+          }
+
+          if (expCliEl) {
+            expCliEl.textContent = buildExportsDiffCliCommand(res, activeExpFormat);
+          }
+
+          expCodeEl.textContent =
+            activeExpFormat === "json" ? renderExportsDiffJson(res) : renderExportsDiffText(res);
+        }
+
+        EXPORTS_DIFF_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.title = preset.note;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            expPresetsEl.querySelectorAll(".preset-btn").forEach(function (b) {
+              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+            });
+            loadExpPreset(preset);
+          });
+          expPresetsEl.appendChild(btn);
+        });
+
+        if (expFormatGroup) {
+          const fmtBtns = expFormatGroup.querySelectorAll("[data-bc-exp-format]");
+          fmtBtns.forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              activeExpFormat = btn.getAttribute("data-bc-exp-format") || "text";
+              fmtBtns.forEach(function (b) {
+                b.setAttribute("aria-pressed", b === btn ? "true" : "false");
+              });
+              runExportsSim();
+            });
+          });
+        }
+
+        [expOldInput, expNewInput].forEach(function (el) {
+          el.addEventListener("input", runExportsSim);
+        });
+
+        loadExpPreset(EXPORTS_DIFF_PRESETS[0]);
+      }
     });
   }
 
@@ -1794,7 +3553,10 @@
       TOOL_VERSION: TOOL_VERSION,
       DISTRO_BASELINES: DISTRO_BASELINES,
       CHECK_SARIF_RULES: CHECK_SARIF_RULES,
+      EXPORT_DIFF_RULES: EXPORT_DIFF_RULES,
       PRESETS: PRESETS,
+      TREE_PRESETS: TREE_PRESETS,
+      EXPORTS_DIFF_PRESETS: EXPORTS_DIFF_PRESETS,
       parseVersion: parseVersion,
       compareVersions: compareVersions,
       parseVersionTag: parseVersionTag,
@@ -1817,6 +3579,23 @@
       renderCheckJson: renderCheckJson,
       renderCheckSarif: renderCheckSarif,
       summarizeProfile: summarizeProfile,
+      normalizePosixPath: normalizePosixPath,
+      originDirFor: originDirFor,
+      libDirToken: libDirToken,
+      expandElfTokens: expandElfTokens,
+      rebaseUnderSysroot: rebaseUnderSysroot,
+      expandSearchList: expandSearchList,
+      defaultSystemDirs: defaultSystemDirs,
+      resolveDependencyTree: resolveDependencyTree,
+      buildTreeCliCommand: buildTreeCliCommand,
+      renderTreeText: renderTreeText,
+      renderTreeJson: renderTreeJson,
+      formatQualifiedExport: formatQualifiedExport,
+      parseExportsSpec: parseExportsSpec,
+      diffExportedAbi: diffExportedAbi,
+      buildExportsDiffCliCommand: buildExportsDiffCliCommand,
+      renderExportsDiffText: renderExportsDiffText,
+      renderExportsDiffJson: renderExportsDiffJson,
     };
   }
 })();

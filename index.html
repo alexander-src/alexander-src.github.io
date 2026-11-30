@@ -43,12 +43,12 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=12">
+  <link rel="stylesheet" href="assets/styles.css?v=14">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/oa-stats-demo.js?v=1" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
-  <script src="assets/bincompat-sim.js?v=4" defer></script>
+  <script src="assets/bincompat-sim.js?v=5" defer></script>
   <script src="assets/convto-demo.js?v=3" defer></script>
 </head>
 <body>
@@ -599,102 +599,190 @@
               Static ELF64 scanner in safe Rust (zero dependencies) with <code>oa</code>-verified 4.21x text / 3.27x JSON scan and -44.7% Peak RSS across 4,958 ELFs, streaming I/O, and a <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallback for section-stripped binaries. Pinpoints offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code>, <code>DT_TEXTREL</code> (<code>BC012</code>), hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries, <code>_FORTIFY_SOURCE</code>), and <code>PT_GNU_PROPERTY</code> CET/BTI/PAC and x86-64 ISA notes (<code>BC013</code> to <code>BC016</code>). Ships <code>bincompat tree</code> (static ELF64 dependency tree and <code>$ORIGIN</code>/<code>RUNPATH</code>/<code>RPATH</code> loader resolver), <code>bincompat explain</code> (23 rules), RFC 8259 JSON snapshot diff, dark/light HTML reports, <code>--allow-symbol</code>/<code>--ignore-weak-symbols</code>/<code>--exclude</code>, <code>diff -r</code>, <code>bincompat man</code>, TOML <code>--config</code>, 14 glibc baselines plus <code>alpine</code> (musl), and Text/JSON/Markdown/SARIF 2.1.0/<code>github</code> reports. Read the <a href="case-studies/bincompat-elf-abi-gate.html">ELF64 ABI write-up</a>.
             </p>
 
-            <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF compatibility policy simulator">
-              <p class="decoder-title">Try the bincompat ELF policy simulator</p>
+            <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF64 policy gate, dependency tree, and DSO exports simulator">
+              <p class="decoder-title">Try bincompat: Policy Gate, Dependency Tree, and DSO Exports</p>
               <p class="decoder-sub">
-                Pick an ELF64 binary profile, choose a target Linux baseline, and toggle hardening, <code>PT_GNU_PROPERTY</code>, <code>DT_NEEDED</code>, or symbol suppression rules to inspect live <code>BC001</code> to <code>BC016</code> verdicts in Text, JSON, or SARIF 2.1.0.
+                Audit ELF64 baselines, hardening, GNU properties, and symbol suppressions (<code>BC001</code> to <code>BC016</code>), trace static <code>DT_NEEDED</code> loader resolution (<code>bincompat tree</code>), or diff shared-library <code>DT_VERDEF</code> exports (<code>BC201</code> to <code>BC203</code>).
               </p>
 
-              <div id="bc-presets" class="preset-row" role="group" aria-label="Sample ELF64 binary profiles"></div>
-
-              <div class="sim-controls">
-                <div class="decoder-field-group">
-                  <label class="input-label" for="bc-target-select">Target baseline (<code>--target</code>)</label>
-                  <select id="bc-target-select" class="policy-select">
-                    <option value="centos-7">centos-7 (glibc 2.17, manylinux2014)</option>
-                    <option value="amazon-linux-2">amazon-linux-2 (glibc 2.26)</option>
-                    <option value="rhel-8" selected>rhel-8 (glibc 2.28, manylinux_2_28)</option>
-                    <option value="ubuntu-20.04">ubuntu-20.04 (glibc 2.31)</option>
-                    <option value="debian-11">debian-11 (glibc 2.31)</option>
-                    <option value="rhel-9">rhel-9 (glibc 2.34, manylinux_2_34)</option>
-                    <option value="amazon-linux-2023">amazon-linux-2023 (glibc 2.34)</option>
-                    <option value="ubuntu-22.04">ubuntu-22.04 (glibc 2.35)</option>
-                    <option value="debian-12">debian-12 (glibc 2.36, DT_RELR)</option>
-                    <option value="ubuntu-24.04">ubuntu-24.04 (glibc 2.39, DT_RELR)</option>
-                    <option value="rhel-10">rhel-10 (glibc 2.39, DT_RELR)</option>
-                    <option value="debian-13">debian-13 (glibc 2.41, DT_RELR)</option>
-                    <option value="fedora-42">fedora-42 (glibc 2.41, DT_RELR)</option>
-                    <option value="ubuntu-26.04">ubuntu-26.04 (glibc 2.43, DT_RELR)</option>
-                    <option value="alpine">alpine (musl / static only)</option>
-                  </select>
-                </div>
-                <div class="decoder-field-group">
-                  <label class="input-label" for="bc-max-x86-isa">Max x86-64 ISA note (<code>--max-x86-isa</code>)</label>
-                  <select id="bc-max-x86-isa" class="policy-select">
-                    <option value="" selected>None (no ISA ceiling)</option>
-                    <option value="v1">v1 (x86-64-v1 baseline)</option>
-                    <option value="v2">v2 (x86-64-v2: SSE4.2, POPCNT)</option>
-                    <option value="v3">v3 (x86-64-v3: AVX2, FMA, BMI2)</option>
-                    <option value="v4">v4 (x86-64-v4: AVX-512)</option>
-                  </select>
-                </div>
-                <div class="decoder-field-group">
-                  <label class="input-label" for="bc-forbid-needed">Forbidden <code>DT_NEEDED</code> (comma-separated)</label>
-                  <input id="bc-forbid-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libssl.so.3, libstdc++.so.6">
-                </div>
-                <div class="decoder-field-group">
-                  <label class="input-label" for="bc-allow-needed">Allowlisted <code>DT_NEEDED</code> (optional)</label>
-                  <input id="bc-allow-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libc.so.6, libm.so.6">
-                </div>
-                <div class="decoder-field-group sim-field-full">
-                  <label class="input-label" for="bc-allow-symbol">Suppressed symbols (<code>--allow-symbol</code>, <code>SYM</code> or <code>SYM@TAG</code> with <code>*</code>/<code>?</code>)</label>
-                  <input id="bc-allow-symbol" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. arc4random, pthread_*@GLIBC_2.34">
-                </div>
+              <div id="bc-mode-tabs" class="preset-row sim-mode-tabs" role="tablist" aria-label="bincompat simulator mode">
+                <button id="bc-tab-policy" type="button" role="tab" class="preset-btn" data-bc-mode="policy" aria-selected="true" aria-controls="bc-panel-policy" tabindex="0">Policy Gate (BC001..BC016)</button>
+                <button id="bc-tab-tree" type="button" role="tab" class="preset-btn" data-bc-mode="tree" aria-selected="false" aria-controls="bc-panel-tree" tabindex="-1">Dependency Tree (tree)</button>
+                <button id="bc-tab-exports" type="button" role="tab" class="preset-btn" data-bc-mode="exports" aria-selected="false" aria-controls="bc-panel-exports" tabindex="-1">DSO Exports &amp; ABI Diff (BC201..BC203)</button>
               </div>
 
-              <fieldset class="sim-checks">
-                <legend class="input-label">Hardening and link checks</legend>
-                <div class="sim-check-grid">
-                  <label class="sim-check-item" for="bc-req-pie"><input id="bc-req-pie" type="checkbox" checked> <code>--require-pie</code></label>
-                  <label class="sim-check-item" for="bc-req-relro"><input id="bc-req-relro" type="checkbox" checked> <code>--require-relro full</code></label>
-                  <label class="sim-check-item" for="bc-req-nx"><input id="bc-req-nx" type="checkbox" checked> <code>--require-nx</code></label>
-                  <label class="sim-check-item" for="bc-req-canary"><input id="bc-req-canary" type="checkbox" checked> <code>--require-canary</code></label>
-                  <label class="sim-check-item" for="bc-forbid-rpath"><input id="bc-forbid-rpath" type="checkbox" checked> <code>--forbid-rpath</code></label>
-                  <label class="sim-check-item" for="bc-req-fortify"><input id="bc-req-fortify" type="checkbox"> <code>--require-fortify</code></label>
-                  <label class="sim-check-item" for="bc-forbid-textrel"><input id="bc-forbid-textrel" type="checkbox" checked> <code>--forbid-textrel</code></label>
+              <div id="bc-panel-policy" class="sim-panel" role="tabpanel" aria-labelledby="bc-tab-policy">
+                <div id="bc-presets" class="preset-row" role="group" aria-label="Sample ELF64 binary profiles"></div>
+
+                <div class="sim-controls">
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-target-select">Target baseline (<code>--target</code>)</label>
+                    <select id="bc-target-select" class="policy-select">
+                      <option value="centos-7">centos-7 (glibc 2.17, manylinux2014)</option>
+                      <option value="amazon-linux-2">amazon-linux-2 (glibc 2.26)</option>
+                      <option value="rhel-8" selected>rhel-8 (glibc 2.28, manylinux_2_28)</option>
+                      <option value="ubuntu-20.04">ubuntu-20.04 (glibc 2.31)</option>
+                      <option value="debian-11">debian-11 (glibc 2.31)</option>
+                      <option value="rhel-9">rhel-9 (glibc 2.34, manylinux_2_34)</option>
+                      <option value="amazon-linux-2023">amazon-linux-2023 (glibc 2.34)</option>
+                      <option value="ubuntu-22.04">ubuntu-22.04 (glibc 2.35)</option>
+                      <option value="debian-12">debian-12 (glibc 2.36, DT_RELR)</option>
+                      <option value="ubuntu-24.04">ubuntu-24.04 (glibc 2.39, DT_RELR)</option>
+                      <option value="rhel-10">rhel-10 (glibc 2.39, DT_RELR)</option>
+                      <option value="debian-13">debian-13 (glibc 2.41, DT_RELR)</option>
+                      <option value="fedora-42">fedora-42 (glibc 2.41, DT_RELR)</option>
+                      <option value="ubuntu-26.04">ubuntu-26.04 (glibc 2.43, DT_RELR)</option>
+                      <option value="alpine">alpine (musl / static only)</option>
+                    </select>
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-max-x86-isa">Max x86-64 ISA note (<code>--max-x86-isa</code>)</label>
+                    <select id="bc-max-x86-isa" class="policy-select">
+                      <option value="" selected>None (no ISA ceiling)</option>
+                      <option value="v1">v1 (x86-64-v1 baseline)</option>
+                      <option value="v2">v2 (x86-64-v2: SSE4.2, POPCNT)</option>
+                      <option value="v3">v3 (x86-64-v3: AVX2, FMA, BMI2)</option>
+                      <option value="v4">v4 (x86-64-v4: AVX-512)</option>
+                    </select>
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-forbid-needed">Forbidden <code>DT_NEEDED</code> (comma-separated)</label>
+                    <input id="bc-forbid-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libssl.so.3, libstdc++.so.6">
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-allow-needed">Allowlisted <code>DT_NEEDED</code> (optional)</label>
+                    <input id="bc-allow-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libc.so.6, libm.so.6">
+                  </div>
+                  <div class="decoder-field-group sim-field-full">
+                    <label class="input-label" for="bc-allow-symbol">Suppressed symbols (<code>--allow-symbol</code>, <code>SYM</code> or <code>SYM@TAG</code> with <code>*</code>/<code>?</code>)</label>
+                    <input id="bc-allow-symbol" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. arc4random, pthread_*@GLIBC_2.34">
+                  </div>
                 </div>
-              </fieldset>
 
-              <fieldset class="sim-checks">
-                <legend class="input-label">GNU property and symbol suppression flags</legend>
-                <div class="sim-check-grid">
-                  <label class="sim-check-item" for="bc-req-cet"><input id="bc-req-cet" type="checkbox"> <code>--require-cet</code></label>
-                  <label class="sim-check-item" for="bc-req-bti"><input id="bc-req-bti" type="checkbox"> <code>--require-bti</code></label>
-                  <label class="sim-check-item" for="bc-req-pac"><input id="bc-req-pac" type="checkbox"> <code>--require-pac</code></label>
-                  <label class="sim-check-item" for="bc-ignore-weak"><input id="bc-ignore-weak" type="checkbox"> <code>--ignore-weak-symbols</code></label>
+                <fieldset class="sim-checks">
+                  <legend class="input-label">Hardening and link checks</legend>
+                  <div class="sim-check-grid">
+                    <label class="sim-check-item" for="bc-req-pie"><input id="bc-req-pie" type="checkbox" checked> <code>--require-pie</code></label>
+                    <label class="sim-check-item" for="bc-req-relro"><input id="bc-req-relro" type="checkbox" checked> <code>--require-relro full</code></label>
+                    <label class="sim-check-item" for="bc-req-nx"><input id="bc-req-nx" type="checkbox" checked> <code>--require-nx</code></label>
+                    <label class="sim-check-item" for="bc-req-canary"><input id="bc-req-canary" type="checkbox" checked> <code>--require-canary</code></label>
+                    <label class="sim-check-item" for="bc-forbid-rpath"><input id="bc-forbid-rpath" type="checkbox" checked> <code>--forbid-rpath</code></label>
+                    <label class="sim-check-item" for="bc-req-fortify"><input id="bc-req-fortify" type="checkbox"> <code>--require-fortify</code></label>
+                    <label class="sim-check-item" for="bc-forbid-textrel"><input id="bc-forbid-textrel" type="checkbox" checked> <code>--forbid-textrel</code></label>
+                  </div>
+                </fieldset>
+
+                <fieldset class="sim-checks">
+                  <legend class="input-label">GNU property and symbol suppression flags</legend>
+                  <div class="sim-check-grid">
+                    <label class="sim-check-item" for="bc-req-cet"><input id="bc-req-cet" type="checkbox"> <code>--require-cet</code></label>
+                    <label class="sim-check-item" for="bc-req-bti"><input id="bc-req-bti" type="checkbox"> <code>--require-bti</code></label>
+                    <label class="sim-check-item" for="bc-req-pac"><input id="bc-req-pac" type="checkbox"> <code>--require-pac</code></label>
+                    <label class="sim-check-item" for="bc-ignore-weak"><input id="bc-ignore-weak" type="checkbox"> <code>--ignore-weak-symbols</code></label>
+                  </div>
+                </fieldset>
+
+                <dl class="decoder-result">
+                  <dt>Profile</dt>
+                  <dd id="bc-binary"></dd>
+                  <dt>Verdict</dt>
+                  <dd id="bc-verdict" aria-live="polite"></dd>
+                  <dt>Rule codes</dt>
+                  <dd id="bc-diagnostics"></dd>
+                  <dt>Suppressed</dt>
+                  <dd id="bc-suppressed"></dd>
+                  <dt>CLI command</dt>
+                  <dd id="bc-cli-cmd" class="sim-cli-cmd"></dd>
+                </dl>
+
+                <div id="bc-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat report output format">
+                  <button type="button" class="preset-btn" data-bc-format="text" aria-pressed="true">Text</button>
+                  <button type="button" class="preset-btn" data-bc-format="json" aria-pressed="false">JSON</button>
+                  <button type="button" class="preset-btn" data-bc-format="sarif" aria-pressed="false">SARIF 2.1.0</button>
                 </div>
-              </fieldset>
 
-              <dl class="decoder-result">
-                <dt>Profile</dt>
-                <dd id="bc-binary"></dd>
-                <dt>Verdict</dt>
-                <dd id="bc-verdict" aria-live="polite"></dd>
-                <dt>Rule codes</dt>
-                <dd id="bc-diagnostics"></dd>
-                <dt>Suppressed</dt>
-                <dd id="bc-suppressed"></dd>
-                <dt>CLI command</dt>
-                <dd id="bc-cli-cmd" class="sim-cli-cmd"></dd>
-              </dl>
-
-              <div id="bc-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat report output format">
-                <button type="button" class="preset-btn" data-bc-format="text" aria-pressed="true">Text</button>
-                <button type="button" class="preset-btn" data-bc-format="json" aria-pressed="false">JSON</button>
-                <button type="button" class="preset-btn" data-bc-format="sarif" aria-pressed="false">SARIF 2.1.0</button>
+                <pre id="bc-output" class="sim-output" tabindex="0" role="region" aria-label="bincompat check output"><code id="bc-output-code"></code></pre>
               </div>
 
-              <pre id="bc-output" class="sim-output" tabindex="0" role="region" aria-label="bincompat check output"><code id="bc-output-code"></code></pre>
+              <div id="bc-panel-tree" class="sim-panel" role="tabpanel" aria-labelledby="bc-tab-tree" hidden>
+                <div id="bc-t-presets" class="preset-row" role="group" aria-label="Sample ELF64 dependency tree scenarios"></div>
+
+                <div class="sim-controls">
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-t-rpath">Root <code>DT_RPATH</code> (inherited when no <code>RUNPATH</code>)</label>
+                    <input id="bc-t-rpath" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. $ORIGIN/../lib">
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-t-runpath">Root <code>DT_RUNPATH</code> (non-inherited, overrides <code>RPATH</code>)</label>
+                    <input id="bc-t-runpath" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. $ORIGIN/../lib">
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-t-search-path">Extra search dirs (<code>--search-path</code>)</label>
+                    <input id="bc-t-search-path" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. /app/vendor">
+                  </div>
+                  <div class="decoder-field-group">
+                    <label class="input-label" for="bc-t-sysroot">Sysroot prefix (<code>--sysroot</code>)</label>
+                    <input id="bc-t-sysroot" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. /srv/sysroot">
+                  </div>
+                </div>
+
+                <div class="sim-check-grid">
+                  <label class="sim-check-item" for="bc-t-no-default"><input id="bc-t-no-default" type="checkbox"> <code>--no-default-paths</code> (skip <code>/lib</code> and <code>/usr/lib</code>)</label>
+                </div>
+
+                <p id="bc-t-hint" class="sim-hint"></p>
+
+                <dl class="decoder-result">
+                  <dt>Status</dt>
+                  <dd id="bc-t-status" aria-live="polite"></dd>
+                  <dt>Transitive ABI</dt>
+                  <dd id="bc-t-floor"></dd>
+                  <dt>CLI command</dt>
+                  <dd id="bc-t-cli-cmd" class="sim-cli-cmd"></dd>
+                </dl>
+
+                <div id="bc-t-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat tree output format">
+                  <button type="button" class="preset-btn" data-bc-tree-format="text" aria-pressed="true">Text</button>
+                  <button type="button" class="preset-btn" data-bc-tree-format="json" aria-pressed="false">JSON</button>
+                </div>
+
+                <pre id="bc-t-output" class="sim-output" tabindex="0" role="region" aria-label="bincompat tree output"><code id="bc-t-output-code"></code></pre>
+              </div>
+
+              <div id="bc-panel-exports" class="sim-panel" role="tabpanel" aria-labelledby="bc-tab-exports" hidden>
+                <div id="bc-e-presets" class="preset-row" role="group" aria-label="Sample shared-library export diff scenarios"></div>
+
+                <div class="convto-panes">
+                  <div class="convto-pane">
+                    <div class="convto-pane-head">
+                      <label class="input-label" for="bc-e-old">Old DSO exports (baseline <code>DT_VERDEF</code> / <code>.dynsym</code>)</label>
+                    </div>
+                    <textarea id="bc-e-old" class="convto-textarea sim-exports-textarea" rows="8" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                  </div>
+                  <div class="convto-pane">
+                    <div class="convto-pane-head">
+                      <label class="input-label" for="bc-e-new">New DSO exports (candidate <code>DT_VERDEF</code> / <code>.dynsym</code>)</label>
+                    </div>
+                    <textarea id="bc-e-new" class="convto-textarea sim-exports-textarea" rows="8" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                  </div>
+                </div>
+
+                <dl class="decoder-result">
+                  <dt>Verdict</dt>
+                  <dd id="bc-e-verdict" aria-live="polite"></dd>
+                  <dt>ABI breaks</dt>
+                  <dd id="bc-e-rules"></dd>
+                  <dt>CLI command</dt>
+                  <dd id="bc-e-cli-cmd" class="sim-cli-cmd"></dd>
+                </dl>
+
+                <div id="bc-e-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat exports diff output format">
+                  <button type="button" class="preset-btn" data-bc-exp-format="text" aria-pressed="true">Text</button>
+                  <button type="button" class="preset-btn" data-bc-exp-format="json" aria-pressed="false">JSON</button>
+                </div>
+
+                <pre id="bc-e-output" class="sim-output" tabindex="0" role="region" aria-label="bincompat exports diff output"><code id="bc-e-output-code"></code></pre>
+              </div>
             </div>
           </li>
           <li>

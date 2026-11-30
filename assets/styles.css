@@ -714,13 +714,29 @@ code {
   background: transparent;
 }
 
+.sim-panel[hidden] {
+  display: none;
+}
+
+.sim-hint {
+  margin: 8px 0 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.sim-exports-textarea {
+  min-height: 180px;
+}
+
 /* Interactive convto Structured Data Playground (Convert, Query, Semantic Diff) */
+.sim-mode-tabs,
 .convto-mode-tabs {
   padding-bottom: 10px;
   border-bottom: 1px solid var(--border);
   margin-bottom: 12px;
 }
 
+.sim-mode-tabs .preset-btn,
 .convto-mode-tabs .preset-btn {
   font-family: var(--font-sans);
   font-weight: 500;
