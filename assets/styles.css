@@ -101,7 +101,8 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 .table-scroll:focus-visible,
-.article pre:focus-visible {
+.article pre:focus-visible,
+.sim-output:focus-visible {
   outline: 2px solid var(--link);
   outline-offset: 2px;
   border-radius: 3px;
@@ -475,6 +476,73 @@ code {
   color: var(--block-fg);
 }
 
+/* Interactive bincompat ELF Policy Simulator */
+.sim-box {
+  margin-top: 14px;
+}
+
+.sim-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.sim-controls .decoder-field-group:first-child {
+  grid-column: 1 / -1;
+}
+
+.sim-checks {
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.sim-check-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.sim-check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  font-size: 0.84rem;
+  color: var(--ink-2);
+}
+
+.sim-check-item input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--link);
+}
+
+.sim-format-row {
+  margin: 14px 0 10px;
+}
+
+.sim-output {
+  margin: 0;
+  padding: 12px 14px;
+  max-height: 300px;
+  overflow: auto;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-family: var(--font-mono);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+
+.sim-output code {
+  padding: 0;
+  background: transparent;
+}
+
 /* Simple Lists for Next Work & Writing */
 .item-list {
   list-style: none;
@@ -782,7 +850,8 @@ code {
     padding: 16px;
   }
 
-  .decoder-controls {
+  .decoder-controls,
+  .sim-controls {
     grid-template-columns: 1fr;
   }
 

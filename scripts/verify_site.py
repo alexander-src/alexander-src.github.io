@@ -61,6 +61,7 @@ REQUIRED_FILES: tuple[str, ...] = (
     "assets/main.js",
     "assets/favicon.svg",
     "assets/decoder-demo.js",
+    "assets/bincompat-sim.js",
     "assets/hexyl-flamegraph-comparison.png",
     "case-studies/isa-audit.html",
     "case-studies/perf-and-memory.html",
