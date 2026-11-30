@@ -43,10 +43,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=4">
+  <link rel="stylesheet" href="assets/styles.css?v=5">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
-  <script src="assets/decoder-demo.js?v=4" defer></script>
+  <script src="assets/decoder-demo.js?v=5" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -121,13 +121,27 @@
         <div class="decoder-box" role="region" aria-label="Interactive x86-64 instruction decoder">
           <p class="decoder-title">Try the x86-64 instruction decoder</p>
           <p class="decoder-sub">
-            Pick a real machine-code sequence or type hex bytes to test how <code>isa-audit</code> classifies prefixes and checks the <code>avx-no-fma</code> target policy.
+            Pick a real machine-code sequence or type hex bytes to test how <code>isa-audit</code> classifies prefixes and evaluates all five target policies (<code>x86-64-v1</code> to <code>x86-64-v4</code> and <code>avx-no-fma</code>).
           </p>
 
           <div id="decoder-presets" class="preset-row" role="group" aria-label="Sample x86-64 instructions"></div>
 
-          <label class="input-label" for="hex-input">Hex instruction bytes</label>
-          <input id="hex-input" class="hex-field" type="text" spellcheck="false" autocomplete="off" aria-describedby="decoder-status">
+          <div class="decoder-controls">
+            <div class="decoder-field-group">
+              <label class="input-label" for="hex-input">Hex instruction bytes</label>
+              <input id="hex-input" class="hex-field" type="text" spellcheck="false" autocomplete="off" aria-describedby="decoder-status">
+            </div>
+            <div class="decoder-policy-group">
+              <label class="input-label" for="policy-select">Target policy</label>
+              <select id="policy-select" class="policy-select">
+                <option value="x86-64-v1">x86-64-v1 (Baseline)</option>
+                <option value="x86-64-v2">x86-64-v2 (+ SSE4.2, POPCNT)</option>
+                <option value="avx-no-fma" selected>avx-no-fma (v2 + AVX, AES-NI)</option>
+                <option value="x86-64-v3">x86-64-v3 (+ AVX2, FMA3, BMI)</option>
+                <option value="x86-64-v4">x86-64-v4 (+ AVX-512)</option>
+              </select>
+            </div>
+          </div>
 
           <div id="decoder-status" class="decoder-status" role="status" aria-live="polite" hidden></div>
 
@@ -136,6 +150,8 @@
             <dd id="dec-feature"></dd>
             <dt>Encoding</dt>
             <dd id="dec-encoding"></dd>
+            <dt>Bytes</dt>
+            <dd id="dec-breakdown"></dd>
             <dt>Length</dt>
             <dd id="dec-length"></dd>
             <dt>Policy check</dt>
