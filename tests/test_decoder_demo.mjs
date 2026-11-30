@@ -11,14 +11,20 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const {
   PRESETS,
   AARCH64_PRESETS,
+  RISCV64_PRESETS,
   X86_FEATURES,
   AARCH64_FEATURES,
+  RISCV64_FEATURES,
+  RV32_OPCODE_HAS_EXT,
   ARCH_PROFILES,
   TARGET_PROFILES,
   decodeX86,
   decodeAarch64One,
   decodeAarch64,
+  decodeRiscv64One,
+  decodeRiscv64,
   decodeForArch,
+  buildDecoderCliCommand,
   parseHexInput,
   resolveProfile,
   inferMinProfile,
@@ -27,6 +33,7 @@ const {
 
 const X86_TARGETS = ARCH_PROFILES["x86-64"];
 const ARM_TARGETS = ARCH_PROFILES.aarch64;
+const RISCV_TARGETS = ARCH_PROFILES.riscv64;
 
 function decodeHex(hex) {
   const parsed = parseHexInput(hex);
@@ -39,9 +46,11 @@ function decodeHex(hex) {
 test("all x86-64 presets decode cleanly with accurate feature, length, and byte breakdown", () => {
   assert.equal(X86_FEATURES.length, 44);
   assert.equal(AARCH64_FEATURES.length, 17);
+  assert.equal(RISCV64_FEATURES.length, 12);
   assert.equal(X86_TARGETS.length, 9);
   assert.equal(ARM_TARGETS.length, 6);
-  assert.equal(Object.keys(TARGET_PROFILES).length, 15);
+  assert.equal(RISCV_TARGETS.length, 4);
+  assert.equal(Object.keys(TARGET_PROFILES).length, 19);
   assert.ok(PRESETS.length >= 12, `expected at least 12 x86-64 presets, got ${PRESETS.length}`);
 
   const expectedPresets = {
@@ -490,7 +499,281 @@ test("AArch64 6 strictly ascending profiles, aliases, presets, and short-tail sa
   assert.equal(withTail.featureId, "arm-dotprod");
 });
 
-test("browser DOM initialization wires architecture switch, Zen 5, AArch64 presets, and index.html IDs", () => {
+test("RISC-V 64 decoder classifies all 12 feature classes, scalar FP non-false-positives, and RVC 16-bit Zcb (llvm-mc verified)", () => {
+  // Exact 12 of 128 major opcodes marked in RV32_OPCODE_HAS_EXT
+  assert.equal(RV32_OPCODE_HAS_EXT.length, 128);
+  assert.equal(RV32_OPCODE_HAS_EXT.filter(Boolean).length, 12);
+  for (const baseOp of [0x03, 0x0f, 0x17, 0x23, 0x2f, 0x37, 0x63, 0x67, 0x6f, 0x73]) {
+    assert.equal(RV32_OPCODE_HAS_EXT[baseOp], false, `baseline opcode 0x${baseOp.toString(16)} should be false`);
+  }
+
+  // Exhaustive 65,536-halfword scan for 16-bit RVC / Zcb prefilter parity
+  let zcbHits = 0;
+  for (let hw = 0; hw <= 0xffff; hw++) {
+    if ((hw & 0x03) === 0x03) continue;
+    const decoded = decodeRiscv64One([hw & 0xff, (hw >>> 8) & 0xff], 0);
+    assert.equal(decoded.len, 2);
+    assert.equal(decoded.invalid, false);
+    const skipped = (hw & 0xe003) !== 0x8000 && (hw & 0xfc03) !== 0x9c01;
+    if (skipped) {
+      assert.equal(decoded.featureId, "rv64-base", `prefilter dropped 0x${hw.toString(16)}`);
+    } else if (decoded.featureId === "rv-zcb") {
+      zcbHits += 1;
+    }
+  }
+  assert.ok(zcbHits > 0, "expected exhaustive 16-bit scan to find Zcb encodings");
+
+  // Verbatim LLVM 23 llvm-mc vectors from isa-audit/tests/decoder_riscv64.rs
+  const cases = [
+    // 1. rv64-base (including scalar FP flw/fld/fsw/fsd/fadd/fmadd/fcvt and baseline RVC c.subw/c.addw)
+    ["c.nop", [0x01, 0x00], "rv64-base"],
+    ["c.jr ra", [0x82, 0x80], "rv64-base"],
+    ["add x1, x2, x3", [0xb3, 0x00, 0x31, 0x00], "rv64-base"],
+    ["sub x1, x2, x3", [0xb3, 0x00, 0x31, 0x40], "rv64-base"],
+    ["mul x1, x2, x3", [0xb3, 0x00, 0x31, 0x02], "rv64-base"],
+    ["amoadd.d", [0xaf, 0x30, 0x31, 0x00], "rv64-base"],
+    ["flw f1, 0(x2) (scalar FP contrast)", [0x87, 0x20, 0x01, 0x00], "rv64-base"],
+    ["fld f1, 8(x3) (scalar FP contrast)", [0x87, 0xb0, 0x81, 0x00], "rv64-base"],
+    ["fsw f1, 0(x2) (scalar FP contrast)", [0x27, 0x20, 0x11, 0x00], "rv64-base"],
+    ["fsd f1, 8(x3) (scalar FP contrast)", [0x27, 0xb4, 0x11, 0x00], "rv64-base"],
+    ["fadd.s", [0xd3, 0x70, 0x31, 0x00], "rv64-base"],
+    ["fadd.d", [0xd3, 0x70, 0x31, 0x02], "rv64-base"],
+    ["fmadd.s", [0xc3, 0x70, 0x31, 0x20], "rv64-base"],
+    ["fmadd.d", [0xc3, 0x70, 0x31, 0x22], "rv64-base"],
+    ["fcvt.s.d", [0xd3, 0x70, 0x11, 0x40], "rv64-base"],
+    ["fcvt.d.s", [0xd3, 0x00, 0x01, 0x42], "rv64-base"],
+    ["c.addi x8, 4", [0x11, 0x04], "rv64-base"],
+    ["c.subw x8, x9", [0x05, 0x9c], "rv64-base"],
+    ["c.addw x8, x9", [0x25, 0x9c], "rv64-base"],
+    // 2. rv-zba
+    ["add.uw", [0xbb, 0x00, 0x31, 0x08], "rv-zba"],
+    ["sh1add", [0xb3, 0x20, 0x31, 0x20], "rv-zba"],
+    ["sh2add", [0xb3, 0x40, 0x31, 0x20], "rv-zba"],
+    ["sh3add", [0xb3, 0x60, 0x31, 0x20], "rv-zba"],
+    ["sh1add.uw", [0xbb, 0x20, 0x31, 0x20], "rv-zba"],
+    ["sh2add.uw", [0xbb, 0x40, 0x31, 0x20], "rv-zba"],
+    ["sh3add.uw", [0xbb, 0x60, 0x31, 0x20], "rv-zba"],
+    ["slli.uw (5)", [0x9b, 0x10, 0x51, 0x08], "rv-zba"],
+    ["slli.uw (33)", [0x9b, 0x10, 0x11, 0x0a], "rv-zba"],
+    // 3. rv-zbb
+    ["andn", [0xb3, 0x70, 0x31, 0x40], "rv-zbb"],
+    ["orn", [0xb3, 0x60, 0x31, 0x40], "rv-zbb"],
+    ["xnor", [0xb3, 0x40, 0x31, 0x40], "rv-zbb"],
+    ["clz", [0x93, 0x10, 0x01, 0x60], "rv-zbb"],
+    ["clzw", [0x9b, 0x10, 0x01, 0x60], "rv-zbb"],
+    ["ctz", [0x93, 0x10, 0x11, 0x60], "rv-zbb"],
+    ["ctzw", [0x9b, 0x10, 0x11, 0x60], "rv-zbb"],
+    ["cpop", [0x93, 0x10, 0x21, 0x60], "rv-zbb"],
+    ["cpopw", [0x9b, 0x10, 0x21, 0x60], "rv-zbb"],
+    ["max", [0xb3, 0x60, 0x31, 0x0a], "rv-zbb"],
+    ["maxu", [0xb3, 0x70, 0x31, 0x0a], "rv-zbb"],
+    ["min", [0xb3, 0x40, 0x31, 0x0a], "rv-zbb"],
+    ["minu", [0xb3, 0x50, 0x31, 0x0a], "rv-zbb"],
+    ["sext.b", [0x93, 0x10, 0x41, 0x60], "rv-zbb"],
+    ["sext.h", [0x93, 0x10, 0x51, 0x60], "rv-zbb"],
+    ["zext.h", [0xbb, 0x40, 0x01, 0x08], "rv-zbb"],
+    ["rol", [0xb3, 0x10, 0x31, 0x60], "rv-zbb"],
+    ["rolw", [0xbb, 0x10, 0x31, 0x60], "rv-zbb"],
+    ["ror", [0xb3, 0x50, 0x31, 0x60], "rv-zbb"],
+    ["rorw", [0xbb, 0x50, 0x31, 0x60], "rv-zbb"],
+    ["rori (5)", [0x93, 0x50, 0x51, 0x60], "rv-zbb"],
+    ["rori (33)", [0x93, 0x50, 0x11, 0x62], "rv-zbb"],
+    ["roriw", [0x9b, 0x50, 0x51, 0x60], "rv-zbb"],
+    ["orc.b", [0x93, 0x50, 0x71, 0x28], "rv-zbb"],
+    ["rev8", [0x93, 0x50, 0x81, 0x6b], "rv-zbb"],
+    // 4. rv-zbc
+    ["clmul", [0xb3, 0x10, 0x31, 0x0a], "rv-zbc"],
+    ["clmulh", [0xb3, 0x30, 0x31, 0x0a], "rv-zbc"],
+    ["clmulr", [0xb3, 0x20, 0x31, 0x0a], "rv-zbc"],
+    // 5. rv-zbs
+    ["bclr", [0xb3, 0x10, 0x31, 0x48], "rv-zbs"],
+    ["bclri (5)", [0x93, 0x10, 0x51, 0x48], "rv-zbs"],
+    ["bclri (37)", [0x93, 0x10, 0x51, 0x4a], "rv-zbs"],
+    ["bext", [0xb3, 0x50, 0x31, 0x48], "rv-zbs"],
+    ["bexti (5)", [0x93, 0x50, 0x51, 0x48], "rv-zbs"],
+    ["bexti (37)", [0x93, 0x50, 0x51, 0x4a], "rv-zbs"],
+    ["binv", [0xb3, 0x10, 0x31, 0x68], "rv-zbs"],
+    ["binvi (37)", [0x93, 0x10, 0x51, 0x6a], "rv-zbs"],
+    ["bset", [0xb3, 0x10, 0x31, 0x28], "rv-zbs"],
+    ["bseti (37)", [0x93, 0x10, 0x51, 0x2a], "rv-zbs"],
+    // 6. rv-zfh
+    ["flh", [0x87, 0x10, 0x01, 0x00], "rv-zfh"],
+    ["fsh", [0x27, 0x10, 0x11, 0x00], "rv-zfh"],
+    ["fadd.h", [0xd3, 0x70, 0x31, 0x04], "rv-zfh"],
+    ["fmadd.h", [0xc3, 0x70, 0x31, 0x24], "rv-zfh"],
+    ["fmsub.h", [0xc7, 0x70, 0x31, 0x24], "rv-zfh"],
+    ["fnmsub.h", [0xcb, 0x70, 0x31, 0x24], "rv-zfh"],
+    ["fnmadd.h", [0xcf, 0x70, 0x31, 0x24], "rv-zfh"],
+    ["fcvt.h.s", [0xd3, 0x70, 0x01, 0x44], "rv-zfh"],
+    ["fcvt.s.h", [0xd3, 0x00, 0x21, 0x40], "rv-zfh"],
+    ["fcvt.d.h", [0xd3, 0x00, 0x21, 0x42], "rv-zfh"],
+    ["fmv.x.h", [0xd3, 0x00, 0x01, 0xe4], "rv-zfh"],
+    // 7. rv-v (RVV 1.0)
+    ["vsetvli", [0xd7, 0x70, 0x01, 0x0d], "rv-v"],
+    ["vsetivli", [0xd7, 0x70, 0x92, 0xcd], "rv-v"],
+    ["vsetvl", [0xd7, 0x70, 0x31, 0x80], "rv-v"],
+    ["vadd.vv", [0xd7, 0x80, 0x21, 0x02], "rv-v"],
+    ["vfmacc.vv", [0xd7, 0x10, 0x31, 0xb2], "rv-v"],
+    ["vle8.v", [0x87, 0x00, 0x01, 0x02], "rv-v"],
+    ["vle16.v", [0x87, 0x50, 0x01, 0x02], "rv-v"],
+    ["vle32.v", [0x87, 0x60, 0x01, 0x02], "rv-v"],
+    ["vle64.v", [0x87, 0x70, 0x01, 0x02], "rv-v"],
+    ["vse8.v", [0xa7, 0x00, 0x01, 0x02], "rv-v"],
+    ["vse16.v", [0xa7, 0x50, 0x01, 0x02], "rv-v"],
+    ["vse32.v", [0xa7, 0x60, 0x01, 0x02], "rv-v"],
+    ["vse64.v", [0xa7, 0x70, 0x01, 0x02], "rv-v"],
+    // 8. rv-zknd
+    ["aes64ds", [0xb3, 0x00, 0x31, 0x3a], "rv-zknd"],
+    ["aes64dsm", [0xb3, 0x00, 0x31, 0x3e], "rv-zknd"],
+    ["aes64im", [0x93, 0x10, 0x01, 0x30], "rv-zknd"],
+    // 9. rv-zkne
+    ["aes64es", [0xb3, 0x00, 0x31, 0x32], "rv-zkne"],
+    ["aes64esm", [0xb3, 0x00, 0x31, 0x36], "rv-zkne"],
+    ["aes64ks1i", [0x93, 0x10, 0x31, 0x31], "rv-zkne"],
+    ["aes64ks2", [0xb3, 0x00, 0x31, 0x7e], "rv-zkne"],
+    // 10. rv-zknh
+    ["sha256sig0", [0x93, 0x10, 0x21, 0x10], "rv-zknh"],
+    ["sha256sig1", [0x93, 0x10, 0x31, 0x10], "rv-zknh"],
+    ["sha256sum0", [0x93, 0x10, 0x01, 0x10], "rv-zknh"],
+    ["sha256sum1", [0x93, 0x10, 0x11, 0x10], "rv-zknh"],
+    ["sha512sig0", [0x93, 0x10, 0x61, 0x10], "rv-zknh"],
+    ["sha512sig1", [0x93, 0x10, 0x71, 0x10], "rv-zknh"],
+    ["sha512sum0", [0x93, 0x10, 0x41, 0x10], "rv-zknh"],
+    ["sha512sum1", [0x93, 0x10, 0x51, 0x10], "rv-zknh"],
+    // 11. rv-zicond
+    ["czero.eqz", [0xb3, 0x50, 0x31, 0x0e], "rv-zicond"],
+    ["czero.nez", [0xb3, 0x70, 0x31, 0x0e], "rv-zicond"],
+    // 12. rv-zcb (all 12 RV64 16-bit compressed instructions)
+    ["c.lbu", [0x80, 0x80], "rv-zcb"],
+    ["c.lhu", [0x80, 0x84], "rv-zcb"],
+    ["c.lh", [0xc0, 0x84], "rv-zcb"],
+    ["c.sb", [0x80, 0x88], "rv-zcb"],
+    ["c.sh", [0x80, 0x8c], "rv-zcb"],
+    ["c.zext.b", [0x61, 0x9c], "rv-zcb"],
+    ["c.sext.b", [0x65, 0x9c], "rv-zcb"],
+    ["c.zext.h", [0x69, 0x9c], "rv-zcb"],
+    ["c.sext.h", [0x6d, 0x9c], "rv-zcb"],
+    ["c.zext.w", [0x71, 0x9c], "rv-zcb"],
+    ["c.not", [0x75, 0x9c], "rv-zcb"],
+    ["c.mul", [0x45, 0x9c], "rv-zcb"],
+  ];
+
+  const covered = new Set();
+  for (const [name, raw, expectedId] of cases) {
+    const insn = decodeRiscv64One(raw, 0);
+    assert.equal(insn.invalid, false, `${name} decoded as invalid`);
+    assert.equal(insn.len, raw.length, `${name} wrong length`);
+    assert.equal(insn.featureId, expectedId, `${name} misclassified as ${insn.featureId} (${insn.mnemonic})`);
+    covered.add(insn.featureId);
+  }
+  assert.equal(covered.size, 12, "expected all 12 RISC-V 64 feature classes covered");
+});
+
+test("RISC-V 64 4 profiles, presets, mixed 16/32-bit streams, 48/64-bit lengths, short-tail safety, and CLI command", () => {
+  // Profile hierarchy (rv64gc == rva20u64 subset of rva22u64 subset of rva23u64)
+  for (let i = 0; i + 1 < RISCV_TARGETS.length; i++) {
+    const prev = TARGET_PROFILES[RISCV_TARGETS[i]].allowed;
+    const next = TARGET_PROFILES[RISCV_TARGETS[i + 1]].allowed;
+    assert.ok(prev.length <= next.length);
+    for (const f of prev) {
+      assert.ok(next.includes(f), `${RISCV_TARGETS[i + 1]} missing ${f}`);
+    }
+  }
+  assert.equal(TARGET_PROFILES.rva22u64.allowed.length, 5);
+  assert.equal(TARGET_PROFILES.rva23u64.allowed.length, 8);
+
+  // Aliases
+  assert.equal(resolveProfile("rv64imafdc", "riscv64").id, "rv64gc");
+  assert.equal(resolveProfile("rva20", "riscv64").id, "rva20u64");
+  assert.equal(resolveProfile("rva22", "riscv64").id, "rva22u64");
+  assert.equal(resolveProfile("rva23", "riscv64").id, "rva23u64");
+
+  // Min profile inference (including optional crypto/Zbc -> custom)
+  assert.equal(inferMinProfile(["rv64-base"], "riscv64"), "rv64gc");
+  assert.equal(inferMinProfile(["rv-zba", "rv-zbb", "rv-zbs", "rv-zfh"], "riscv64"), "rva22u64");
+  assert.equal(inferMinProfile(["rv-v", "rv-zicond", "rv-zcb"], "riscv64"), "rva23u64");
+  for (const opt of ["rv-zbc", "rv-zknd", "rv-zkne", "rv-zknh"]) {
+    assert.equal(inferMinProfile([opt], "riscv64"), "custom", `${opt} should infer custom`);
+    for (const prof of RISCV_TARGETS) {
+      assert.equal(evaluatePolicy(opt, prof).allowed, false, `${opt} should be blocked on ${prof}`);
+    }
+  }
+
+  // All 6 RISC-V 64 presets decode cleanly and match their expected profiles
+  assert.equal(RISCV64_PRESETS.length, 6);
+  const expectedRvPresets = [
+    ["RV64 Zba (sh2add)", "rva22u64", ["RV-Zba"], 4],
+    ["RV64 RVV (vadd.vv)", "rva23u64", ["RV-V"], 4],
+    ["RV64 Zfh (flh)", "rva22u64", ["RV-Zfh"], 4],
+    ["RV64 Zknd (aes64ds)", "custom", ["RV-Zknd"], 4],
+    ["RV64 Zcb (c.mul, 16-bit)", "rva23u64", ["RV-Zcb"], 2],
+    ["RV64GC Base (flw + c.nop)", "rv64gc", ["RV64GC (Base)"], 6],
+  ];
+  for (const [label, expMin, expFeats, expLen] of expectedRvPresets) {
+    const preset = RISCV64_PRESETS.find((p) => p.label === label);
+    assert.ok(preset, `missing RISC-V 64 preset ${label}`);
+    const parsed = parseHexInput(preset.hex);
+    assert.equal(parsed.error, undefined);
+    const decoded = decodeForArch("riscv64", parsed.bytes);
+    assert.equal(decoded.error, undefined);
+    assert.equal(decoded.length, expLen, `wrong length for ${label}`);
+    assert.equal(decoded.minProfile, expMin, `wrong minProfile for ${label}`);
+    assert.deepEqual(decoded.features, expFeats, `wrong features for ${label}`);
+  }
+
+  // Mixed 16-bit + 32-bit unaligned stream
+  const mixed = [
+    0x11, 0x04, // c.addi (2B, base)
+    0xb3, 0x40, 0x31, 0x20, // sh2add (4B, Zba)
+    0x45, 0x9c, // c.mul (2B, Zcb)
+    0xb3, 0x50, 0x31, 0x0e, // czero.eqz (4B, Zicond)
+    0xd7, 0x70, 0x01, 0x0d, // vsetvli (4B, V)
+    0x05, 0x9c, // c.subw (2B, base)
+  ];
+  const mixedDec = decodeRiscv64(mixed);
+  assert.equal(mixedDec.error, undefined);
+  assert.equal(mixedDec.length, 18);
+  assert.equal(mixedDec.instructions.length, 6);
+  assert.deepEqual(mixedDec.features, ["RV-Zba", "RV-Zcb", "RV-Zicond", "RV-V"]);
+  assert.equal(mixedDec.minProfile, "rva23u64");
+
+  // 48-bit (0x1f), 64-bit (0x3f), invalid 0x7f, and short-tail safety
+  assert.equal(decodeRiscv64One([0x1f, 0, 0, 0, 0, 0], 0).len, 6);
+  assert.equal(decodeRiscv64One([0x1f, 0, 0, 0, 0], 0).invalid, true);
+  assert.equal(decodeRiscv64One([0x3f, 0, 0, 0, 0, 0, 0, 0], 0).len, 8);
+  assert.equal(decodeRiscv64One([0x3f, 0, 0, 0, 0, 0, 0], 0).invalid, true);
+  const inv7f = decodeRiscv64One([0xff, 0xff], 0);
+  assert.equal(inv7f.invalid, true);
+  assert.equal(inv7f.len, 2);
+  assert.equal(inv7f.mnemonic, "<invalid>");
+  assert.ok(decodeRiscv64([0xff, 0xff]).error);
+  assert.ok(decodeRiscv64([]).error);
+  assert.ok(decodeRiscv64([0xb3]).error);
+  assert.ok(decodeRiscv64([0xb3, 0x40, 0x31]).error);
+
+  // Trailing 1-byte short tail skips cleanly after valid instruction
+  const rvTailStream = decodeRiscv64([0x45, 0x9c, 0xb3]);
+  assert.equal(rvTailStream.error, undefined);
+  assert.equal(rvTailStream.length, 2);
+  assert.equal(rvTailStream.truncatedTail, 1);
+  assert.equal(rvTailStream.featureId, "rv-zcb");
+
+  // CLI command preview helper across all 3 architectures
+  assert.equal(
+    buildDecoderCliCommand("x86-64", "zen5"),
+    "isa-audit check --target zen5 ./target/release/app"
+  );
+  assert.equal(
+    buildDecoderCliCommand("aarch64", "graviton4"),
+    "isa-audit check --target neoverse-v2 ./app-arm64"
+  );
+  assert.equal(
+    buildDecoderCliCommand("riscv64", "rva23"),
+    "isa-audit check --target rva23u64 ./app-riscv64"
+  );
+});
+
+test("browser DOM initialization wires x86-64, AArch64, and RISC-V 64 switching, CLI preview, and index.html IDs", () => {
   const indexHtml = fs.readFileSync(path.join(__dirname, "..", "index.html"), "utf8");
   for (const id of [
     "decoder-arch-group",
@@ -506,9 +789,11 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
     "dec-breakdown",
     "dec-length",
     "dec-policy",
+    "dec-cli-cmd",
   ]) {
     assert.ok(indexHtml.includes(`id="${id}"`), `index.html missing id="${id}"`);
   }
+  assert.ok(indexHtml.includes('data-dec-arch="riscv64"'), "index.html missing riscv64 arch button");
 
   function makeEl(tag, initial = {}) {
     const listeners = {};
@@ -561,9 +846,11 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
 
   const btnX86 = makeEl("button", { attrs: { "data-dec-arch": "x86-64", "aria-pressed": "true" } });
   const btnArm = makeEl("button", { attrs: { "data-dec-arch": "aarch64", "aria-pressed": "false" } });
+  const btnRiscv = makeEl("button", { attrs: { "data-dec-arch": "riscv64", "aria-pressed": "false" } });
   const archGroup = makeEl("div");
   archGroup.appendChild(btnX86);
   archGroup.appendChild(btnArm);
+  archGroup.appendChild(btnRiscv);
 
   const elements = {
     "decoder-arch-group": archGroup,
@@ -579,6 +866,7 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
     "dec-breakdown": makeEl("dd"),
     "dec-length": makeEl("dd"),
     "dec-policy": makeEl("dd"),
+    "dec-cli-cmd": makeEl("dd"),
   };
 
   let onReady = null;
@@ -599,10 +887,14 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
   assert.ok(onReady);
   onReady();
 
-  // Initial x86-64 state: 12 presets, 9 profiles
+  // Initial x86-64 state: 12 presets, 9 profiles, CLI command updated
   assert.equal(elements["decoder-presets"].children.length, PRESETS.length);
   assert.equal(elements["policy-select"].children.length, 9);
   assert.equal(elements["dec-min-profile"].textContent, "x86-64-v3");
+  assert.equal(
+    elements["dec-cli-cmd"].textContent,
+    "isa-audit check --target avx-no-fma ./target/release/app"
+  );
 
   // Select Zen 5 and click vaddph (FP16) -> blocked on zen5, allowed on sapphirerapids
   const fp16Idx = PRESETS.findIndex((p) => p.label === "vaddph (FP16)");
@@ -621,6 +913,10 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
   assert.equal(elements["policy-select"].children.length, 6);
   assert.equal(elements["dec-min-profile"].textContent, "armv8.2-a");
   assert.equal(elements["dec-policy"].className, "policy-ok");
+  assert.equal(
+    elements["dec-cli-cmd"].textContent,
+    "isa-audit check --target armv8.2-a ./app-arm64"
+  );
 
   // Click Graviton3 preset -> blocked on armv8.2-a, allowed on neoverse-v1
   const g3Idx = AARCH64_PRESETS.findIndex((p) => p.label.startsWith("Graviton3"));
@@ -629,5 +925,60 @@ test("browser DOM initialization wires architecture switch, Zen 5, AArch64 prese
   assert.equal(elements["dec-policy"].className, "policy-block");
   elements["policy-select"].value = "neoverse-v1";
   elements["policy-select"].dispatch("change");
+  assert.equal(elements["dec-policy"].className, "policy-ok");
+
+  // Switch to RISC-V 64: 6 presets, 4 profiles, default Zba sh2add allowed on rva22u64
+  btnRiscv.dispatch("click");
+  assert.equal(btnRiscv.getAttribute("aria-pressed"), "true");
+  assert.equal(btnArm.getAttribute("aria-pressed"), "false");
+  assert.equal(elements["decoder-presets"].children.length, RISCV64_PRESETS.length);
+  assert.equal(elements["policy-select"].children.length, 4);
+  assert.equal(elements["hex-input-label"].textContent, "Hex instruction bytes (RISC-V 64, 16/32-bit LE)");
+  assert.equal(elements["dec-feature"].textContent, "RV-Zba (sh2add)");
+  assert.equal(elements["dec-min-profile"].textContent, "rva22u64");
+  assert.equal(elements["dec-policy"].className, "policy-ok");
+  assert.equal(
+    elements["dec-cli-cmd"].textContent,
+    "isa-audit check --target rva22u64 ./app-riscv64"
+  );
+
+  // Switch profile to rva20u64 -> Zba blocked
+  elements["policy-select"].value = "rva20u64";
+  elements["policy-select"].dispatch("change");
+  assert.equal(elements["dec-policy"].className, "policy-block");
+
+  // Click RV64 RVV (vadd.vv) -> blocked on rva20u64, allowed on rva23u64
+  const rvvIdx = RISCV64_PRESETS.findIndex((p) => p.label === "RV64 RVV (vadd.vv)");
+  elements["decoder-presets"].children[rvvIdx].dispatch("click");
+  assert.equal(elements["dec-min-profile"].textContent, "rva23u64");
+  assert.equal(elements["dec-policy"].className, "policy-block");
+  elements["policy-select"].value = "rva23u64";
+  elements["policy-select"].dispatch("change");
+  assert.equal(elements["dec-policy"].className, "policy-ok");
+  assert.equal(
+    elements["dec-cli-cmd"].textContent,
+    "isa-audit check --target rva23u64 ./app-riscv64"
+  );
+
+  // Click RV64 Zcb (c.mul, 16-bit) -> 2 bytes, RV-Zcb, allowed on rva23u64
+  const zcbIdx = RISCV64_PRESETS.findIndex((p) => p.label === "RV64 Zcb (c.mul, 16-bit)");
+  elements["decoder-presets"].children[zcbIdx].dispatch("click");
+  assert.equal(elements["dec-feature"].textContent, "RV-Zcb (c.mul)");
+  assert.equal(elements["dec-length"].textContent, "2 bytes");
+  assert.equal(elements["dec-policy"].className, "policy-ok");
+
+  // Click RV64 Zknd (aes64ds) -> optional crypto, minProfile custom, blocked even on rva23u64
+  const zkndIdx = RISCV64_PRESETS.findIndex((p) => p.label === "RV64 Zknd (aes64ds)");
+  elements["decoder-presets"].children[zkndIdx].dispatch("click");
+  assert.equal(elements["dec-min-profile"].textContent, "custom");
+  assert.equal(elements["dec-policy"].className, "policy-block");
+
+  // Click RV64GC Base (flw + c.nop) -> mixed 32+16-bit = 6 bytes, allowed on rv64gc
+  const baseIdx = RISCV64_PRESETS.findIndex((p) => p.label === "RV64GC Base (flw + c.nop)");
+  elements["decoder-presets"].children[baseIdx].dispatch("click");
+  elements["policy-select"].value = "rv64gc";
+  elements["policy-select"].dispatch("change");
+  assert.equal(elements["dec-length"].textContent, "6 bytes");
+  assert.equal(elements["dec-min-profile"].textContent, "rv64gc");
   assert.equal(elements["dec-policy"].className, "policy-ok");
 });
