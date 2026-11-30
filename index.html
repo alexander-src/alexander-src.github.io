@@ -43,12 +43,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=10">
+  <link rel="stylesheet" href="assets/styles.css?v=11">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/oa-stats-demo.js?v=1" defer></script>
   <script src="assets/decoder-demo.js?v=6" defer></script>
   <script src="assets/bincompat-sim.js?v=3" defer></script>
+  <script src="assets/convto-demo.js?v=1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -689,8 +690,81 @@
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Zero-dependency safe Rust (MSRV 1.80) Linux file-manager context menu and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Ships pure-Rust TIFF, ICO, QOI, PSD, SVG, AVIF, EXIF, WAV, FLAC, Ogg, MP3, and PDF header probing, convert transforms (<code>--resize</code>, <code>--fps</code>, <code>--audio-bitrate</code>, <code>--strip</code>), <code>--exclude</code>, <code>--manifest</code>, <code>convto man</code>, shell <code>completions</code>, named <code>--profile</code> shrink presets, recursive <code>-r</code> atomic parallel writes, built-in JSON/YAML/TOML/CSV/TSV conversion, and zip-slip-checked archive repacking.
+              Zero-dependency safe Rust (MSRV 1.80) Linux file-manager context menu and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Ships pure-Rust TIFF, ICO, QOI, PSD, SVG, AVIF, EXIF, WAV, FLAC, Ogg, MP3, and PDF header probing, convert transforms (<code>--resize</code>, <code>--fps</code>, <code>--audio-bitrate</code>, <code>--strip</code>), <code>--exclude</code>, <code>--manifest</code>, <code>convto man</code>, shell <code>completions</code>, named <code>--profile</code> shrink presets, recursive <code>-r</code> atomic parallel writes, built-in JSON/JSONL/YAML/TOML/CSV/TSV conversion (<code>--compact</code>, <code>--sort-keys</code>, <code>--indent</code>), and zip-slip-checked archive repacking. Try the <a href="#convto-sim">interactive data converter</a> below or read the <a href="case-studies/dogfooding-oa-three-rust-tools.html">62.14x optimization write-up</a>.
             </p>
+
+            <div id="convto-sim" class="decoder-box sim-box" role="region" aria-label="Interactive convto structured data converter playground">
+              <p class="decoder-title">Try the convto structured data converter</p>
+              <p class="decoder-sub">
+                Convert JSON, JSONL/NDJSON, YAML, TOML, CSV, and TSV directly in the browser with <code>--compact</code>, <code>--sort-keys</code>, and <code>--indent</code> formatting flags, byte/line deltas, and live CLI commands.
+              </p>
+
+              <div id="cv-presets" class="preset-row" role="group" aria-label="Sample structured data conversion presets"></div>
+
+              <div class="convto-format-row">
+                <div class="decoder-field">
+                  <label class="input-label" for="cv-from">From format</label>
+                  <select id="cv-from" class="hex-input policy-select">
+                    <option value="json">JSON</option>
+                    <option value="jsonl">JSONL / NDJSON</option>
+                    <option value="yaml">YAML</option>
+                    <option value="toml">TOML</option>
+                    <option value="csv">CSV</option>
+                    <option value="tsv">TSV</option>
+                  </select>
+                </div>
+                <button id="cv-swap" class="convto-swap-btn" type="button" aria-label="Swap source and target formats">Swap</button>
+                <div class="decoder-field">
+                  <label class="input-label" for="cv-to">To format</label>
+                  <select id="cv-to" class="hex-input policy-select">
+                    <option value="json">JSON</option>
+                    <option value="jsonl">JSONL / NDJSON</option>
+                    <option value="yaml">YAML</option>
+                    <option value="toml">TOML</option>
+                    <option value="csv">CSV</option>
+                    <option value="tsv">TSV</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="convto-options-row" role="group" aria-label="convto formatting options">
+                <label class="sim-check-item" for="cv-compact"><input id="cv-compact" type="checkbox"> <code>--compact</code></label>
+                <label class="sim-check-item" for="cv-sort-keys"><input id="cv-sort-keys" type="checkbox"> <code>--sort-keys</code></label>
+                <div class="convto-indent-group">
+                  <label class="input-label" for="cv-indent"><code>--indent</code></label>
+                  <select id="cv-indent" class="hex-input policy-select convto-indent-select">
+                    <option value="2">2 spaces</option>
+                    <option value="4">4 spaces</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="convto-panes">
+                <div class="convto-pane">
+                  <div class="convto-pane-head">
+                    <label class="input-label" for="cv-input">Input data</label>
+                  </div>
+                  <textarea id="cv-input" class="convto-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                </div>
+                <div class="convto-pane">
+                  <div class="convto-pane-head">
+                    <span class="input-label">Converted output</span>
+                    <button id="cv-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
+                  </div>
+                  <pre id="cv-output" class="sim-output convto-output" tabindex="0" role="region" aria-label="convto converted output"><code id="cv-output-code"></code></pre>
+                </div>
+              </div>
+
+              <dl class="decoder-result">
+                <dt>Status</dt>
+                <dd id="cv-status" aria-live="polite"></dd>
+                <dt>Size delta</dt>
+                <dd id="cv-delta"></dd>
+                <dt>CLI command</dt>
+                <dd id="cv-cli-cmd" class="sim-cli-cmd"></dd>
+              </dl>
+              <div id="cv-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
+            </div>
           </li>
           <li>
             <div class="note-row">

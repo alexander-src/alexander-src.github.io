@@ -712,6 +712,126 @@ code {
   background: transparent;
 }
 
+/* Interactive convto Structured Data Converter Playground */
+.convto-format-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.convto-swap-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--bg);
+  color: var(--ink-2);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.convto-swap-btn:hover {
+  border-color: var(--control-border);
+  color: var(--ink);
+  background-color: var(--surface-hover);
+}
+
+.convto-options-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin-top: 10px;
+}
+
+.convto-indent-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.convto-indent-group .input-label {
+  margin-bottom: 0;
+}
+
+.convto-indent-select {
+  width: auto;
+  min-width: 112px;
+  min-height: 36px;
+  padding: 4px 10px;
+  font-size: 0.84rem;
+}
+
+.convto-indent-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.convto-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.convto-pane {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.convto-pane-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  margin-bottom: 5px;
+}
+
+.convto-pane-head .input-label {
+  margin-bottom: 0;
+}
+
+.convto-copy-btn {
+  min-height: 28px;
+  padding: 3px 10px;
+  font-size: 0.78rem;
+}
+
+.convto-copy-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.convto-textarea {
+  width: 100%;
+  min-height: 220px;
+  max-height: 360px;
+  padding: 12px 14px;
+  resize: vertical;
+  font-family: var(--font-mono);
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--ink);
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.convto-output {
+  min-height: 220px;
+  max-height: 360px;
+  flex: 1 1 auto;
+}
+
+.convto-copy-feedback {
+  margin-top: 6px;
+}
+
 /* Simple Lists for Next Work & Writing */
 .item-list {
   list-style: none;
@@ -1010,6 +1130,12 @@ code {
   color: var(--link);
 }
 
+@media (max-width: 720px) {
+  .convto-panes {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 560px) {
   .page {
     padding: 0 18px;
@@ -1022,7 +1148,8 @@ code {
   .decoder-controls,
   .sim-controls,
   .oa-controls,
-  .oa-guard-grid {
+  .oa-guard-grid,
+  .convto-format-row {
     grid-template-columns: 1fr;
   }
 
