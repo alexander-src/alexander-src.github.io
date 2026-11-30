@@ -23,7 +23,7 @@
     "url": "https://alexander-src.github.io/case-studies/perf-and-memory.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/perf-and-memory.html",
     "datePublished": "2026-11-29",
-    "dateModified": "2026-11-29",
+    "dateModified": "2026-11-30",
     "author": {
       "@type": "Person",
       "name": "Alexander",
@@ -38,7 +38,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="../assets/styles.css?v=5">
+  <link rel="stylesheet" href="../assets/styles.css?v=6">
   <script src="../assets/profile.js?v=4" defer></script>
   <script src="../assets/main.js?v=4" defer></script>
 </head>
@@ -100,7 +100,28 @@
         In <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28223</a>, replacing repeated branch chains in <code>X64InstructionDecoder</code> with 256-entry <code>consteval</code> lookup tables and a single-pass <code>DecodeInstruction()</code> sped up decoding a 3.9 MiB <code>.text</code> section (~9M instructions) by 1.43x (<code>Decode</code>) and 1.70x (<code>DecodeInstruction</code>). A 472,032-vector differential oracle against <code>main</code> found zero metadata mismatches and surfaced a latent XOP map-9 (<code>0x8F .. 0xF7</code>) check bug on <code>main</code>. During review, guarding fast-path ModRM reads strictly behind <code>hasModRm</code> eliminated speculative reads past single-byte opcodes like <code>0x90</code>, and adding the XOP map-9 fixture verified that reverting the decoder fails <code>decoder_length_tests</code>.
       </p>
 
-      <h2>4. What review caught and rejected</h2>
+      <h2>4. Precomputed tables and 64 KiB batch rendering in <code>sharkdp/hexyl</code></h2>
+      <p>
+        In <a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301</a>, profiling 16 MiB of <code>/dev/urandom</code> with <code>--color=always</code> showed 85.5% of CPU cycles spent inside <code>Byte::color</code> + <code>LazyLock</code> (21.6%), <code>Printer::print_byte</code> (33.0%), and <code>Printer::print_char</code> (30.9%) performing repeated <code>Option&lt;&amp;[u8]&gt;</code> slice comparisons and per-byte <code>BufWriter::write_all</code> calls.
+      </p>
+      <p>
+        Replacing per-line <code>Vec</code> clones, repeated color-slice comparisons, and ~90 per-line <code>write_all</code> calls with compact inline lookup tables and a reusable 64 KiB output buffer cut CPU cycles by 68.8% (2.59B to 0.81B) and retired instructions by 76.4% (7.27B to 1.71B), speeding up random binary rendering 3.3x (519.1 ms to 157.2 ms) and ASCII text 7.3x with bit-identical SHA-256 output across all panels and color schemes.
+      </p>
+
+      <figure class="article-figure">
+        <img
+          src="../assets/hexyl-flamegraph-comparison.png"
+          width="1920"
+          height="1302"
+          loading="lazy"
+          alt="Three-panel perf flamegraph comparing sharkdp/hexyl master (519.1 ms mean, 955 samples, 2.59B cycles, 7.27B instructions) against PR #301 (157.2 ms mean, 306 samples, 0.81B cycles, 1.71B instructions, 3.3x faster) on 16 MiB of /dev/urandom with --color=always."
+        >
+        <figcaption>
+          <code>perf record -F 1999 -e cycles:u --call-graph dwarf</code> on 16 MiB of <code>/dev/urandom</code> (<code>--color=always</code> to <code>/dev/null</code>): master (519.1 ms, 955 samples) versus PR #301 plotted on the same X-axis scale (157.2 ms, 306 samples, 3.3x faster) and zoomed to 100% width.
+        </figcaption>
+      </figure>
+
+      <h2>5. What review caught and rejected</h2>
       <p>
         Not every fast patch should land. In <a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a> (merged for <code>v0.26.0</code>), switching preprocessor transforms to <code>Cow&lt;'_, str&gt;</code> and adding a printable-ASCII printer fast path delivered 1.80x on wrapped output and 1.32x on <code>--show-all</code> with zero behavioral risk. Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> applied <code>--heap-track</code> to startup and output I/O, replacing eager compilation of 129 builtin <code>globset</code> regex DFAs with compile-time <code>FastMatcher</code> / ASCII prefilters, lazily deserializing integrated themes, recycling line buffers, and buffering owned stdout/pager writes (flushing per input file so I/O cycle detection stays intact). That cut plain/piped runtime 2.97x (11.49 to 3.90 ms) and peak-live heap 88.7% (1042.0 to 117.7 KiB), and sped up full-style output 1.70x with -37.0% peak-live heap.
       </p>
@@ -109,6 +130,178 @@
       </p>
 
       <h2>Measured results summary</h2>
+      <div class="bench-group" role="region" aria-label="Memory reduction comparisons">
+        <p class="bench-group-title">Peak RSS and peak-live heap (baseline = 100%, lower is better)</p>
+        <ul class="bench-list">
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>sharkdp/bat #4165</code> (plain peak-live heap)</span>
+              <span class="bench-delta">1,042.0 -&gt; 117.7 KiB (-88.7%)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-11"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>bootandy/dust #664</code> (<code>-D</code> Peak RSS)</span>
+              <span class="bench-delta">60.2 -&gt; 16.5 MiB (-72.6%)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-27"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>AnyPS5 #28125</code> (relinker Peak RSS)</span>
+              <span class="bench-delta">164.9 -&gt; 54.4 MiB (-67.0%)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-33"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>bootandy/dust #664</code> (default Peak RSS)</span>
+              <span class="bench-delta">67.2 -&gt; 29.1 MiB (-56.6%)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-43"></span></div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="bench-group" role="region" aria-label="Wall-time latency comparisons">
+        <p class="bench-group-title">Wall time (baseline = 100%, lower is better)</p>
+        <ul class="bench-list">
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>jqlang/jq #3768</code> (numeric array diff)</span>
+              <span class="bench-delta">535.6 -&gt; 4.3 ms (124.36x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-1"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>AnyPS5 #28125</code> (AMD64 matcher)</span>
+              <span class="bench-delta">617.3 -&gt; 122.6 ms (5.03x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-20"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>sharkdp/hexyl #301</code> (16 MiB random)</span>
+              <span class="bench-delta">519.1 -&gt; 157.2 ms (3.30x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-30"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>sharkdp/bat #4165</code> (plain / piped)</span>
+              <span class="bench-delta">11.49 -&gt; 3.90 ms (2.97x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-34"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>sharkdp/bat #4154</code> (wrapped output)</span>
+              <span class="bench-delta">49.42 -&gt; 26.88 ms (1.80x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-54"></span></div>
+              </div>
+            </div>
+          </li>
+          <li class="bench-row">
+            <div class="bench-head">
+              <span class="bench-label"><code>AnyPS5 #28223</code> (<code>DecodeInstruction</code>)</span>
+              <span class="bench-delta">109.66 -&gt; 63.87 ms (1.70x)</span>
+            </div>
+            <div class="bench-bars" aria-hidden="true">
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">Before</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-base w-100"></span></div>
+              </div>
+              <div class="bench-bar-line">
+                <span class="bench-bar-tag">After</span>
+                <div class="bench-track"><span class="bench-fill bench-fill-after w-58"></span></div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+
       <div class="table-scroll" tabindex="0" role="region" aria-label="Measured performance and memory results summary">
         <table class="data-table">
           <thead>
@@ -133,6 +326,13 @@
               <td>Rust</td>
               <td>11.49 -&gt; 3.90 ms (2.97x plain), 1.70x full</td>
               <td>-88.7% / -37.0% peak-live heap</td>
+              <td>Open</td>
+            </tr>
+            <tr>
+              <td><a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301</a></td>
+              <td>Rust</td>
+              <td>519.1 -&gt; 157.2 ms (3.3x random), 7.3x ASCII</td>
+              <td>-68.8% CPU cycles, -76.4% insns</td>
               <td>Open</td>
             </tr>
             <tr>

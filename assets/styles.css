@@ -578,6 +578,126 @@ code {
   color: var(--ink-2);
 }
 
+/* Case-Study Figures & Pure-CSS Benchmark Bars */
+.article-figure {
+  margin: 22px 0;
+}
+
+.article-figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: #ffffff;
+}
+
+.article-figure figcaption {
+  margin-top: 8px;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.bench-group {
+  margin: 18px 0 22px;
+  padding: 16px 18px;
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.bench-group-title {
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.bench-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.bench-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+.bench-label {
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.bench-delta {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.bench-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.bench-bar-line {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+
+.bench-bar-tag {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+}
+
+.bench-track {
+  height: 10px;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.bench-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.bench-fill-base {
+  background-color: var(--control-border);
+}
+
+.bench-fill-after {
+  background-color: var(--link);
+  min-width: 4px;
+}
+
+.w-100 { width: 100%; }
+.w-58 { width: 58.2%; }
+.w-54 { width: 54.4%; }
+.w-43 { width: 43.3%; }
+.w-34 { width: 33.9%; }
+.w-33 { width: 33.0%; }
+.w-30 { width: 30.3%; }
+.w-27 { width: 27.4%; }
+.w-20 { width: 19.9%; }
+.w-11 { width: 11.3%; }
+.w-1 { width: 0.8%; }
+
 /* Footer */
 .site-footer {
   padding: 24px 0 48px;
@@ -711,9 +831,23 @@ code {
 
   pre,
   tr,
-  .entry {
+  .entry,
+  .article-figure,
+  .bench-row {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  .bench-fill-base {
+    background-color: #999999;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  .bench-fill-after {
+    background-color: #111111;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 
   h2,

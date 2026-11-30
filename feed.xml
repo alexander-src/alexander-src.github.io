@@ -5,11 +5,20 @@
   <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
   <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
-  <updated>2026-11-29T23:08:49Z</updated>
+  <updated>2026-11-30T00:15:00Z</updated>
   <author>
     <name>Alexander</name>
     <uri>https://alexander-src.github.io/</uri>
   </author>
+
+  <entry>
+    <title>Hybrid desktop automation without stealing the mouse</title>
+    <link href="https://alexander-src.github.io/case-studies/computer-use-architecture.html" rel="alternate" type="text/html"/>
+    <id>https://alexander-src.github.io/case-studies/computer-use-architecture.html</id>
+    <published>2026-11-30T00:15:00Z</published>
+    <updated>2026-11-30T00:15:00Z</updated>
+    <summary>Architecture of computer-use v2.7.0+: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, and audit log redaction.</summary>
+  </entry>
 
   <entry>
     <title>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them</title>
@@ -25,7 +34,7 @@
     <link href="https://alexander-src.github.io/case-studies/perf-and-memory.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/perf-and-memory.html</id>
     <published>2026-11-29T10:34:46Z</published>
-    <updated>2026-11-29T23:08:49Z</updated>
+    <updated>2026-11-30T00:15:00Z</updated>
     <summary>How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.</summary>
   </entry>
 

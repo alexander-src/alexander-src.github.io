@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Hybrid desktop automation without stealing the mouse, Alexander (alexander-src)</title>
+  <meta name="description" content="Architecture of computer-use v2.7.0+: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, and audit log redaction.">
+  <link rel="canonical" href="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
+  <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
+  <meta property="og:title" content="Hybrid desktop automation without stealing the mouse">
+  <meta property="og:description" content="Architecture of computer-use v2.7.0+: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, and audit log redaction.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Hybrid desktop automation without stealing the mouse",
+    "description": "Architecture of computer-use v2.7.0+: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, and audit log redaction.",
+    "url": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
+    "mainEntityOfPage": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
+    "datePublished": "2026-11-30",
+    "dateModified": "2026-11-30",
+    "author": {
+      "@type": "Person",
+      "name": "Alexander",
+      "alternateName": "alexander-src",
+      "url": "https://alexander-src.github.io/"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=6">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Hybrid desktop automation without stealing the mouse</h1>
+      <p class="article-meta">
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.7.0+)</a>
+      </p>
+
+      <p>
+        Most desktop automation MCP servers repeat the same slow loop: take a full screenshot, base64-encode it, ship it to a vision model, click one coordinate, sleep 500 ms, and take another screenshot. While that loop runs, the user loses control of their physical mouse and waits through several cloud turns for a two-dialog task.
+      </p>
+      <p>
+        <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> is a standalone stdio MCP server for Linux (Wayland and X11), Windows 10/11, and macOS built around two constraints: avoid image offloads whenever local accessibility trees or local OCR can resolve a target, and keep the user's physical mouse and foreground session usable while actions run.
+      </p>
+
+      <h2>1. Zero-screenshot-first hybrid observation</h2>
+      <p>
+        Both <code>desktop_observe</code> and <code>desktop_act(observe="auto")</code> escalate through four layers in strict cost order so vision turns stay a last resort:
+      </p>
+      <ol>
+        <li>Native accessibility trees run first: AT-SPI2 on Linux (calibrated for Wayland with a 4-second sparse-app cache), MTA <code>IUIAutomation</code> COM on Windows, and <code>AXUIElement</code> (0.35 s timeout) on macOS. Repeat turns return compact <code>AX_DIFF</code> deltas keyed by stable <code>[ref]</code> IDs.</li>
+        <li>When an application exposes an empty or sparse accessibility tree (Discord, Electron, Steam, Chromium, Spotify), <code>scripts/fast_ocr.py</code> runs 8-thread pre-warmed <code>libtesseract</code> (<code>tessdata_fast</code>, <code>PSM_SPARSE_TEXT</code>, <code>load_system_dawg=0</code>, blank-strip skipping, and 4x local dark/light/colored-button polarity normalization) and returns clickable <code>[x,y] "Label"</code> coordinates inline without sending an image to the LLM.</li>
+        <li>Compound steps in <code>desktop_act</code> (<code>wait_and_click</code>, <code>wait(text=...)</code>, and <code>wait(gone=...)</code>) capture a pre-click snapshot, diff against new frames so stale text on the prior screen cannot match, and OCR only the changed modal bounding box in 14 to 45 ms. For closing modals, <code>wait(gone=...)</code> locks onto the matched bounding box, polls pixel diff at 0.25 ms, and runs a 4.5 ms tiny-crop check once pixels change.</li>
+        <li>Only when OCR returns fewer than 5 words, or when the caller explicitly asks for <code>mode: "vision"</code>, does the server emit an <code>896px</code> AVX2 <code>libturbojpeg</code> JPEG (41 to 50 KB) with a <code>0..1000</code> coordinate grid.</li>
+      </ol>
+      <p>
+        Running local <code>libtesseract</code> inside a long-lived server exposed two concurrency defects that synthetic happy-path tests missed. Setting <code>OMP_THREAD_LIMIT=1</code> inside the process is required to stop OpenMP thread oversubscription across the 8 worker pool threads (cutting full <code>1920x1080</code> OCR from 1,800 ms down to 108 to 161 ms); on hot reload inside an existing Linux host process, an isolated <code>memfd</code> + <code>mmap</code> helper preserves that thread limit. Separately, <code>FastOCR._ensure_init()</code> previously called <code>self.close()</code> on initialization failure while already holding its non-reentrant <code>self._lock</code>, deadlocking the worker and leaking partially created <code>TessBaseAPI</code> handles. Splitting cleanup into <code>_close_locked()</code> plus out-of-lock <code>_teardown_resources()</code> eliminated both hazards.
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Measured local subsystem latencies on Linux Wayland">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Operation</th>
+              <th scope="col">Backend</th>
+              <th scope="col">Measured</th>
+              <th scope="col">Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>desktop_act(observe="none")</code></td>
+              <td>Direct <code>/dev/uinput</code></td>
+              <td>0.05 ms</td>
+              <td>Zero capture, zero settle</td>
+            </tr>
+            <tr>
+              <td>Cyan AI cursor glide (55 ms curve)</td>
+              <td>120Hz async overlay thread</td>
+              <td>0.008 ms</td>
+              <td>Animates off the action path</td>
+            </tr>
+            <tr>
+              <td><code>400x300</code> region capture</td>
+              <td><code>KWin.ScreenShot2</code> FD pipe</td>
+              <td>0.25 ms</td>
+              <td>Sub-millisecond diff crop</td>
+            </tr>
+            <tr>
+              <td>Private background capture (<code>800x600</code>)</td>
+              <td>Authenticated <code>Xvfb</code> + <code>libX11</code></td>
+              <td>1.91 ms</td>
+              <td>No foreground interference</td>
+            </tr>
+            <tr>
+              <td>Full <code>1920x1080</code> capture + <code>896px</code> JPEG</td>
+              <td><code>KWin.ScreenShot2</code> + Cairo + AVX2 <code>libturbojpeg</code></td>
+              <td>4.54 ms</td>
+              <td>41 KB (50 KB with grid)</td>
+            </tr>
+            <tr>
+              <td>Tiny <code>220x60</code> <code>wait(gone)</code> bbox verify</td>
+              <td>Pre-warmed <code>tessdata_fast</code> + diff gate</td>
+              <td>4.5 ms</td>
+              <td>0.25 ms/poll while unchanged</td>
+            </tr>
+            <tr>
+              <td>Modal popup <code>440x520</code> local OCR</td>
+              <td>8-thread <code>tessdata_fast</code> + diff crop</td>
+              <td>14 to 45 ms</td>
+              <td>Dark, light, and colored button polarity</td>
+            </tr>
+            <tr>
+              <td>Full <code>1920x1080</code> local OCR</td>
+              <td>8-thread <code>tessdata_fast</code> (<code>no_dawg</code>)</td>
+              <td>108 to 161 ms</td>
+              <td>Down from 790 ms (<code>tessdata_best</code>) or 1,800 ms</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>2. Independent 120Hz cyan overlay cursor and lost-wakeup race fixes</h2>
+      <p>
+        When foreground actions run, <code>scripts/cursor_overlay.py</code> draws a click-through cyan pointer and expanding click ripples on an independent 120Hz render thread: <code>zwlr_layer_shell_v1</code> + <code>wl_shm</code> + Cairo on Linux Wayland, <code>WS_EX_LAYERED</code> + <code>WS_EX_TRANSPARENT</code> + <code>WDA_EXCLUDEFROMCAPTURE</code> on Windows, and a dedicated main-thread AppKit <code>NSWindow</code> (<code>NSWindowSharingNone</code>) helper on macOS. Because <code>glide_to()</code> hands the target coordinates to the overlay thread and returns in 0.008 ms, animation never blocks input dispatch. Immediately after each click, drag, scroll, or typing step, <code>_restore_user_cursor()</code> runs inside a <code>try/finally</code> block so even an input exception cannot leave the user's physical cursor stranded at the target widget.
+      </p>
+      <p>
+        Auditing the overlay thread under stress uncovered three subtle concurrency and wire-protocol bugs that were fixed with cross-platform regression tests in <code>tests/test_cursor_overlay.py</code>:
+      </p>
+      <ul>
+        <li>Lost-wakeup race in <code>CursorOverlay._run_loop()</code>: the render thread previously cleared <code>self._wake</code> after <code>wait()</code> returned. A concurrent <code>glide_to()</code> or <code>show_click()</code> setting <code>_wake</code> between the loop check and that post-wait clear could be dropped, stalling the cursor for up to 1.0 s. Clearing <code>_wake</code> under <code>self._lock</code> at the top of the loop before snapshotting state, setting <code>_wake</code> under <code>self._lock</code> in every mutator, and guarding <code>_active_rect</code> writeback removed the lost wakeup.</li>
+        <li>Start and close thread overlap: <code>_ensure_started()</code> and <code>close()</code> now serialize under <code>self._lock</code> with a <code>_closing</code> flag and a per-run stop event passed into <code>_MacAppKitOverlayProxy._init()</code>, so shutting down during macOS helper startup aborts promptly instead of blocking for 4.0 s or letting two render threads overlap.</li>
+        <li>Wayland event bounds and SHM leaks: <code>_WaylandLayerOverlay._handle_event()</code> now validates payload lengths before unpacking <code>wl_registry.global</code> and <code>zwlr_layer_surface_v1.configure</code> packets, marking <code>_closed = True</code> cleanly on truncated data instead of raising <code>struct.error</code>, and <code>_alloc_shm()</code> calls <code>_destroy_shm()</code> on failure so <code>memfd</code> and <code>mmap</code> descriptors never leak during monitor resizes.</li>
+      </ul>
+
+      <h2>3. Cross-platform background mode</h2>
+      <p>
+        Passing <code>background: true</code> after <code>desktop_background</code> isolates automation from the user's live desktop so the agent never moves the cursor, steals window focus, or touches the system clipboard.
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Cross-platform background automation backends">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Platform</th>
+              <th scope="col">Module</th>
+              <th scope="col">Capture path</th>
+              <th scope="col">Input delivery</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Linux (Wayland / X11)</td>
+              <td><code>scripts/linux_bg.py</code></td>
+              <td>Private <code>MIT-MAGIC-COOKIE-1</code> <code>Xvfb</code> + direct <code>libX11</code> <code>XGetImage</code></td>
+              <td>Direct <code>libXtst</code> <code>XTest</code> pointer and keyboard events</td>
+            </tr>
+            <tr>
+              <td>Windows 10 / 11</td>
+              <td><code>scripts/win32_backend.py</code></td>
+              <td><code>PrintWindow(PW_RENDERFULLCONTENT)</code></td>
+              <td>Child-HWND <code>PostMessageW</code> mouse and UTF-16 keyboard messages</td>
+            </tr>
+            <tr>
+              <td>macOS 13+</td>
+              <td><code>scripts/macos_backend.py</code></td>
+              <td>Occluded <code>CGWindowListCreateImage</code> / <code>screencapture -l</code></td>
+              <td>Native <code>AXPress</code> and <code>CGEventPostToPid</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Background compound waits in <code>_exec_bg_step()</code> previously fell back to a blind 150 ms sleep for <code>wait(change/text/gone)</code> and skipped click offsets in background <code>wait_and_click</code>. Both paths now run the same frame-diff and local OCR loop (<code>background.capture()</code>, <code>capture.diff_frames()</code>, and <code>ocr.find_text()</code>) and apply <code>offset_x</code> and <code>offset_y</code> before clicking.
+      </p>
+
+      <h2>4. Layout-aware <code>/dev/uinput</code> input and audit log redaction</h2>
+      <p>
+        On Linux Wayland, <code>scripts/uinput_driver.py</code> opens a persistent virtual pointer modeled on a QEMU <code>usb-tablet</code> absolute device (<code>EV_ABS</code> <code>0..65535</code> without <code>BTN_TOUCH</code> or <code>INPUT_PROP_POINTER</code>), mapped across multi-monitor virtual desktop bounds including negative monitor offsets. One subtle Linux kernel behavior breaks repeated clicks on shared desktops: if the virtual pointer emits the exact same <code>(ABS_X, ABS_Y)</code> coordinates twice in a row after the user moved their physical mouse somewhere else, the kernel deduplicates the identical <code>EV_ABS</code> values and drops the move. Guarding repeated moves with a 1-unit nudge (<code>ax ^ 1</code> immediately followed by <code>ax</code>) forces the compositor to reposition the pointer every time.
+      </p>
+      <p>
+        For typing, <code>detect_keyboard_layout()</code> inspects <code>COMPUTER_USE_KEYMAP</code>, KDE <code>~/.config/kxkbrc</code> (including <code>VariantList=</code> dead-key checks), GNOME <code>gsettings</code>, <code>localectl</code>, and <code>setxkbmap</code>. Standard US and UK ASCII sequences type directly through kernel keycodes, while Unicode strings or international dead-key layouts fall back automatically to atomic clipboard paste with asynchronous clipboard restoration (saving roughly 110 ms per paste compared to synchronous restore).
+      </p>
+      <p>
+        At the MCP protocol boundary in <code>scripts/computer_use_mcp.py</code>, JSON-RPC dispatch validates method names, parameter object shapes, and tool argument types before execution, returning standard <code>-32600</code>, <code>-32602</code>, and <code>-32603</code> error payloads instead of crashing the stdio loop. Quick preview screenshots write via <code>os.fdopen(fd, "wb")</code> with <code>0o600</code> mode (plus <code>O_BINARY</code> on Windows) and atomic <code>os.replace()</code> to prevent short-write truncation. When <code>COMPUTER_USE_AUDIT_LOG</code> is enabled, <code>DesktopEngine._sanitize_audit_args()</code> recursively walks top-level arguments, <code>desktop_act</code> <code>steps</code>, and nested <code>repeat.steps</code> (up to depth 16) without mutating caller inputs, redacting any <code>text</code>, <code>value</code>, or <code>type_text</code> string longer than 40 characters to <code>&lt;N chars&gt;</code> so typed credentials or messages never land verbatim in JSONL logs.
+      </p>
+
+      <h2>5. Install and verify locally</h2>
+      <p>
+        Standalone installation writes <code>~/.local/bin/computer-use-mcp</code> (or a PowerShell shim on Windows) and runs non-destructive protocol and backend self-tests:
+      </p>
+      <pre tabindex="0" role="region" aria-label="computer-use install and verification commands"><code>git clone https://github.com/alexander-src/computer-use.git
+cd computer-use
+./install.sh --standalone
+
+# Protocol + backend self-test, latency benchmark, and full test suite
+python3 scripts/computer_use_mcp.py --selftest
+python3 scripts/computer_use_mcp.py --bench
+python3 scripts/computer_use_mcp.py --demo-cursor
+python3 -m unittest discover -s tests -v</code></pre>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>Cloud LLM turn latency (typically 1 to 3 seconds per turn) still dominates multi-step wall-clock time. Local OCR and compound ops cut the number of turns, but a workflow requiring three model turns still spends most of its time waiting on the model.</li>
+        <li>macOS requires Accessibility permission for clicking, typing, and <code>AXUIElement</code> trees plus Screen Recording permission for capturing other applications' windows.</li>
+        <li>Local OCR targeting depends on system <code>libtesseract</code> with English traineddata; without it, native accessibility trees and <code>0..1000</code> grid coordinates remain available.</li>
+        <li>Windows (<code>PrintWindow</code> + <code>PostMessageW</code>) and macOS (<code>CGWindowList</code> + <code>CGEventPostToPid</code>) background modes require the target window to stay unminimized behind other windows, and some GPU-composited or raw-input apps ignore posted events until focused.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="../cv.html">Printable CV</a>
+          <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
