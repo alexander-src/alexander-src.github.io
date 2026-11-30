@@ -46,7 +46,7 @@
   <link rel="stylesheet" href="assets/styles.css?v=9">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
-  <script src="assets/decoder-demo.js?v=5" defer></script>
+  <script src="assets/decoder-demo.js?v=6" defer></script>
   <script src="assets/bincompat-sim.js?v=2" defer></script>
 </head>
 <body>
@@ -119,27 +119,36 @@
           <a href="case-studies/isa-audit.html">Read the engineering write-up</a>
         </div>
 
-        <div class="decoder-box" role="region" aria-label="Interactive x86-64 instruction decoder">
-          <p class="decoder-title">Try the x86-64 instruction decoder</p>
+        <div class="decoder-box" role="region" aria-label="Interactive x86-64 and AArch64 instruction decoder">
+          <p class="decoder-title">Try the x86-64 and AArch64 instruction decoder</p>
           <p class="decoder-sub">
-            Pick a real machine-code sequence or type hex bytes to test how <code>isa-audit</code> classifies prefixes and evaluates all five target policies (<code>x86-64-v1</code> to <code>x86-64-v4</code> and <code>avx-no-fma</code>).
+            Switch between <code>x86-64</code> (44 features across 9 profiles through <code>zen5</code> and <code>sapphirerapids</code>) and <code>AArch64</code> (17 ARMv8/ARMv9 classes across 6 profiles through <code>neoverse-v2</code>), pick a real instruction sequence, or enter hex bytes.
           </p>
 
-          <div id="decoder-presets" class="preset-row" role="group" aria-label="Sample x86-64 instructions"></div>
+          <div id="decoder-arch-group" class="preset-row" role="group" aria-label="Decoder instruction architecture">
+            <button type="button" class="preset-btn" data-dec-arch="x86-64" aria-pressed="true">x86-64 (44 features)</button>
+            <button type="button" class="preset-btn" data-dec-arch="aarch64" aria-pressed="false">AArch64 (17 ARMv8/v9 classes)</button>
+          </div>
+
+          <div id="decoder-presets" class="preset-row" role="group" aria-label="Sample machine-code instructions"></div>
 
           <div class="decoder-controls">
             <div class="decoder-field-group">
-              <label class="input-label" for="hex-input">Hex instruction bytes</label>
+              <label id="hex-input-label" class="input-label" for="hex-input">Hex instruction bytes (x86-64)</label>
               <input id="hex-input" class="hex-field" type="text" spellcheck="false" autocomplete="off" aria-describedby="decoder-status">
             </div>
             <div class="decoder-policy-group">
-              <label class="input-label" for="policy-select">Target policy</label>
+              <label class="input-label" for="policy-select">Target profile</label>
               <select id="policy-select" class="policy-select">
                 <option value="x86-64-v1">x86-64-v1 (Baseline)</option>
-                <option value="x86-64-v2">x86-64-v2 (+ SSE4.2, POPCNT)</option>
+                <option value="x86-64-v2">x86-64-v2 (+ SSE4.2, POPCNT, CX16)</option>
                 <option value="avx-no-fma" selected>avx-no-fma (v2 + AVX, AES-NI)</option>
                 <option value="x86-64-v3">x86-64-v3 (+ AVX2, FMA3, BMI)</option>
-                <option value="x86-64-v4">x86-64-v4 (+ AVX-512)</option>
+                <option value="x86-64-v4">x86-64-v4 (+ AVX-512F/VL/BW/DQ/CD)</option>
+                <option value="icelake">icelake (+ VNNI, VBMI2, GFNI, SHA)</option>
+                <option value="zen4">zen4 / genoa (+ AVX-512BF16)</option>
+                <option value="zen5">zen5 / turin (+ AVX-VNNI)</option>
+                <option value="sapphirerapids">sapphirerapids (+ AVX-512FP16)</option>
               </select>
             </div>
           </div>
@@ -149,6 +158,8 @@
           <dl id="decoder-result" class="decoder-result">
             <dt>Required ISA</dt>
             <dd id="dec-feature"></dd>
+            <dt>Min profile</dt>
+            <dd id="dec-min-profile"></dd>
             <dt>Encoding</dt>
             <dd id="dec-encoding"></dd>
             <dt>Bytes</dt>
