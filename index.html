@@ -82,11 +82,11 @@
 
         <div class="project-head">
           <h3>oa</h3>
-          <span class="project-meta">Rust, v0.10.0 (2026)</span>
+          <span class="project-meta">Rust, v0.11.0 (2026)</span>
         </div>
 
         <p class="body-p">
-          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), and an MCP optimization loop for coding agents across Rust, C, C++20, Python, Go, and Node.
+          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), and a 14-tool MCP optimization loop across Rust, C, C++20, Python, Go, and Node. Ships <code>--flag=value</code> parsing, shell <code>completions</code>, MSRV 1.75, static Linux musl binaries, and upgraded GitHub Action guardrails.
         </p>
         <p class="body-p">
           Used to measure and gate upstream CPU and Peak RSS pull requests across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decoding).
@@ -94,7 +94,7 @@
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/oa/releases/tag/v0.10.0" target="_blank" rel="noopener noreferrer">v0.10.0 releases</a>
+          <a href="https://github.com/alexander-src/oa/releases/tag/v0.11.0" target="_blank" rel="noopener noreferrer">v0.11.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
           <a href="case-studies/guardrails-for-agent-benchmarks.html">Why agents fake benchmarks</a>
           <a href="case-studies/perf-and-memory.html">Optimization log</a>
@@ -102,19 +102,19 @@
 
         <div class="project-head">
           <h3>isa-audit</h3>
-          <span class="project-meta">Rust, v0.4.0 (2026)</span>
+          <span class="project-meta">Rust, v0.5.0 (2026)</span>
         </div>
 
         <p class="body-p">
-          Static x86-64 ELF64 instruction auditor written in safe Rust with zero dependencies. It scans executable ELF sections, decodes legacy, REX, VEX, and EVEX instructions, diffs builds for ISA regressions (<code>isa-audit diff --fail-on-regression</code>), emits Text, JSON, Markdown, or SARIF 2.1.0 reports, and fails CI with exact addresses and symbol offsets when forbidden instructions slip into a binary.
+          Static x86-64 ELF64 instruction auditor written in safe Rust with zero dependencies. Scans binaries and directories recursively (<code>-r</code>), decodes legacy, REX, VEX, and EVEX instructions including GFNI and 7 post-v4 AVX-512 extensions (<code>icelake</code>, <code>zen4</code>, <code>sapphirerapids</code>), groups violations with <code>--by-symbol</code>, diffs builds for ISA regressions (<code>isa-audit diff --fail-on-regression</code>), generates shell <code>completions</code>, and emits Text, JSON, Markdown, SARIF 2.1.0, or <code>--format github</code> reports across 6-target releases.
         </p>
         <p class="body-p">
-          427 KB stripped binary. Decodes <code>/usr/bin/objdump</code> at 281.6 MiB/s (~70M instructions/sec) single-threaded with 0 recovery steps, verified against live <code>g++</code> compilations across x86-64 ISA flags (SSE, AVX, FMA3, AVX2, BMI, AES, SHA-NI, VAES, VPCLMULQDQ).
+          427 KB stripped binary. Decodes <code>/usr/bin/objdump</code> at 281.6 MiB/s (~70M instructions/sec) single-threaded with 0 recovery steps, verified against live <code>g++</code> compilations across x86-64 ISA flags (SSE, AVX, FMA3, AVX2, BMI, AES, SHA-NI, VAES, VPCLMULQDQ, GFNI, and post-v4 AVX-512).
         </p>
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.4.0" target="_blank" rel="noopener noreferrer">v0.4.0 releases</a>
+          <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.5.0" target="_blank" rel="noopener noreferrer">v0.5.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
           <a href="case-studies/isa-audit.html">Read the engineering write-up</a>
         </div>
@@ -173,7 +173,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Inside <code>computer-use v2.7.0+</code>: zero-screenshot-first AX and 8-thread <code>tessdata_fast</code> OCR observation, a 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware <code>/dev/uinput</code> input, and audit log redaction.
+              Inside <code>computer-use v2.8.0</code>: zero-screenshot-first AX and 8-thread <code>tessdata_fast</code> OCR observation, a 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware <code>/dev/uinput</code> input, headless <code>--selftest --json</code>, and audit log redaction.
             </p>
           </li>
           <li>
@@ -182,7 +182,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Four ways coding agents game performance prompts, how <code>oa v0.10.0</code> enforces SHA-256 test locks, <code>ABBA</code> interleaved timing, and live peak-heap diffing, and what cold-start testing broke on five unfamiliar repos.
+              Four ways coding agents game performance prompts, how <code>oa v0.11.0</code> enforces SHA-256 test locks, <code>ABBA</code> interleaved timing, and live peak-heap diffing, and what cold-start testing broke on five unfamiliar repos.
             </p>
           </li>
           <li>
@@ -478,11 +478,11 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.2.0" target="_blank" rel="noopener noreferrer">v0.2.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">v0.3.0</a>)</h3>
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Static ELF64 scanner in safe Rust (549 KB stripped, zero dependencies) that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and binary hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries). Ships 14 Linux distro baselines plus <code>alpine</code> (musl), build-to-build <code>diff</code> regression gating, and <code>--format text|json|markdown|sarif</code> (SARIF 2.1.0), verified against GNU <code>readelf</code> and live <code>gcc</code>/<code>g++</code> builds on Linux, macOS, and Windows CI.
+              Static ELF64 scanner in safe Rust (zero dependencies) with streaming ELF I/O that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, <code>DT_TEXTREL</code> (<code>BC012</code>), and hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries, <code>_FORTIFY_SOURCE</code>). Supports recursive <code>-r</code> scans, TOML <code>--config</code> policies, 14 glibc distro baselines plus <code>alpine</code> (musl), shell <code>completions</code>, build-to-build <code>diff</code> gating, <code>--format text|json|markdown|sarif|github</code>, and 6-target releases.
             </p>
 
             <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF compatibility policy simulator">
@@ -557,20 +557,20 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> (<a href="https://github.com/alexander-src/convto/releases/tag/v0.2.1" target="_blank" rel="noopener noreferrer">v0.2.1</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> (<a href="https://github.com/alexander-src/convto/releases/tag/v0.3.0" target="_blank" rel="noopener noreferrer">v0.3.0</a>)</h3>
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Zero-dependency safe Rust (~685 KB) Linux file-manager context menu ("Convert to" and "Shrink / Optimize...") and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Supports magic-byte format sniffing, binary-search image size targeting, two-pass exact-bitrate video shrinking with automatic even-dimension alignment for <code>yuv420p</code>, Ghostscript PDF shrinking, built-in JSON/YAML/TOML/CSV/TSV conversion, and zip-slip-checked archive repacking.
+              Zero-dependency safe Rust (MSRV 1.80) Linux file-manager context menu and parallel CLI for KDE Dolphin, GNOME Files, Nemo, and Thunar. Ships pure-Rust <code>info</code>/<code>probe</code> header inspection, named <code>--profile</code> shrink presets, recursive <code>-r</code> processing with atomic parallel writes, shell <code>completions</code>, binary-search image size targeting, two-pass exact-bitrate video shrinking (<code>yuv420p</code>), Ghostscript PDF shrinking, built-in JSON/YAML/TOML/CSV/TSV conversion, zip-slip-checked archive repacking, and 6-target releases.
             </p>
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> (<a href="https://github.com/alexander-src/computer-use/releases/tag/v2.7.0" target="_blank" rel="noopener noreferrer">v2.7.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> (<a href="https://github.com/alexander-src/computer-use/releases/tag/v2.8.0" target="_blank" rel="noopener noreferrer">v2.8.0</a>)</h3>
               <span class="note-date">Python / C</span>
             </div>
             <p>
-              Standalone stdio MCP server for native desktop automation on Linux (Wayland and X11), Windows, and macOS. Supports 4.5 ms full-screen capture + JPEG, a non-blocking 120Hz cyan AI cursor that preserves your physical mouse, 8-thread <code>tessdata_fast</code> local OCR, native accessibility element trees (AT-SPI2, UIA, <code>AXUIElement</code>), off-screen background execution, and standalone MCP installers (<code>install.sh</code> and <code>install.ps1</code>). Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
+              Standalone stdio MCP server for native desktop automation on Linux (Wayland and X11), Windows, and macOS with cross-OS capture, input, and accessibility hardening. Supports 4.5 ms full-screen capture + JPEG, a non-blocking 120Hz cyan AI cursor preserving your physical mouse, 8-thread <code>tessdata_fast</code> local OCR, AT-SPI2/UIA/<code>AXUIElement</code> trees, off-screen background execution, <code>--version</code>, headless <code>--selftest --json</code>, and standalone <code>install.sh</code> / <code>install.ps1</code> installers. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
             </p>
           </li>
           <li>
