@@ -43,10 +43,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=7">
+  <link rel="stylesheet" href="assets/styles.css?v=8">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/decoder-demo.js?v=5" defer></script>
+  <script src="assets/bincompat-sim.js?v=1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -481,8 +482,78 @@
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Static ELF64 scanner in safe Rust (549 KB stripped, zero dependencies) that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and binary hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries). Ships 10 Linux distro baselines (<code>bincompat targets</code>), build-to-build <code>diff</code> regression gating, and <code>--format text|json|markdown|sarif</code> (SARIF 2.1.0), verified against GNU <code>readelf</code> and live <code>gcc</code>/<code>g++</code> builds on Linux, macOS, and Windows CI.
+              Static ELF64 scanner in safe Rust (549 KB stripped, zero dependencies) that parses <code>PT_GNU_RELRO</code>, <code>PT_GNU_STACK</code>, <code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, and <code>SHT_GNU_VERNEED</code> to pinpoint offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code> tags, and binary hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries). Ships 14 Linux distro baselines plus <code>alpine</code> (musl), build-to-build <code>diff</code> regression gating, and <code>--format text|json|markdown|sarif</code> (SARIF 2.1.0), verified against GNU <code>readelf</code> and live <code>gcc</code>/<code>g++</code> builds on Linux, macOS, and Windows CI.
             </p>
+
+            <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF compatibility policy simulator">
+              <p class="decoder-title">Try the bincompat ELF policy simulator</p>
+              <p class="decoder-sub">
+                Pick an ELF64 binary profile, choose a target Linux baseline, and toggle hardening or <code>DT_NEEDED</code> rules to inspect live <code>BC001</code> to <code>BC012</code> verdicts in Text, JSON, or SARIF 2.1.0.
+              </p>
+
+              <div id="bc-presets" class="preset-row" role="group" aria-label="Sample ELF64 binary profiles"></div>
+
+              <div class="sim-controls">
+                <div class="decoder-field-group">
+                  <label class="input-label" for="bc-target-select">Target baseline (<code>--target</code>)</label>
+                  <select id="bc-target-select" class="policy-select">
+                    <option value="centos-7">centos-7 (glibc 2.17, manylinux2014)</option>
+                    <option value="amazon-linux-2">amazon-linux-2 (glibc 2.26)</option>
+                    <option value="rhel-8" selected>rhel-8 (glibc 2.28, manylinux_2_28)</option>
+                    <option value="ubuntu-20.04">ubuntu-20.04 (glibc 2.31)</option>
+                    <option value="debian-11">debian-11 (glibc 2.31)</option>
+                    <option value="rhel-9">rhel-9 (glibc 2.34, manylinux_2_34)</option>
+                    <option value="amazon-linux-2023">amazon-linux-2023 (glibc 2.34)</option>
+                    <option value="ubuntu-22.04">ubuntu-22.04 (glibc 2.35)</option>
+                    <option value="debian-12">debian-12 (glibc 2.36, DT_RELR)</option>
+                    <option value="ubuntu-24.04">ubuntu-24.04 (glibc 2.39, DT_RELR)</option>
+                    <option value="rhel-10">rhel-10 (glibc 2.39, DT_RELR)</option>
+                    <option value="debian-13">debian-13 (glibc 2.41, DT_RELR)</option>
+                    <option value="fedora-42">fedora-42 (glibc 2.41, DT_RELR)</option>
+                    <option value="ubuntu-26.04">ubuntu-26.04 (glibc 2.43, DT_RELR)</option>
+                    <option value="alpine">alpine (musl / static only)</option>
+                  </select>
+                </div>
+                <div class="decoder-field-group">
+                  <label class="input-label" for="bc-forbid-needed">Forbidden <code>DT_NEEDED</code> (comma-separated)</label>
+                  <input id="bc-forbid-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libssl.so.3, libstdc++.so.6">
+                </div>
+                <div class="decoder-field-group">
+                  <label class="input-label" for="bc-allow-needed">Allowlisted <code>DT_NEEDED</code> (optional)</label>
+                  <input id="bc-allow-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libc.so.6, libm.so.6">
+                </div>
+              </div>
+
+              <fieldset class="sim-checks">
+                <legend class="input-label">Hardening and link checks</legend>
+                <div class="sim-check-grid">
+                  <label class="sim-check-item" for="bc-req-pie"><input id="bc-req-pie" type="checkbox" checked> <code>--require-pie</code></label>
+                  <label class="sim-check-item" for="bc-req-relro"><input id="bc-req-relro" type="checkbox" checked> <code>--require-relro full</code></label>
+                  <label class="sim-check-item" for="bc-req-nx"><input id="bc-req-nx" type="checkbox" checked> <code>--require-nx</code></label>
+                  <label class="sim-check-item" for="bc-req-canary"><input id="bc-req-canary" type="checkbox" checked> <code>--require-canary</code></label>
+                  <label class="sim-check-item" for="bc-forbid-rpath"><input id="bc-forbid-rpath" type="checkbox" checked> <code>--forbid-rpath</code></label>
+                  <label class="sim-check-item" for="bc-req-fortify"><input id="bc-req-fortify" type="checkbox"> <code>--require-fortify</code></label>
+                  <label class="sim-check-item" for="bc-forbid-textrel"><input id="bc-forbid-textrel" type="checkbox" checked> <code>--forbid-textrel</code></label>
+                </div>
+              </fieldset>
+
+              <dl class="decoder-result">
+                <dt>Profile</dt>
+                <dd id="bc-binary"></dd>
+                <dt>Verdict</dt>
+                <dd id="bc-verdict" aria-live="polite"></dd>
+                <dt>Rule codes</dt>
+                <dd id="bc-diagnostics"></dd>
+              </dl>
+
+              <div id="bc-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat report output format">
+                <button type="button" class="preset-btn" data-bc-format="text" aria-pressed="true">Text</button>
+                <button type="button" class="preset-btn" data-bc-format="json" aria-pressed="false">JSON</button>
+                <button type="button" class="preset-btn" data-bc-format="sarif" aria-pressed="false">SARIF 2.1.0</button>
+              </div>
+
+              <pre id="bc-output" class="sim-output" tabindex="0" role="region" aria-label="bincompat check output"><code id="bc-output-code"></code></pre>
+            </div>
           </li>
           <li>
             <div class="note-row">
