@@ -33,6 +33,8 @@ jobs:
         run: node tests/test_decoder_demo.mjs
       - name: Run bincompat simulator unit tests
         run: node tests/test_bincompat_sim.mjs
+      - name: Run convto data playground unit tests
+        run: node tests/convto-demo.test.mjs
 
   build:
     needs: verify
