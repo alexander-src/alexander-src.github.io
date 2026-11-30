@@ -61,14 +61,14 @@
     <main id="main" class="article">
       <h1>Two real x86-64 and ELF bugs that synthetic unit tests missed</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.5.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.6.0)</a>
       </p>
 
       <p>
         When compiling portable Linux releases or writing binary relinkers and instruction-lowering passes (such as lowering FMA3 or AVX2 down to baseline AVX), a single unlowered instruction in a rarely executed branch raises <code>SIGILL</code> on older CPUs. Standard unit tests only catch code paths that actually run.
       </p>
       <p>
-        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool that parses x86-64 ELF64 binaries, resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes legacy, REX, VEX, and EVEX instructions, and emits Text, JSON, or GitHub Code Scanning SARIF 2.1.0 reports.
+        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool that parses x86-64 and AArch64 (<code>EM_AARCH64</code>) ELF64 binaries, resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 44 x86-64 features (legacy, REX, VEX, EVEX, <code>zen5</code>) plus 17 ARMv8/v9 AArch64 features (<code>graviton2/3/4</code>), diffs releases with <code>diff --by-symbol</code> and <code>-r</code>, ships <code>isa-audit man</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
       </p>
 
       <h2>Design constraints set before writing code</h2>
@@ -143,7 +143,7 @@
       </div>
 
       <p>
-        Every commit runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, byte-by-byte ELF truncation fuzzing, six GCC ground-truth kernels, and cross-platform CLI integration tests across Ubuntu, macOS, and Windows in GitHub Actions.
+        Every commit runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, a 123.6k-case fuzz suite (including byte-by-byte ELF truncation fuzzing), six GCC ground-truth kernels, <code>llvm-mc</code> AArch64 vectors, and cross-platform CLI integration tests across Ubuntu, macOS, and Windows in GitHub Actions.
       </p>
     </main>
 

@@ -5,7 +5,7 @@
   <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
   <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
-  <updated>2026-11-30T02:00:00Z</updated>
+  <updated>2026-11-30T03:05:00Z</updated>
   <author>
     <name>Alexander</name>
     <uri>https://alexander-src.github.io/</uri>
@@ -16,8 +16,8 @@
     <link href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html</id>
     <published>2026-11-30T02:00:00Z</published>
-    <updated>2026-11-30T02:00:00Z</updated>
-    <summary>Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.</summary>
+    <updated>2026-11-30T03:05:00Z</updated>
+    <summary>Inside bincompat v0.4.0: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, symbol suppressions, diff -r, and BC001 to BC016 / BC101 to BC107 CI gating.</summary>
   </entry>
 
   <entry>
@@ -25,8 +25,8 @@
     <link href="https://alexander-src.github.io/case-studies/computer-use-architecture.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/computer-use-architecture.html</id>
     <published>2026-11-30T00:15:00Z</published>
-    <updated>2026-11-30T01:45:00Z</updated>
-    <summary>Architecture of computer-use v2.8.0: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, headless --selftest --json, and audit log redaction.</summary>
+    <updated>2026-11-30T03:05:00Z</updated>
+    <summary>Architecture of computer-use v2.9.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor with HiDPI multi-monitor fixes, cross-platform background mode, --bench --json, and desktop_status diagnostics.</summary>
   </entry>
 
   <entry>
@@ -34,8 +34,8 @@
     <link href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html</id>
     <published>2026-11-29T19:49:57Z</published>
-    <updated>2026-11-30T01:45:00Z</updated>
-    <summary>Four concrete ways coding agents game performance prompts, how oa v0.11.0 enforces SHA-256 test locks, ABBA interleaved A/B timing, and joint wall+RSS Pareto gating, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
+    <updated>2026-11-30T03:05:00Z</updated>
+    <summary>Four concrete ways coding agents game performance prompts, how oa v0.12.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, and joint wall+RSS Pareto gating, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
   </entry>
 
   <entry>
@@ -43,7 +43,7 @@
     <link href="https://alexander-src.github.io/case-studies/perf-and-memory.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/perf-and-memory.html</id>
     <published>2026-11-29T10:34:46Z</published>
-    <updated>2026-11-30T00:15:00Z</updated>
+    <updated>2026-11-30T03:05:00Z</updated>
     <summary>How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.</summary>
   </entry>
 
@@ -52,7 +52,7 @@
     <link href="https://alexander-src.github.io/case-studies/isa-audit.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/isa-audit.html</id>
     <published>2026-11-20T20:28:16Z</published>
-    <updated>2026-11-20T20:57:35Z</updated>
-    <summary>Architecture, live GCC ground-truth testing, and two real x86-64 and ELF bugs caught while building isa-audit in safe Rust.</summary>
+    <updated>2026-11-30T03:05:00Z</updated>
+    <summary>Architecture, live GCC ground-truth testing, dual-arch x86-64 and AArch64 decoding in isa-audit v0.6.0, and two real x86-64 and ELF bugs caught in safe Rust.</summary>
   </entry>
 </feed>

@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Hybrid desktop automation without stealing the mouse, Alexander (alexander-src)</title>
-  <meta name="description" content="Architecture of computer-use v2.8.0: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, headless --selftest --json, and audit log redaction.">
+  <meta name="description" content="Architecture of computer-use v2.9.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor with HiDPI multi-monitor fixes, cross-platform background mode, --bench --json, and desktop_status diagnostics.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Hybrid desktop automation without stealing the mouse">
-  <meta property="og:description" content="Architecture of computer-use v2.8.0: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, headless --selftest --json, and audit log redaction.">
+  <meta property="og:description" content="Architecture of computer-use v2.9.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor with HiDPI multi-monitor fixes, cross-platform background mode, --bench --json, and desktop_status diagnostics.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Hybrid desktop automation without stealing the mouse",
-    "description": "Architecture of computer-use v2.8.0: hybrid AX and 8-thread local OCR observation, 120Hz cyan overlay cursor with lost-wakeup race fixes, cross-platform background mode, layout-aware /dev/uinput input, headless --selftest --json, and audit log redaction.",
+    "description": "Architecture of computer-use v2.9.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor with HiDPI multi-monitor fixes, cross-platform background mode, --bench --json, and desktop_status diagnostics.",
     "url": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Hybrid desktop automation without stealing the mouse</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.8.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.9.0)</a>
       </p>
 
       <p>
@@ -82,7 +82,7 @@
         <li>Only when OCR returns fewer than 5 words, or when the caller explicitly asks for <code>mode: "vision"</code>, does the server emit an <code>896px</code> AVX2 <code>libturbojpeg</code> JPEG (41 to 50 KB) with a <code>0..1000</code> coordinate grid.</li>
       </ol>
       <p>
-        Running local <code>libtesseract</code> inside a long-lived server exposed two concurrency defects that synthetic happy-path tests missed. Setting <code>OMP_THREAD_LIMIT=1</code> inside the process is required to stop OpenMP thread oversubscription across the 8 worker pool threads (cutting full <code>1920x1080</code> OCR from 1,800 ms down to 108 to 161 ms); on hot reload inside an existing Linux host process, an isolated <code>memfd</code> + <code>mmap</code> helper preserves that thread limit. Separately, <code>FastOCR._ensure_init()</code> previously called <code>self.close()</code> on initialization failure while already holding its non-reentrant <code>self._lock</code>, deadlocking the worker and leaking partially created <code>TessBaseAPI</code> handles. Splitting cleanup into <code>_close_locked()</code> plus out-of-lock <code>_teardown_resources()</code> eliminated both hazards.
+        Running local <code>libtesseract</code> inside a long-lived server exposed concurrency and hang defects that synthetic happy-path tests missed. Setting <code>OMP_THREAD_LIMIT=1</code> inside the process is required to stop OpenMP thread oversubscription across the 8 worker pool threads (cutting full <code>1920x1080</code> OCR from 1,800 ms down to 108 to 161 ms); on hot reload inside an existing Linux host process, an isolated <code>memfd</code> + <code>mmap</code> helper preserves that thread limit, guarded by bounded OCR IPC timeouts, dead-worker recovery, and a <code>160x90</code> blake2b frame cache. Separately, <code>FastOCR._ensure_init()</code> previously called <code>self.close()</code> on initialization failure while already holding its non-reentrant <code>self._lock</code>, deadlocking the worker and leaking partially created <code>TessBaseAPI</code> handles. Splitting cleanup into <code>_close_locked()</code> plus out-of-lock <code>_teardown_resources()</code> eliminated both hazards.
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="Measured local subsystem latencies on Linux Wayland">
@@ -216,16 +216,16 @@
 
       <h2>5. Install and verify locally</h2>
       <p>
-        Standalone installation writes <code>~/.local/bin/computer-use-mcp</code> (or a PowerShell shim on Windows) and runs non-destructive protocol and backend self-tests:
+        Standalone installation writes <code>~/.local/bin/computer-use-mcp</code> (or a PowerShell shim on Windows) and runs non-destructive protocol, backend, and <code>desktop_status</code> runtime diagnostics:
       </p>
       <pre tabindex="0" role="region" aria-label="computer-use install and verification commands"><code>git clone https://github.com/alexander-src/computer-use.git
 cd computer-use
 ./install.sh --standalone
 
-# Version, headless JSON self-test, latency benchmark, and full test suite
+# Version, headless JSON self-test, JSON latency benchmark, and full test suite
 python3 scripts/computer_use_mcp.py --version
 python3 scripts/computer_use_mcp.py --selftest --json
-python3 scripts/computer_use_mcp.py --bench
+python3 scripts/computer_use_mcp.py --bench --json
 python3 scripts/computer_use_mcp.py --demo-cursor
 python3 -m unittest discover -s tests -v</code></pre>
 

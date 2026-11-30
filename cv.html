@@ -307,7 +307,7 @@
           </tr>
           <tr>
             <th scope="row">Systems &amp; Binaries</th>
-            <td>x86-64 ISA (SSE, AVX, AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512), ELF64, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
+            <td>x86-64 ISA (SSE, AVX/AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512, CET), AArch64 (NEON, LSE, SVE/SVE2, BTI, PAC), ELF64, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
           </tr>
           <tr>
             <th scope="row">Testing &amp; CI</th>
@@ -322,43 +322,43 @@
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>oa</code>: Cross-language profiler, A/B benchmark harness &amp; MCP optimization loop</div>
-            <div class="entry-meta">Rust (v0.11.0, MSRV 1.75) &middot; github.com/alexander-src/oa</div>
+            <div class="entry-meta">Rust (v0.12.0, MSRV 1.75) &middot; github.com/alexander-src/oa</div>
           </div>
           <ul>
-            <li>Built a cross-language performance CLI and 14-tool MCP server combining Linux <code>perf</code>/stack profiling, interleaved A/B benchmarking (bootstrap 95% CIs, Mann-Whitney U p-values), SHA-256 equivalence gating, live peak-heap diffing (<code>--heap-track</code>), <code>--flag=value</code>/<code>completions</code>, static musl builds, and GitHub Action guardrails.</li>
+            <li>Built a cross-language performance CLI and 14-tool MCP server combining Linux <code>perf</code>/stack profiling, interleaved A/B and 3+ candidate matrix benchmarking (<code>--git-refs</code>, bootstrap 95% CIs, Mann-Whitney U), statistical <code>oa bisect</code>, SHA-256 equivalence gating, <code>--heap-track</code> peak-heap diffing, HTML/CSV/SARIF 2.1.0 exports, <code>oa man</code>, an 8,500-case fuzz suite, static musl builds, and GitHub Action guardrails.</li>
             <li>Validated against real upstream repositories across Rust, C, C++20, and Python, backing merged and active PRs in <code>sharkdp/bat</code> (1.80x), <code>Delgan/loguru</code> (4 commits merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decode).</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>isa-audit</code>: x86-64 ELF64 binary ISA feature auditor and CI gate</div>
-            <div class="entry-meta">Rust (Zero deps, v0.5.0) &middot; github.com/alexander-src/isa-audit</div>
+            <div class="entry-title"><code>isa-audit</code>: Dual-arch x86-64 &amp; AArch64 ELF64 ISA feature auditor and CI gate</div>
+            <div class="entry-meta">Rust (Zero deps, v0.6.0) &middot; github.com/alexander-src/isa-audit</div>
           </div>
           <ul>
-            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> ELF64 parser and x86-64 decoder (427 KB stripped) supporting legacy, REX, VEX2, VEX3, and EVEX (including GFNI and 7 post-v4 AVX-512 extensions) with <code>STT_FUNC</code> resync, decoding <code>/usr/bin/objdump</code> at 281.6 MiB/s (70.1M insns/s) with 0 recovery steps.</li>
-            <li>Verified against live <code>g++ -O2</code> ISA kernels and byte-by-byte ELF truncation fuzzing; ships target gates (<code>x86-64-v1..v4</code>, <code>avx-no-fma</code>, <code>icelake</code>, <code>zen4</code>, <code>sapphirerapids</code>), recursive <code>-r</code> scans, <code>--by-symbol</code>, <code>diff --fail-on-regression</code>, <code>completions</code>, Text/JSON/Markdown/SARIF 2.1.0/<code>github</code> output, and 6-target releases.</li>
+            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> ELF64 parser and dual-arch decoder (427 KB stripped) covering 44 x86-64 features (legacy/REX/VEX/EVEX, <code>zen5</code>) plus AArch64 (<code>EM_AARCH64</code>, 17 ARMv8/v9 features, <code>graviton2/3/4</code>) with <code>STT_FUNC</code> resync, decoding <code>/usr/bin/objdump</code> at 281.6 MiB/s (70.1M insns/s) with 0 recovery steps.</li>
+            <li>Verified against live <code>g++ -O2</code> ISA kernels, <code>llvm-mc</code> AArch64 vectors, and a 123.6k-case fuzz suite; ships target gates (<code>x86-64-v1..v4</code>, <code>avx-no-fma</code>, <code>icelake</code>, <code>zen4/5</code>, <code>sapphirerapids</code>, <code>graviton2..4</code>), recursive <code>-r</code> scans, <code>diff --by-symbol</code>/<code>-r</code>, <code>isa-audit man</code>, <code>completions</code>, Text/JSON/Markdown/SARIF 2.1.0/<code>github</code> output, and 6-target releases.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>bincompat</code> &amp; <code>convto</code>: Zero-dependency Rust Linux binary and CLI utilities</div>
-            <div class="entry-meta">Rust (Zero deps, v0.3.0) &middot; github.com/alexander-src</div>
+            <div class="entry-meta">Rust (Zero deps, v0.4.0) &middot; github.com/alexander-src</div>
           </div>
           <ul>
-            <li><code>bincompat</code>: streaming ELF64 scanner reporting <code>GLIBC</code>/<code>GLIBCXX</code> floors, <code>GLIBC_ABI_DT_RELR</code>, <code>DT_TEXTREL</code> (<code>BC012</code>), and <code>PIE</code>/<code>RELRO</code>/<code>NX</code>/canary hardening across 14 glibc baselines + <code>alpine</code> (musl) with <code>-r</code> scans, TOML <code>--config</code>, <code>completions</code>, SARIF 2.1.0, and 6-target releases.</li>
-            <li><code>convto</code> (MSRV 1.80): parallel file-manager context menu and CLI with pure-Rust <code>info</code>/<code>probe</code> header inspection, named <code>--profile</code> shrink presets, recursive <code>-r</code> atomic writes, <code>completions</code>, zip-slip-checked archive repacking, and 6-target releases.</li>
+            <li><code>bincompat</code>: streaming ELF64 scanner with stripped <code>PT_DYNAMIC</code>+<code>PT_LOAD</code> fallback, <code>GLIBC</code>/<code>GLIBCXX</code>/<code>DT_RELR</code> floors, <code>DT_TEXTREL</code> (<code>BC012</code>), <code>PT_GNU_PROPERTY</code> CET/BTI/PAC &amp; x86-64 ISA notes (<code>BC013..BC016</code>), <code>--allow-symbol</code>/<code>--ignore-weak-symbols</code>/<code>--exclude</code>, <code>diff -r</code>, <code>bincompat man</code>, 14 glibc baselines + <code>alpine</code>, TOML <code>--config</code>, and SARIF 2.1.0.</li>
+            <li><code>convto</code> (MSRV 1.80): parallel file-manager context menu and CLI with pure-Rust header probing (TIFF/ICO/QOI/PSD/SVG/AVIF/EXIF/WAV/FLAC/Ogg/MP3/PDF), convert transforms (<code>--resize</code>/<code>--fps</code>/<code>--audio-bitrate</code>/<code>--strip</code>), <code>--exclude</code>/<code>--manifest</code>, <code>convto man</code>, atomic recursive writes, and zip-slip-checked archive repacking.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
             <div class="entry-title"><code>computer-use</code>: Cross-platform native desktop automation MCP server</div>
-            <div class="entry-meta">Python / C (v2.8.0) &middot; github.com/alexander-src/computer-use</div>
+            <div class="entry-meta">Python / C (v2.9.0) &middot; github.com/alexander-src/computer-use</div>
           </div>
           <ul>
-            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS with 4.5 ms capture + JPEG, 120Hz cyan AI cursor preserving the physical mouse, 8-thread <code>tessdata_fast</code> OCR, AT-SPI2/UIA/<code>AXUIElement</code> trees, background mode, <code>--version</code>, headless <code>--selftest --json</code>, and cross-OS hardening.</li>
+            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS with 4.5 ms capture + JPEG, 120Hz cyan AI cursor (HiDPI multi-monitor fixes), 8-thread <code>tessdata_fast</code> OCR with bounded IPC timeouts, dead-worker recovery, and a <code>160x90</code> blake2b cache, AT-SPI2/UIA/<code>AXUIElement</code> trees, background mode, <code>--bench --json</code>, and <code>desktop_status</code> diagnostics.</li>
           </ul>
         </div>
       </section>
@@ -403,7 +403,7 @@
           <ul>
             <li>Cross-check binary parsers and instruction decoders against live <code>g++</code> output, GNU <code>readelf</code>, and <code>objdump</code> rather than relying only on synthetic fixtures.</li>
             <li>Enforce <code>cargo fmt --check</code>, <code>clippy -D warnings</code>, byte-by-byte truncation fuzzing, and Linux/macOS/Windows CI on every commit.</li>
-            <li>Publish Homebrew formulas for <code>oa</code>, <code>isa-audit</code>, <code>bincompat</code>, and <code>convto</code> via <a href="https://github.com/alexander-src/homebrew-tap">github.com/alexander-src/homebrew-tap</a> (<code>brew install alexander-src/tap/...</code>).</li>
+            <li>Publish Homebrew formulas for <code>oa</code>, <code>isa-audit</code>, <code>bincompat</code>, and <code>convto</code> via <a href="https://github.com/alexander-src/homebrew-tap">github.com/alexander-src/homebrew-tap</a> (4-arch prebuilt binaries and bundled <code>man(1)</code> manpages via <code>brew install alexander-src/tap/...</code>).</li>
           </ul>
         </div>
       </section>
