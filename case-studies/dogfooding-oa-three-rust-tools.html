@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Dogfooding oa on three zero-dependency Rust tools, Alexander (alexander-src)</title>
-  <meta name="description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.">
+  <meta name="description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), bincompat (4.21x across 4,958 ELFs, -44.7% RSS), and a self-dogfooded oa v0.13.0 pass (2.12x HTML, -49.2% RSS), all SHA-256 identical.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Dogfooding oa on three zero-dependency Rust tools">
-  <meta property="og:description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.">
+  <meta property="og:description" content="Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), bincompat (4.21x across 4,958 ELFs, -44.7% RSS), and a self-dogfooded oa v0.13.0 pass (2.12x HTML, -49.2% RSS), all SHA-256 identical.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Dogfooding oa on three zero-dependency Rust tools",
-    "description": "Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), and bincompat (4.21x across 4,958 ELFs, -44.7% RSS), all SHA-256 identical.",
+    "description": "Profile-guided optimizations verified with oa compare across convto (62.14x JSON to TOML, -65.2% RSS), isa-audit (8.72x on libLLVM.so.23.1, 3,389 MiB/s), bincompat (4.21x across 4,958 ELFs, -44.7% RSS), and a self-dogfooded oa v0.13.0 pass (2.12x HTML, -49.2% RSS), all SHA-256 identical.",
     "url": "https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/dogfooding-oa-three-rust-tools.html",
     "datePublished": "2026-11-30",
@@ -61,11 +61,11 @@
     <main id="main" class="article">
       <h1>Dogfooding oa on three zero-dependency Rust tools</h1>
       <p class="article-meta">
-        November 2026 &middot; Empirical optimization write-up for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.12.0</a> across <a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a>, <a href="https://github.com/alexander-src/isa-audit/pull/21" target="_blank" rel="noopener noreferrer">isa-audit#21</a>, and <a href="https://github.com/alexander-src/bincompat/pull/20" target="_blank" rel="noopener noreferrer">bincompat#20</a>
+        November 2026 &middot; Empirical optimization write-up for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.13.0</a> across <a href="https://github.com/alexander-src/convto/pull/21" target="_blank" rel="noopener noreferrer">convto#21</a>, <a href="https://github.com/alexander-src/isa-audit/pull/21" target="_blank" rel="noopener noreferrer">isa-audit#21</a>, and <a href="https://github.com/alexander-src/bincompat/pull/20" target="_blank" rel="noopener noreferrer">bincompat#20</a>
       </p>
 
       <p>
-        After shipping <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.12.0</a>, I ran its profile-and-gate loop against three of my own zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust CLIs: <code>convto</code> (structured data conversion and header probing), <code>isa-audit</code> (x86-64 and AArch64 ELF64 instruction auditing), and <code>bincompat</code> (ELF64 ABI and hardening batch scanning).
+        After shipping the earlier <code>v0.12.0</code> release of <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a>, I ran its profile-and-gate loop against three of my own zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust CLIs: <code>convto</code> (structured data conversion and header probing), <code>isa-audit</code> (x86-64 and AArch64 ELF64 instruction auditing), and <code>bincompat</code> (ELF64 ABI and hardening batch scanning).
       </p>
       <p>
         Each pull request started with <code>oa profile</code> (rootless Linux <code>perf</code> plus <code>--heap-track</code>) and then faced <code>oa compare --check-output --pairs 11 --warmup 2 --metric pareto</code> against <code>main</code> in a detached shadow worktree, enforcing exact stdout SHA-256 parity, Mann-Whitney U <code>p &lt;= 0.01</code>, a 95% bootstrap confidence interval, and zero Peak RSS regression. You can inspect the underlying statistical math in the <a href="../index.html#oa-stats-sim">interactive oa playground</a>.
@@ -176,6 +176,11 @@
   --build "cargo build --release" \
   --bench "./target/release/isa-audit scan /usr/lib/libLLVM.so.23.1 --format json" \
   --pairs 11 --warmup 2 --metric pareto --check-output --pin-core 0</code></pre>
+
+      <h2>5. Follow-up: dogfooding <code>oa</code> on itself (<code>v0.13.0</code>)</h2>
+      <p>
+        Before tagging <a href="https://github.com/alexander-src/oa/releases/tag/v0.13.0" target="_blank" rel="noopener noreferrer">oa v0.13.0</a>, I pointed the same <code>oa profile</code> and <code>oa compare --check-output --metric pareto</code> workflow at <code>oa</code>'s own reporting and statistics pipeline. Eliminating redundant string allocations and intermediate formatting buffers delivered 2.12x faster HTML report generation and 2.10x faster text output while cutting Peak RSS by 49.2% and heap allocations by 68.8%, with bit-identical SHA-256 outputs.
+      </p>
 
       <h2>Limitations</h2>
       <ul>

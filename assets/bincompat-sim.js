@@ -1,5 +1,5 @@
 /**
- * Client-side bincompat v0.4.0 ELF64 compatibility and hardening policy simulator.
+ * Client-side bincompat v0.5.0 ELF64 compatibility and hardening policy simulator.
  * Mirrors bincompat's Rust src/elf.rs, src/version.rs, src/distro.rs, src/policy.rs,
  * and src/report.rs (BC001..BC016 rules, PT_GNU_PROPERTY CET/BTI/PAC/x86-64 ISA notes,
  * symbol suppressions, 14 glibc distro baselines + alpine/musl, Text/JSON/SARIF 2.1.0).
@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  const TOOL_VERSION = "0.4.0";
+  const TOOL_VERSION = "0.5.0";
   const TOOL_INFO_URI = "https://github.com/alexander-src/bincompat";
   const SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json";
   const U32_MAX = 4294967295;
