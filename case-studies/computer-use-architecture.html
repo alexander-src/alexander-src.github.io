@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Hybrid desktop automation without stealing the mouse, Alexander (alexander-src)</title>
-  <meta name="description" content="Architecture of computer-use v2.10.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor, audit log rotation (0o600 + O_NOFOLLOW), dry_run validation, sanitized JSONL trace export, --replay-dry-run, and desktop_status telemetry.">
+  <meta name="description" content="Architecture of computer-use v2.11.0: hybrid AX and 8-thread local OCR with spatial ocr_lines grouping, 8-connected changed_regions diffs, window/area ROI cropping, COMPUTER_USE_ALLOW_APPS/DENY_APPS policy guards, --doctor and --schema, 120Hz cyan overlay cursor, rotated 0o600 audit logs, and desktop_status telemetry.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Hybrid desktop automation without stealing the mouse">
-  <meta property="og:description" content="Architecture of computer-use v2.10.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor, audit log rotation (0o600 + O_NOFOLLOW), dry_run validation, sanitized JSONL trace export, --replay-dry-run, and desktop_status telemetry.">
+  <meta property="og:description" content="Architecture of computer-use v2.11.0: hybrid AX and 8-thread local OCR with spatial ocr_lines grouping, 8-connected changed_regions diffs, window/area ROI cropping, COMPUTER_USE_ALLOW_APPS/DENY_APPS policy guards, --doctor and --schema, 120Hz cyan overlay cursor, rotated 0o600 audit logs, and desktop_status telemetry.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Hybrid desktop automation without stealing the mouse",
-    "description": "Architecture of computer-use v2.10.0: hybrid AX and 8-thread local OCR with bounded IPC timeouts and a 160x90 blake2b cache, 120Hz cyan overlay cursor, audit log rotation (0o600 + O_NOFOLLOW), dry_run validation, sanitized JSONL trace export, --replay-dry-run, and desktop_status telemetry.",
+    "description": "Architecture of computer-use v2.11.0: hybrid AX and 8-thread local OCR with spatial ocr_lines grouping, 8-connected changed_regions diffs, window/area ROI cropping, COMPUTER_USE_ALLOW_APPS/DENY_APPS policy guards, --doctor and --schema, 120Hz cyan overlay cursor, rotated 0o600 audit logs, and desktop_status telemetry.",
     "url": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Hybrid desktop automation without stealing the mouse</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.10.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.11.0)</a>
       </p>
 
       <p>
@@ -222,12 +222,14 @@
 cd computer-use
 ./install.sh --standalone
 
-# Version, headless JSON self-test, JSON latency benchmark, and full test suite
+# Version, host diagnostics, MCP schema export, headless self-test, benchmark, and test suite
 python3 scripts/computer_use_mcp.py --version
+python3 scripts/computer_use_mcp.py --doctor --json
+python3 scripts/computer_use_mcp.py --schema
 python3 scripts/computer_use_mcp.py --selftest --json
 python3 scripts/computer_use_mcp.py --bench --json
 python3 scripts/computer_use_mcp.py --demo-cursor
-python3 -m unittest discover -s tests -v</code></pre>
+python3 -W error -m unittest discover -s tests -v</code></pre>
 
       <h2>Limitations</h2>
       <ul>

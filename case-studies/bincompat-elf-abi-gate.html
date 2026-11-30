@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Static ELF64 ABI and hardening gating in zero-dependency Rust, Alexander (alexander-src)</title>
-  <meta name="description" content="Inside bincompat v0.5.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, bincompat tree, bincompat explain, JSON snapshot diff, HTML reports, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <meta name="description" content="Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Static ELF64 ABI and hardening gating in zero-dependency Rust">
-  <meta property="og:description" content="Inside bincompat v0.5.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, bincompat tree, bincompat explain, JSON snapshot diff, HTML reports, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <meta property="og:description" content="Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Static ELF64 ABI and hardening gating in zero-dependency Rust",
-    "description": "Inside bincompat v0.5.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, bincompat tree, bincompat explain, JSON snapshot diff, HTML reports, and BC001 to BC016 / BC101 to BC107 CI gating.",
+    "description": "Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.",
     "url": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Static ELF64 ABI and hardening gating in zero-dependency Rust</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat (v0.5.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat (v0.6.0)</a>
       </p>
 
       <p>
@@ -153,9 +153,9 @@
         Reading <code>PT_GNU_PROPERTY</code> first keeps CET, BTI, PAC, and ISA level checks working on stripped binaries with <code>e_shoff == 0</code>, while falling back to <code>.note.gnu.property</code> covers relocatable <code>ET_REL</code> object files that lack program headers. Ground-truth integration tests in <code>tests/readelf_ground_truth.rs</code> cross-check every parsed flag and ISA level directly against live <code>readelf -n</code> output on <code>/usr/bin/env</code>, <code>/usr/bin/ls</code>, and <code>/usr/bin/gcc</code>.
       </p>
 
-      <h2>4. Policy rules (<code>BC001</code> to <code>BC016</code>), diff rules (<code>BC101</code> to <code>BC107</code>), and CI outputs</h2>
+      <h2>4. Policy rules (<code>BC001</code> to <code>BC016</code>), diff rules (<code>BC101</code> to <code>BC107</code>), DSO export ABI rules (<code>BC201</code> to <code>BC203</code>), and CI outputs</h2>
       <p>
-        <code>bincompat</code> separates binary inspection from policy evaluation so the same rules run identically from CLI flags, a zero-dependency TOML config file (<code>-c bincompat.toml</code>, with deterministic precedence <code>config target -&gt; config overrides -&gt; CLI --target -&gt; CLI explicit overrides</code>), recursive non-symlink directory walks (<code>-r</code>), or build-to-build comparisons (<code>bincompat diff</code>). Version comparisons normalize trailing zeros numerically (<code>2.9 &lt; 2.28</code>, <code>2.3 == 2.3.0</code>) across 14 built-in glibc distro baselines (<code>centos-7</code> through <code>ubuntu-26.04</code>) plus <code>alpine</code> (<code>musl</code>).
+        <code>bincompat</code> separates binary inspection from policy evaluation so the same 26 rules run identically from CLI flags, a zero-dependency TOML config file (<code>-c bincompat.toml</code>, with deterministic precedence <code>config target -&gt; config overrides -&gt; CLI --target -&gt; CLI explicit overrides</code>), recursive non-symlink directory walks (<code>-r</code>), transitive dependency-tree gating (<code>check --tree</code>), exported-symbol inspection (<code>bincompat exports</code>), or build-to-build comparisons (<code>bincompat diff</code>). Version comparisons normalize trailing zeros numerically (<code>2.9 &lt; 2.28</code>, <code>2.3 == 2.3.0</code>) across 14 built-in glibc distro baselines (<code>centos-7</code> through <code>ubuntu-26.04</code>) plus <code>alpine</code> (<code>musl</code>).
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="bincompat check and diff rule catalog">
@@ -223,12 +223,18 @@
               <td><code>AddedNeededLibrary</code> .. <code>X86IsaNoteBumped</code></td>
               <td>New <code>DT_NEEDED</code>, raised version floor, new ABI tag/RPATH, weakened hardening, changed <code>PT_INTERP</code>, or raised x86-64 ISA note</td>
             </tr>
+            <tr>
+              <td><code>BC201</code> to <code>BC203</code></td>
+              <td><code>diff</code> / <code>exports</code></td>
+              <td><code>RemovedExportedSymbol</code> / <code>VerdefChanged</code> / <code>ExportAbiChanged</code></td>
+              <td>Removed exported DSO symbol, removed or altered <code>DT_VERDEF</code> node or parent chain, or incompatible symbol type, visibility, or <code>@@VER</code> to <code>@VER</code> demotion</td>
+            </tr>
           </tbody>
         </table>
       </div>
 
       <p>
-        Every subcommand renders deterministic Text, JSON, Markdown, SARIF 2.1.0 (with <code>invocations</code> and RFC 3986 URI normalization for GitHub Code Scanning), or native <code>--format github</code> annotations, exiting <code>0</code> on pass, <code>1</code> on violation or regression, and <code>2</code> on I/O or malformed ELF input. Want to experiment with distro targets, hardening toggles, and SARIF output in the browser? Open the <a href="../index.html#bincompat-sim">bincompat ELF policy simulator</a> on the homepage.
+        Every subcommand renders deterministic Text, JSON, Markdown, HTML, SARIF 2.1.0 (with <code>invocations</code> and RFC 3986 URI normalization for GitHub Code Scanning), or native <code>--format github</code> annotations, exiting <code>0</code> on pass, <code>1</code> on violation or regression, and <code>2</code> on I/O or malformed ELF input. Want to experiment with distro targets, hardening toggles, dependency trees, DSO export diffs, and SARIF output in the browser? Open the <a href="../index.html#bincompat-sim">bincompat ELF policy simulator</a> on the homepage.
       </p>
 
       <h2>5. Reproduce locally</h2>
