@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>CV | Alexander (alexander-src)</title>
   <meta name="description" content="1-page technical CV for Alexander (alexander-src), Systems Software Engineer.">
   <link rel="canonical" href="https://alexander-src.github.io/cv.html">
@@ -11,8 +14,10 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://alexander-src.github.io/cv.html">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <script src="assets/profile.js?v=3" defer></script>
-  <script src="assets/main.js?v=3" defer></script>
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="assets/theme-init.js?v=4"></script>
+  <script src="assets/profile.js?v=4" defer></script>
+  <script src="assets/main.js?v=4" defer></script>
   <style>
     :root {
       --ink: #161513;
@@ -217,15 +222,17 @@
       font-size: 0.87rem;
     }
 
+    .skills-table th,
     .skills-table td {
       padding: 3px 0;
       vertical-align: top;
       color: var(--ink-2);
     }
 
-    .skills-table td:first-child {
+    .skills-table th[scope="row"] {
       width: 170px;
       font-weight: 700;
+      text-align: left;
       color: var(--ink);
       padding-right: 12px;
     }
@@ -237,7 +244,7 @@
         border: none;
         border-radius: 0;
       }
-      .skills-table td:first-child { width: 120px; }
+      .skills-table th[scope="row"] { width: 120px; }
     }
 
     @media print {
@@ -254,7 +261,7 @@
       .entry { margin-bottom: 6px; }
       .entry ul { margin: 3px 0 0; }
       .entry li { margin-bottom: 2px; }
-      .skills-table td { padding: 1.5px 0; }
+      .skills-table th, .skills-table td { padding: 1.5px 0; }
       .cv-links a, .entry a { color: #161513; text-decoration: none; }
     }
   </style>
@@ -267,7 +274,7 @@
       <a href="index.html">Back to home</a>
       <span>1-page printable CV</span>
     </div>
-    <button class="print-btn" type="button" onclick="window.print()">Print or save as PDF</button>
+    <button id="print-cv-btn" class="print-btn" type="button">Print or save as PDF</button>
   </div>
 
   <main id="main">
@@ -295,15 +302,15 @@
         <h2>Technical Skills</h2>
         <table class="skills-table">
           <tr>
-            <td>Languages</td>
+            <th scope="row">Languages</th>
             <td>Rust, C++20, C, Python 3, TypeScript, JavaScript, HLSL, Bash</td>
           </tr>
           <tr>
-            <td>Systems &amp; Binaries</td>
+            <th scope="row">Systems &amp; Binaries</th>
             <td>x86-64 ISA (SSE, AVX, AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512), ELF64, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
           </tr>
           <tr>
-            <td>Testing &amp; CI</td>
+            <th scope="row">Testing &amp; CI</th>
             <td>Git, GitHub Actions (Linux/macOS/Windows CI), SARIF 2.1.0, interleaved A/B benchmarking, differential fuzzing, truncation fuzzing</td>
           </tr>
         </table>

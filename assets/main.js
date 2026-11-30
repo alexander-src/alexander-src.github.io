@@ -20,8 +20,26 @@
     }
   }
 
+  function resolveTheme() {
+    const saved = readSavedTheme();
+    if (saved === "dark" || saved === "light") {
+      return saved;
+    }
+    const current = root.getAttribute("data-theme");
+    if (current === "dark" || current === "light") {
+      return current;
+    }
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+      ? "dark"
+      : "light";
+  }
+
   function applyTheme(theme) {
     root.setAttribute("data-theme", theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) {
+      meta.setAttribute("content", theme === "dark" ? "#111111" : "#fcfcfb");
+    }
     const btn = document.getElementById("theme-toggle");
     if (btn) {
       const isDark = theme === "dark";
@@ -31,11 +49,10 @@
     }
   }
 
-  const saved = readSavedTheme();
-  applyTheme(saved === "dark" || saved === "light" ? saved : "light");
+  applyTheme(resolveTheme());
 
   document.addEventListener("DOMContentLoaded", function () {
-    applyTheme(root.getAttribute("data-theme") || "light");
+    applyTheme(resolveTheme());
 
     const themeBtn = document.getElementById("theme-toggle");
     if (themeBtn) {
@@ -43,6 +60,13 @@
         const next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
         saveTheme(next);
         applyTheme(next);
+      });
+    }
+
+    const printBtn = document.getElementById("print-cv-btn");
+    if (printBtn) {
+      printBtn.addEventListener("click", function () {
+        window.print();
       });
     }
 

@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Profile-guided CPU and peak RSS optimization, Alexander (alexander-src)</title>
   <meta name="description" content="How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/perf-and-memory.html">
@@ -30,12 +33,14 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="../assets/styles.css?v=3">
-  <script src="../assets/profile.js?v=3" defer></script>
-  <script src="../assets/main.js?v=3" defer></script>
+  <link rel="stylesheet" href="../assets/styles.css?v=4">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -104,15 +109,15 @@
       </p>
 
       <h2>Measured results summary</h2>
-      <div class="table-scroll">
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Measured performance and memory results summary">
         <table class="data-table">
           <thead>
             <tr>
-              <th>PR</th>
-              <th>Language</th>
-              <th>Wall time (median)</th>
-              <th>Peak RSS</th>
-              <th>Status</th>
+              <th scope="col">PR</th>
+              <th scope="col">Language</th>
+              <th scope="col">Wall time (median)</th>
+              <th scope="col">Peak RSS</th>
+              <th scope="col">Status</th>
             </tr>
           </thead>
           <tbody>

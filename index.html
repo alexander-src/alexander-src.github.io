@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Alexander (alexander-src)</title>
   <meta name="description" content="Systems performance, Linux tooling, and binary analysis in Rust, C++20, C, and Python. Projects, technical notes, and CV.">
   <link rel="canonical" href="https://alexander-src.github.io/">
@@ -35,13 +38,15 @@
   }
   </script>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="assets/theme-init.js?v=4"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=3">
-  <script src="assets/profile.js?v=3" defer></script>
-  <script src="assets/main.js?v=3" defer></script>
-  <script src="assets/decoder-demo.js?v=3" defer></script>
+  <link rel="stylesheet" href="assets/styles.css?v=4">
+  <script src="assets/profile.js?v=4" defer></script>
+  <script src="assets/main.js?v=4" defer></script>
+  <script src="assets/decoder-demo.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -51,6 +56,7 @@
       <div class="header-row">
         <a class="site-name" href="index.html" data-profile-name>Alexander</a>
         <nav class="site-nav" aria-label="Primary">
+          <a href="index.html" aria-current="page">Home</a>
           <a href="cv.html">CV</a>
           <a href="https://github.com/alexander-src" target="_blank" rel="noopener noreferrer">GitHub</a>
           <a href="mailto:alex.laros@proton.me">Email</a>
@@ -118,7 +124,7 @@
             Pick a real machine-code sequence or type hex bytes to test how <code>isa-audit</code> classifies prefixes and checks the <code>avx-no-fma</code> target policy.
           </p>
 
-          <div id="decoder-presets" class="preset-row" aria-label="Sample x86-64 instructions"></div>
+          <div id="decoder-presets" class="preset-row" role="group" aria-label="Sample x86-64 instructions"></div>
 
           <label class="input-label" for="hex-input">Hex instruction bytes</label>
           <input id="hex-input" class="hex-field" type="text" spellcheck="false" autocomplete="off" aria-describedby="decoder-status">
