@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Static ELF64 ABI and hardening gating in zero-dependency Rust, Alexander (alexander-src)</title>
+  <meta name="description" content="Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <link rel="canonical" href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
+  <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
+  <meta property="og:title" content="Static ELF64 ABI and hardening gating in zero-dependency Rust">
+  <meta property="og:description" content="Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Static ELF64 ABI and hardening gating in zero-dependency Rust",
+    "description": "Inside bincompat: parsing ELF64 dynamic tables, stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED symbol attribution, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, and BC001 to BC016 / BC101 to BC107 CI gating.",
+    "url": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
+    "mainEntityOfPage": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
+    "datePublished": "2026-11-30",
+    "dateModified": "2026-11-30",
+    "author": {
+      "@type": "Person",
+      "name": "Alexander",
+      "alternateName": "alexander-src",
+      "url": "https://alexander-src.github.io/"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=8">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Static ELF64 ABI and hardening gating in zero-dependency Rust</h1>
+      <p class="article-meta">
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a>
+      </p>
+
+      <p>
+        Linux release binaries break on customer hosts in quiet, repeatable ways. A runner image upgrades from Ubuntu 22.04 to 24.04, and one call to <code>strtol</code> or <code>arc4random</code> silently pulls in <code>__isoc23_strtol@GLIBC_2.38</code>, <code>GLIBCXX_3.4.32</code>, or <code>GLIBC_ABI_DT_RELR</code> (<code>-z pack-relative-relocs</code>). The binary builds cleanly, passes every unit test on the CI runner, and then dies at process startup on RHEL 8 or Debian 11 before <code>main()</code> executes.
+      </p>
+      <p>
+        Security controls regress the same way. A CMake flag refactor drops <code>-fPIE</code>, downgrades <code>PT_GNU_RELRO</code> from full to partial by losing <code>DT_BIND_NOW</code>, leaks a build-machine <code>DT_RUNPATH</code> or empty <code>:</code> current-directory search entry, introduces <code>DT_TEXTREL</code>, or strips Intel CET and ARM64 BTI/PAC <code>PT_GNU_PROPERTY</code> notes. I built <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> in zero-dependency safe Rust (<code>#![forbid(unsafe_code)]</code>) to parse ELF64 binaries directly, fail CI with exact offending symbols and rule IDs, and diff releases before shipping. You can test the policy engine live in the <a href="../index.html#bincompat-sim">interactive bincompat policy simulator</a>.
+      </p>
+
+      <h2>1. Streaming ELF64 reads and <code>PT_DYNAMIC</code> fallback when sections are stripped</h2>
+      <p>
+        Early versions read the entire binary into a <code>Vec&lt;u8&gt;</code> and relied on section headers (<code>SHT_DYNAMIC</code>, <code>SHT_DYNSYM</code>, <code>SHT_GNU_VERSYM</code>, <code>SHT_GNU_VERNEED</code>). Both assumptions fail in production: large release artifacts waste memory when only small metadata tables are needed, and packed or stripped binaries can set <code>e_shoff == 0</code> and <code>e_shnum == 0</code> while remaining completely valid ELF executables for the Linux kernel and dynamic linker.
+      </p>
+      <p>
+        In <code>src/elf.rs</code>, <code>analyze_file()</code> now uses targeted <code>File</code> seeks and <code>read_exact()</code> calls bounded against file length before any allocation, resolves extended program header counts (<code>PN_XNUM</code>, <code>e_phnum == 0xffff</code>) from section 0 <code>sh_info</code>, caches linked <code>SHT_STRTAB</code> slices, and skips <code>SHT_SYMTAB</code> when stack canary symbols are already found in <code>.dynsym</code>.
+      </p>
+      <p>
+        When section headers are absent, <code>parse_pt_dynamic_fallback()</code> switches to program headers alone. Every virtual address discovered in <code>PT_DYNAMIC</code> (<code>DT_STRTAB</code>, <code>DT_SYMTAB</code>, <code>DT_HASH</code>, <code>DT_GNU_HASH</code>, <code>DT_VERSYM</code>, <code>DT_VERNEED</code>) passes through checked <code>PT_LOAD</code> translation in <code>vaddr_to_file_offset()</code>:
+      </p>
+      <pre tabindex="0" role="region" aria-label="Checked PT_LOAD virtual-address translation in bincompat"><code>fn vaddr_to_file_offset(loads: &amp;[LoadSegment], vaddr: u64, file_len: u64) -&gt; Option&lt;(u64, u64)&gt; {
+    for seg in loads {
+        if vaddr &gt;= seg.p_vaddr {
+            let delta = vaddr - seg.p_vaddr;
+            if delta &lt; seg.p_filesz {
+                let file_off = seg.p_offset.checked_add(delta)?;
+                let seg_end = seg.p_offset.checked_add(seg.p_filesz)?.min(file_len);
+                if file_off &lt; seg_end {
+                    return Some((file_off, seg_end - file_off));
+                }
+            }
+        }
+    }
+    None
+}</code></pre>
+      <p>
+        The trickiest part of section-less parsing is determining how many symbols live in <code>DT_SYMTAB</code>, because ELF stores no <code>DT_SYMSZ</code> dynamic tag. <code>bincompat</code> recovers the symbol count from SysV <code>DT_HASH</code> (reading the 4-byte <code>nchain</code> field at offset 4) or, when only GNU hashing is present, parses <code>DT_GNU_HASH</code> (<code>nbuckets</code>, <code>symoffset</code>, <code>bloom_size * 8</code> bytes, maximum bucket index, and a bounded chain walk ending at bit 0). Both paths clamp the resulting count against <code>sym_avail / stride</code> so crafted binaries with an inflated <code>DT_VERNEEDNUM</code> or out-of-range <code>DT_STRTAB</code> return typed <code>CorruptDynamic</code> or <code>CorruptVerneed</code> errors instead of hanging or allocating gigabytes.
+      </p>
+
+      <h2>2. Parsing <code>DT_VERNEED</code>, hidden version bits, and repeated <code>DT_RPATH</code> entries</h2>
+      <p>
+        Knowing a binary requires <code>GLIBC_2.38</code> is half the debugging loop; knowing which imported symbols dragged that tag in is what lets an engineer fix the build. <code>bincompat</code> walks <code>Elf64_Verneed</code> (checking <code>vn_version == 1</code>, <code>vn_cnt</code>, <code>vn_file</code>, <code>vn_aux</code>, and <code>vn_next</code>) and nested <code>Elf64_Vernaux</code> entries (<code>vna_other</code>, <code>vna_name</code>, <code>vna_next</code>) while tracking visited offsets in two <code>BTreeSet</code>s to reject cycles and duplicate <code>vna_other</code> indices.
+      </p>
+      <p>
+        To attribute symbols back to each tag, <code>attribute_dynsym_versions_slice()</code> reads the matching 16-bit entry from <code>SHT_GNU_VERSYM</code> (or <code>DT_VERSYM</code>) and masks off the <code>0x8000</code> hidden-version bit (<code>VERSYM_VERSION_MASK = 0x7fff</code>). Ignoring that bit silently drops hidden default version references. Every non-zero undefined symbol in <code>.dynsym</code> maps straight to its exact <code>(library, raw_tag)</code> requirement, verified against live <code>readelf -d</code>, <code>readelf -V</code>, and <code>readelf --dyn-syms</code> output on <code>/usr/bin/env</code>, <code>/usr/bin/ls</code>, and compiled <code>g++</code> binaries.
+      </p>
+      <p>
+        Dynamic search paths had their own subtle edge case. A binary linked with multiple flags can contain more than one <code>DT_RPATH</code> (tag <code>15</code>) or <code>DT_RUNPATH</code> (tag <code>29</code>) entry. Overwriting the stored string with the last tag hides earlier paths, including an empty segment that <code>ld.so</code> treats as the current working directory. <code>parse_dynamic_section()</code> now concatenates repeated entries in order with <code>:</code> via <code>append_search_path()</code>, preserving empty segments so both <code>check --forbid-rpath</code> and <code>diff</code> catch them reliably.
+      </p>
+
+      <h2>3. Parsing <code>PT_GNU_PROPERTY</code> and <code>.note.gnu.property</code> notes</h2>
+      <p>
+        Modern Linux toolchains record hardware control-flow enforcement and x86-64 microarchitecture floor bits inside <code>PT_GNU_PROPERTY</code> (program header type <code>0x6474e553</code>) and <code>.note.gnu.property</code> sections using ELF note type <code>NT_GNU_PROPERTY_TYPE_0</code> (<code>5</code>) under owner <code>"GNU"</code>. <code>parse_gnu_property_notes()</code> walks 12-byte note headers (<code>n_namesz</code>, <code>n_descsz</code>, <code>n_type</code>) aligned to <code>p_align</code> or <code>sh_addralign</code>, then parses 8-byte-aligned property descriptors (<code>pr_type</code>, <code>pr_datasz</code>, payload) with checked arithmetic on every step:
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="ELF GNU property descriptors decoded by bincompat">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Descriptor constant</th>
+              <th scope="col">Hex ID</th>
+              <th scope="col">Decoded bits</th>
+              <th scope="col">Policy gate</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>GNU_PROPERTY_X86_FEATURE_1_AND</code></td>
+              <td><code>0xc0000002</code></td>
+              <td><code>IBT</code> (<code>0x1</code>), <code>SHSTK</code> (<code>0x2</code>)</td>
+              <td><code>BC013</code> (<code>--require-cet</code>)</td>
+            </tr>
+            <tr>
+              <td><code>GNU_PROPERTY_AARCH64_FEATURE_1_AND</code></td>
+              <td><code>0xc0000000</code></td>
+              <td><code>BTI</code> (<code>0x1</code>), <code>PAC</code> (<code>0x2</code>)</td>
+              <td><code>BC014</code> (<code>--require-bti</code>), <code>BC015</code> (<code>--require-pac</code>)</td>
+            </tr>
+            <tr>
+              <td><code>GNU_PROPERTY_X86_ISA_1_NEEDED</code></td>
+              <td><code>0xc0008002</code></td>
+              <td>x86-64 baseline, v2, v3, v4 level bits</td>
+              <td><code>BC016</code> (<code>--max-x86-isa</code>), <code>BC107</code> (<code>diff</code>)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Reading <code>PT_GNU_PROPERTY</code> first keeps CET, BTI, PAC, and ISA level checks working on stripped binaries with <code>e_shoff == 0</code>, while falling back to <code>.note.gnu.property</code> covers relocatable <code>ET_REL</code> object files that lack program headers. Ground-truth integration tests in <code>tests/readelf_ground_truth.rs</code> cross-check every parsed flag and ISA level directly against live <code>readelf -n</code> output on <code>/usr/bin/env</code>, <code>/usr/bin/ls</code>, and <code>/usr/bin/gcc</code>.
+      </p>
+
+      <h2>4. Policy rules (<code>BC001</code> to <code>BC016</code>), diff rules (<code>BC101</code> to <code>BC107</code>), and CI outputs</h2>
+      <p>
+        <code>bincompat</code> separates binary inspection from policy evaluation so the same rules run identically from CLI flags, a zero-dependency TOML config file (<code>-c bincompat.toml</code>, with deterministic precedence <code>config target -&gt; config overrides -&gt; CLI --target -&gt; CLI explicit overrides</code>), recursive non-symlink directory walks (<code>-r</code>), or build-to-build comparisons (<code>bincompat diff</code>). Version comparisons normalize trailing zeros numerically (<code>2.9 &lt; 2.28</code>, <code>2.3 == 2.3.0</code>) across 14 built-in glibc distro baselines (<code>centos-7</code> through <code>ubuntu-26.04</code>) plus <code>alpine</code> (<code>musl</code>).
+      </p>
+
+      <div class="table-scroll" tabindex="0" role="region" aria-label="bincompat check and diff rule catalog">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Rule ID</th>
+              <th scope="col">Command</th>
+              <th scope="col">SARIF rule name</th>
+              <th scope="col">Condition flagged</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>BC001</code></td>
+              <td><code>check</code></td>
+              <td><code>SymbolVersionExceeded</code></td>
+              <td>Imported <code>GLIBC</code>, <code>GLIBCXX</code>, or custom version tag exceeds floor</td>
+            </tr>
+            <tr>
+              <td><code>BC002</code></td>
+              <td><code>check</code></td>
+              <td><code>ForbiddenAbiTag</code></td>
+              <td>Forbidden non-numeric ABI tag such as <code>GLIBC_ABI_DT_RELR</code> or <code>DT_RELR</code></td>
+            </tr>
+            <tr>
+              <td><code>BC003</code></td>
+              <td><code>check</code></td>
+              <td><code>ForbiddenRpath</code></td>
+              <td><code>DT_RPATH</code> or <code>DT_RUNPATH</code> entry present (including repeated entries)</td>
+            </tr>
+            <tr>
+              <td><code>BC004</code> to <code>BC007</code></td>
+              <td><code>check</code></td>
+              <td><code>MissingPie</code> / <code>InsufficientRelro</code> / <code>MissingNx</code> / <code>MissingStackCanary</code></td>
+              <td>Missing PIE, insufficient RELRO, executable stack, or absent stack canary</td>
+            </tr>
+            <tr>
+              <td><code>BC008</code></td>
+              <td><code>check</code></td>
+              <td><code>IncompatibleLibc</code></td>
+              <td>Dynamic musl binary checked against glibc target, or glibc binary on <code>alpine</code></td>
+            </tr>
+            <tr>
+              <td><code>BC009</code>, <code>BC010</code></td>
+              <td><code>check</code></td>
+              <td><code>ForbiddenNeededLibrary</code> / <code>DisallowedNeededLibrary</code></td>
+              <td><code>DT_NEEDED</code> matches <code>--forbid-needed</code> or falls outside <code>--allow-needed</code></td>
+            </tr>
+            <tr>
+              <td><code>BC011</code>, <code>BC012</code></td>
+              <td><code>check</code></td>
+              <td><code>MissingFortify</code> / <code>ForbiddenTextrel</code></td>
+              <td>Dynamic glibc binary lacks <code>__*_chk</code> fortify imports, or contains <code>DT_TEXTREL</code></td>
+            </tr>
+            <tr>
+              <td><code>BC013</code> to <code>BC016</code></td>
+              <td><code>check</code></td>
+              <td><code>MissingCet</code> / <code>MissingBti</code> / <code>MissingPac</code> / <code>X86IsaNoteExceeded</code></td>
+              <td>Missing x86-64 CET, ARM64 BTI/PAC, or exceeded x86-64 ISA property note</td>
+            </tr>
+            <tr>
+              <td><code>BC101</code> to <code>BC107</code></td>
+              <td><code>diff</code></td>
+              <td><code>AddedNeededLibrary</code> .. <code>X86IsaNoteBumped</code></td>
+              <td>New <code>DT_NEEDED</code>, raised version floor, new ABI tag/RPATH, weakened hardening, changed <code>PT_INTERP</code>, or raised x86-64 ISA note</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p>
+        Every subcommand renders deterministic Text, JSON, Markdown, SARIF 2.1.0 (with <code>invocations</code> and RFC 3986 URI normalization for GitHub Code Scanning), or native <code>--format github</code> annotations, exiting <code>0</code> on pass, <code>1</code> on violation or regression, and <code>2</code> on I/O or malformed ELF input. Want to experiment with distro targets, hardening toggles, and SARIF output in the browser? Open the <a href="../index.html#bincompat-sim">bincompat ELF policy simulator</a> on the homepage.
+      </p>
+
+      <h2>5. Reproduce locally</h2>
+      <pre tabindex="0" role="region" aria-label="bincompat install and CI gate commands"><code>brew install alexander-src/tap/bincompat
+
+# Scan a system binary or recursive release directory
+bincompat scan /usr/bin/env
+bincompat scan -r ./dist --format=json
+
+# Gate against RHEL 8 (manylinux_2_28) and upload SARIF 2.1.0
+bincompat check ./build/app \
+  --target=rhel-8 \
+  --forbid-rpath --forbid-textrel \
+  --require-hardening --require-fortify \
+  --format=sarif -o bincompat.sarif
+
+# Fail CI if a candidate release raises symbol floors or drops hardening
+bincompat diff ./releases/prev/app ./build/app --quiet</code></pre>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>ELF64 only (no ELF32, Windows PE, or macOS Mach-O binaries).</li>
+        <li>Static metadata scan only: runtime symbols loaded via <code>dlopen()</code> and <code>dlsym()</code> are invisible to ELF header inspection.</li>
+        <li>Built-in distro presets cover <code>GLIBC</code>, <code>GLIBCXX</code>, <code>DT_RELR</code>, and dynamic musl vs glibc compatibility; third-party shared libraries should be gated with <code>--max-version</code>, <code>--forbid-needed</code>, <code>--allow-needed</code>, or <code>bincompat diff</code>.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="../index.html#bincompat-sim">Policy simulator</a>
+          <a href="isa-audit.html">isa-audit write-up</a>
+          <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>
