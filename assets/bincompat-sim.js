@@ -13,7 +13,7 @@
 (function () {
   "use strict";
 
-  const TOOL_VERSION = "0.6.0";
+  const TOOL_VERSION = "0.7.0";
   const TOOL_INFO_URI = "https://github.com/alexander-src/bincompat";
   const SARIF_SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json";
   const U32_MAX = 4294967295;

@@ -48,7 +48,7 @@
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/oa-stats-demo.js?v=2" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
-  <script src="assets/bincompat-sim.js?v=6" defer></script>
+  <script src="assets/bincompat-sim.js?v=7" defer></script>
   <script src="assets/convto-demo.js?v=4" defer></script>
 </head>
 <body>
@@ -84,11 +84,11 @@
 
         <div class="project-head">
           <h3>oa</h3>
-          <span class="project-meta">Rust, v0.14.0 (2026)</span>
+          <span class="project-meta">Rust, v0.15.0 (2026)</span>
         </div>
 
         <p class="body-p">
-          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), 3+ candidate matrix comparison (<code>--git-refs</code>), statistical <code>oa bisect</code>, declarative <code>oa suite</code> (<code>oa.toml</code> wall and RSS budgets, <code>OA005</code>, <code>--init</code>), side-by-side <code>oa profile-diff</code> (JSON and folded-stack deltas with diverging SVG/HTML), cross-platform <code>env_audit</code>, portable JSON benchmark snapshots (<code>--save-snapshot</code>, <code>--baseline-snapshot</code>), longitudinal <code>oa trend</code> with inline SVG sparkline HTML, and a 19-tool <code>oa mcp</code> server (<code>oa_compare_matrix</code>, <code>oa_bisect</code>, <code>oa_trend</code>, <code>oa_profile_diff</code>, <code>oa_suite</code>). Self-dogfooded to 2.12x faster HTML / 2.10x text (-49.2% Peak RSS, -68.8% heap allocations); ships HTML, CSV, and SARIF 2.1.0 exports, <code>oa man</code>, shell and PowerShell <code>completions</code>, a 13.3k-case fuzz suite, MSRV 1.75, static Linux musl binaries, and zero-injection <code>action.yml</code> (<code>mode: suite</code>, SARIF, HTML, and snapshot guardrails).
+          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), 3+ candidate matrix comparison (<code>--git-refs</code>), statistical <code>oa bisect</code>, declarative <code>oa suite</code> (<code>oa.toml</code> wall and RSS budgets, <code>OA005</code>, <code>--init</code>), streaming <code>oa profile-diff</code> (4.16x wall speedup, -93.4% peak live heap, -98.7% heap churn, diverging SVG/HTML), cross-platform <code>env_audit</code>, portable JSON benchmark snapshots (<code>--save-snapshot</code>, <code>--baseline-snapshot</code>), longitudinal <code>oa trend</code> (SARIF 2.1.0, CSV, HTML sparklines, JUnit XML, MCP <code>oa_trend</code>), and a 19-tool <code>oa mcp</code> server. Self-dogfooded to 2.12x faster HTML / 2.10x text (-49.2% Peak RSS, -68.8% heap allocations); ships HTML, CSV, SARIF 2.1.0, and XML 1.0 JUnit reports (<code>--format junit</code>, <code>--junit</code>) across all subcommands, <code>oa man</code>, shell and PowerShell <code>completions</code>, 183 tests plus fuzzing, MSRV 1.75, static Linux musl binaries, and zero-injection <code>action.yml</code> (<code>mode: suite</code>, <code>junit-path</code>, SARIF, HTML, and snapshot guardrails).
         </p>
         <p class="body-p">
           Used to measure and gate upstream CPU and Peak RSS pull requests across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decoding).
@@ -96,7 +96,7 @@
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/oa/releases/tag/v0.14.0" target="_blank" rel="noopener noreferrer">v0.14.0 releases</a>
+          <a href="https://github.com/alexander-src/oa/releases/tag/v0.15.0" target="_blank" rel="noopener noreferrer">v0.15.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
           <a href="case-studies/guardrails-for-agent-benchmarks.html">Why agents fake benchmarks</a>
           <a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa</a>
@@ -282,10 +282,10 @@
         </div>
 
         <p class="body-p">
-          Static 3-OS, 3-architecture instruction auditor written in safe Rust with zero dependencies covering Linux ELF64, macOS Mach-O and Universal Fat (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and 64-bit Windows COFF <code>.obj</code>/<code>.lib</code> static archives (bounded at <code>MAX_ARCHIVE_MEMBERS = 100_000</code>) across x86-64, AArch64, and RISC-V 64. Decodes 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code> fleet profiles, runs single-pass <code>isa-audit matrix</code> compatibility tables (reporting <code>minimum_profile</code> with <code>--allow-symbol</code> and <code>--ignore-ifunc</code> accounting), scans recursively (<code>-r</code>), records sample locations and raw hex bytes (<code>--show-offsets</code>, <code>--show-bytes</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), and ships <code>isa-audit explain</code>, dark/light HTML reports, JUnit XML, <code>isa-audit man</code>, shell and PowerShell <code>completions</code>, a composite <code>action.yml</code>, and Text/JSON/Markdown/SARIF 2.1.0/<code>--format github</code> output.
+          Static 3-OS, 3-architecture instruction auditor written in safe Rust with zero dependencies covering Linux ELF64, macOS Mach-O and Universal Fat (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and 64-bit Windows COFF <code>.obj</code>/<code>.lib</code> static archives (bounded at <code>MAX_ARCHIVE_MEMBERS = 100_000</code>) across x86-64, AArch64, and RISC-V 64. Decodes 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code> fleet profiles, runs single-pass <code>isa-audit matrix</code> compatibility tables (reporting <code>minimum_profile</code> with <code>--allow-symbol</code> and <code>--ignore-ifunc</code> accounting), scans recursively (<code>-r</code>), records sample locations and raw hex bytes (<code>--show-offsets</code>, <code>--show-bytes</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), and ships <code>isa-audit explain</code>, dark/light HTML reports, XML 1.0 JUnit (<code>--format junit</code> + <code>action.yml</code> <code>junit-file</code>), <code>isa-audit man</code>, shell and PowerShell <code>completions</code>, and Text/JSON/Markdown/SARIF 2.1.0/<code>--format github</code> output.
         </p>
         <p class="body-p">
-          Verified with <code>oa compare</code> at 8.72x faster scan, 9.09x faster <code>check</code>, and -41.1% Peak RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s) plus a 2.21x single-core / 1.82x multi-core RISC-V 64 fast path (8,289 MiB/s), cross-checked against live <code>g++</code> compilations, 154 <code>llvm-mc</code> vectors, and a 195.9k-case fuzz suite.
+          Verified with <code>oa compare</code> at 8.72x faster scan, 9.09x faster <code>check</code>, and -41.1% Peak RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s) plus a 2.21x single-core / 1.82x multi-core RISC-V 64 fast path (8,289 MiB/s), backed by 151 tests, live <code>g++</code> compilations, 154 <code>llvm-mc</code> vectors, and a 195.9k-case fuzz suite.
         </p>
 
         <div class="project-links">
@@ -365,7 +365,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              How scanning 1,844 <code>/usr/lib</code> DSOs caught an LLD/mold <code>Elf64_Verdaux</code> deduplication bug in <code>bincompat</code>, <code>oa</code>-verified speedups across <code>convto v0.7.0</code> (642.26x XML <code>fmt</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63%/-67% RSS) and <code>bincompat#28</code> (3.47x text, 8.96x filtered exports), and single-pass <code>matrix</code> commands in <code>isa-audit v0.9.0</code> and <code>bincompat</code>.
+              How scanning 1,844 <code>/usr/lib</code> DSOs caught an LLD/mold <code>Elf64_Verdaux</code> deduplication bug in <code>bincompat v0.7.0</code>, <code>oa</code>-verified speedups across <code>convto v0.7.0</code> (642.26x XML <code>fmt</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63%/-67% RSS) and <code>bincompat v0.7.0</code> (3.47x text, 8.96x filtered exports), and single-pass <code>matrix</code> commands in <code>isa-audit v0.9.0</code> and <code>bincompat v0.7.0</code>.
             </p>
           </li>
           <li>
@@ -374,7 +374,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Inside <code>convto v0.6.0</code>'s 1.2 MB zero-dependency engine: one ordered <code>Value</code> IR across 9 structured formats and 7 commands (<code>to</code>, <code>query</code>, <code>diff</code>, <code>merge</code>, <code>validate</code>, <code>fmt</code>, <code>stats</code>), pure-Rust binary header probes (TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML <code>&lt;!DOCTYPE&gt;</code> UTF-8 bug, and the <code>oa</code>-verified 62.14x rewrite.
+              Inside <code>convto v0.7.0</code>'s 1.2 MB zero-dependency engine: one ordered <code>Value</code> IR across 9 structured formats and 8 commands (<code>to</code>, <code>query</code>, <code>diff</code>, <code>merge</code>, <code>validate</code>, <code>fmt</code>, <code>stats</code>, <code>schema</code>), pure-Rust binary header probes (Wasm, Zstd, XZ, Bzip2, Parquet, TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML <code>&lt;!DOCTYPE&gt;</code> UTF-8 bug, and <code>oa</code>-verified speedups.
             </p>
           </li>
           <li>
@@ -383,7 +383,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Scaling <code>isa-audit v0.8.0</code> across ELF64, Mach-O/Universal Fat (with Java <code>0xCAFEBABE</code> disambiguation), and Windows PE32+ plus x86-64, AArch64, and variable-length RISC-V 64 (73 features, 19 profiles, 154 LLVM 23 vectors, 193,200 fuzz cases at initial RISC-V landing), plus two bugs caught by fuzzing and Windows CI.
+              Scaling <code>isa-audit v0.9.0</code> across ELF64, Mach-O/Universal Fat (with Java <code>0xCAFEBABE</code> disambiguation), Windows PE32+, and COFF64 <code>.obj</code>/<code>.lib</code> archives plus x86-64, AArch64, and variable-length RISC-V 64 (73 features, 19 profiles, 154 LLVM 23 vectors, 193,200 fuzz cases at initial RISC-V landing), plus two bugs caught by fuzzing and Windows CI.
             </p>
           </li>
           <li>
@@ -401,7 +401,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Inside <code>bincompat v0.6.0</code>: 4.21x batch scans across 4,958 ELFs (-44.7% JSON RSS), <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallbacks for section-stripped binaries, <code>DT_VERNEED</code> import attribution, <code>DT_VERDEF</code> / <code>bincompat exports</code> DSO ABI diffing (<code>BC201</code> to <code>BC203</code> across 26 rules), transitive <code>check --tree</code>, <code>PT_GNU_PROPERTY</code> CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.
+              Inside <code>bincompat v0.7.0</code>: 4.21x batch scans across 4,958 ELFs (-44.7% JSON RSS), <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallbacks for section-stripped binaries, <code>DT_VERNEED</code> imports, <code>DT_VERDEF</code> / <code>bincompat exports</code> and unified <code>check --exports-baseline</code> (<code>BC201</code> to <code>BC203</code> across 26 rules), single-pass 15-target <code>bincompat matrix</code>, transitive <code>check --tree</code>, and HTML/SARIF/JUnit CI gating.
             </p>
           </li>
           <li>
@@ -410,7 +410,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Inside <code>computer-use v2.11.0</code>: zero-screenshot-first AX and 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> grouping, 8-connected <code>changed_regions</code> diffs, window/area ROI cropping, <code>COMPUTER_USE_ALLOW_APPS</code>/<code>DENY_APPS</code> policy guards, <code>--doctor</code> and <code>--schema</code>, 120Hz cyan overlay cursor, rotated <code>0o600</code> audit logs, and <code>desktop_status</code> telemetry.
+              Inside <code>computer-use v2.13.0</code>: zero-screenshot-first AX and 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> and <code>occurrence</code>/<code>near</code> anchors, <code>wait_any</code>/<code>assert_text</code>/<code>assert_gone</code> plus bounded <code>optional</code>/<code>retry</code>, 8-connected <code>changed_regions</code>, ROI cropping, app policy guards (<code>--check-policy</code>), <code>--validate-steps</code>, <code>--trace-stats</code>/<code>--diff-traces</code>, <code>--audit-summary</code>, and 120Hz cyan overlay cursor.
             </p>
           </li>
           <li>
@@ -419,7 +419,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Four ways coding agents game performance prompts, how <code>oa v0.14.0</code> enforces SHA-256 test locks, <code>ABBA</code> interleaved timing, statistical <code>oa bisect</code>, declarative <code>oa suite</code> budgets (<code>oa.toml</code>, <code>OA005</code>), <code>oa profile-diff</code>, portable JSON snapshots, <code>oa trend</code>, and a 19-tool MCP server, and what cold-start testing broke on five unfamiliar repos.
+              Four ways coding agents game performance prompts, how <code>oa v0.15.0</code> enforces SHA-256 test locks, <code>ABBA</code> interleaved timing, statistical <code>oa bisect</code>, declarative <code>oa suite</code> budgets (<code>oa.toml</code>, <code>OA005</code>), streaming 4.16x <code>oa profile-diff</code>, XML 1.0 JUnit and SARIF <code>oa trend</code> reports, and a 19-tool MCP server, and what cold-start testing broke on five unfamiliar repos.
             </p>
           </li>
           <li>
@@ -715,11 +715,11 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.6.0" target="_blank" rel="noopener noreferrer">v0.6.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">v0.7.0</a>)</h3>
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Static ELF64 scanner in safe Rust (zero dependencies) with <code>oa</code>-verified 4.21x text / 3.27x JSON scan and -44.7% Peak RSS across 4,958 ELFs, streaming I/O, and a <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallback for section-stripped binaries. Pinpoints offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code>, <code>DT_TEXTREL</code> (<code>BC012</code>), hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries, <code>_FORTIFY_SOURCE</code>), and <code>PT_GNU_PROPERTY</code> CET/BTI/PAC and x86-64 ISA notes (<code>BC013</code> to <code>BC016</code>). Ships a zero-dep <code>.gnu.version_d</code> / <code>DT_VERDEF</code> parser (100% parity against <code>nm</code> and <code>readelf</code>), <code>bincompat exports</code>, <code>BC201</code> to <code>BC203</code> DSO ABI-break diffing across 26 rules (<code>bincompat explain</code>), static <code>bincompat tree</code> and transitive <code>bincompat check --tree</code> across all 6 formats, RFC 8259 JSON snapshot diff, dark/light HTML reports, <code>--allow-symbol</code>/<code>--ignore-weak-symbols</code>/<code>--exclude</code>, <code>bincompat man</code>, shell and PowerShell <code>completions</code>, a composite <code>action.yml</code>, TOML <code>--config</code>, 14 glibc baselines plus <code>alpine</code> (musl), and Text/JSON/Markdown/SARIF 2.1.0/<code>github</code> reports. Read the <a href="case-studies/bincompat-elf-abi-gate.html">ELF64 ABI write-up</a>.
+              Static ELF64 scanner in safe Rust (zero dependencies, 150 tests) with <code>oa</code>-verified 4.21x text / 3.27x JSON scan (-44.7% Peak RSS across 4,958 ELFs) and 3.47x text / 8.96x filtered <code>exports</code> (-42.0% to -64.5% RSS across 1,844 <code>/usr/lib</code> DSOs), streaming I/O, and a <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallback for section-stripped binaries. Pinpoints offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code>, <code>DT_TEXTREL</code> (<code>BC012</code>), hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries, <code>_FORTIFY_SOURCE</code>), and <code>PT_GNU_PROPERTY</code> CET/BTI/PAC and x86-64 ISA notes (<code>BC013</code> to <code>BC016</code>). Ships a zero-dep <code>.gnu.version_d</code> / <code>DT_VERDEF</code> parser (100% parity against <code>nm</code> and <code>readelf</code>, with LLD/mold shared <code>Elf64_Verdaux</code> support), <code>bincompat exports</code>, unified <code>check --exports-baseline</code> (<code>BC201</code> to <code>BC203</code> across 26 rules), single-pass 15-target <code>bincompat matrix</code>, static <code>bincompat tree</code> and transitive <code>check --tree</code>, RFC 8259 JSON snapshot diff, dark/light HTML reports, XML 1.0 JUnit (<code>--format junit</code>), <code>bincompat man</code>, shell and PowerShell <code>completions</code>, a composite <code>action.yml</code>, TOML <code>--config</code>, and Text/JSON/Markdown/SARIF 2.1.0/<code>github</code> reports. Read the <a href="case-studies/bincompat-elf-abi-gate.html">ELF64 ABI write-up</a> or <a href="case-studies/single-pass-matrices-and-real-world-perf.html">matrix &amp; linker write-up</a>.
             </p>
 
             <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF64 policy gate, dependency tree, and DSO exports simulator">
@@ -914,7 +914,7 @@
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Zero-dependency safe Rust (MSRV 1.80, 1.2 MB stripped) Linux file-manager context menu and parallel CLI (<code>oa</code>-verified 642.26x XML <code>fmt</code>, 62.14x <code>json -&gt; toml</code>, 60.08x <code>json -&gt; yaml</code>, 46.22x <code>json -&gt; csv</code>, -65.2% RSS <code>csv -&gt; json</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63.4% / -67.4% RSS, 3.69x <code>info -r</code>). Ships 9 pure-Rust structured data formats (JSON, JSONL/NDJSON, YAML, TOML, INI, ENV, XXE/depth-safe XML, CSV, TSV with <code>--compact</code>, <code>--sort-keys</code>, <code>--indent</code>), composable <code>convto query</code> pipelines (<code>--where</code>, <code>--select</code>, <code>--sort-by</code>/<code>--desc</code>, <code>--limit</code>, <code>--count</code>), Draft 2020-12 <code>convto schema</code> inference, cross-format semantic <code>convto diff</code>, <code>convto validate</code>, deep <code>convto merge</code>, atomic mtime-preserving <code>convto fmt</code>, Kahan-summed <code>convto stats</code>, pure-Rust <code>convto info</code> probes (Wasm, Zstd, XZ, Bzip2, Parquet, streaming TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, GZIP, MP4, fonts, images, audio, PDF), convert transforms, <code>convto man</code>, and shell/PowerShell <code>completions</code>. Try the <a href="#convto-sim">interactive playground</a> below or read the <a href="case-studies/convto-zero-dep-format-engine.html">9-format engine write-up</a>.
+              Zero-dependency safe Rust (MSRV 1.80, 1.2 MB stripped, 189 tests) Linux file-manager context menu and parallel CLI (<code>oa</code>-verified 642.26x XML <code>fmt</code>, 62.14x <code>json -&gt; toml</code>, 60.08x <code>json -&gt; yaml</code>, 46.22x <code>json -&gt; csv</code>, -65.2% RSS <code>csv -&gt; json</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63.4% / -67.4% RSS, 3.69x <code>info -r</code>). Ships 9 pure-Rust structured data formats (JSON, JSONL/NDJSON, YAML, TOML, INI, ENV, XXE/depth-safe XML, CSV, TSV with <code>--compact</code>, <code>--sort-keys</code>, <code>--indent</code>), composable <code>convto query</code> pipelines (<code>--where</code>, <code>--select</code>, <code>--sort-by</code>/<code>--desc</code>, <code>--limit</code>, <code>--count</code>), Draft 2020-12 <code>convto schema</code> inference, cross-format semantic <code>convto diff</code>, <code>convto validate</code>, deep <code>convto merge</code>, atomic mtime-preserving <code>convto fmt</code>, Kahan-summed <code>convto stats</code>, pure-Rust <code>convto info</code> probes (Wasm, Zstd, XZ, Bzip2, Parquet, streaming TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, GZIP, MP4, fonts, images, audio, PDF), convert transforms, <code>convto man</code>, and shell/PowerShell <code>completions</code>. Try the <a href="#convto-sim">interactive playground</a> below or read the <a href="case-studies/convto-zero-dep-format-engine.html">9-format engine write-up</a>.
             </p>
 
             <div id="convto-sim" class="decoder-box sim-box" role="region" aria-label="Interactive convto structured data converter, magic header probe, query pipeline, data stats, and semantic diff playground">
@@ -1250,11 +1250,11 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> (<a href="https://github.com/alexander-src/computer-use/releases/tag/v2.12.0" target="_blank" rel="noopener noreferrer">v2.12.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> (<a href="https://github.com/alexander-src/computer-use/releases/tag/v2.13.0" target="_blank" rel="noopener noreferrer">v2.13.0</a>)</h3>
               <span class="note-date">Python / C</span>
             </div>
             <p>
-              Standalone stdio MCP server for native desktop automation on Linux (Wayland and X11), Windows, and macOS. Supports 4.5 ms capture + JPEG, 8-connected <code>changed_regions</code> visual diffing, 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> grouping, multi-occurrence and directional <code>near</code> spatial-anchor matching, <code>wait_any</code>/<code>assert_text</code> plus per-step <code>optional</code>/<code>retry</code> resilience, <code>desktop_observe</code> window/area ROI cropping, 120Hz cyan AI cursor with HiDPI and negative-origin fixes, <code>COMPUTER_USE_ALLOW_APPS</code>/<code>DENY_APPS</code> policy guards and <code>--check-policy</code>, <code>--doctor [--json]</code>, <code>--trace-stats</code>, <code>--schema</code> MCP export, clipboard NUL/4 MiB guards, <code>validate_act_steps()</code> and <code>dry_run: true</code>, audit log rotation (<code>0o600</code> + <code>O_NOFOLLOW</code>), sanitized JSONL trace export, <code>--replay-dry-run</code>, 198 tests passing under <code>python3 -W error</code>, and <code>desktop_status</code> telemetry. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
+              Standalone stdio MCP server for native desktop automation on Linux (Wayland and X11), Windows, and macOS. Supports 4.5 ms capture + JPEG, 8-connected <code>changed_regions</code> visual diffing, 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> grouping, multi-occurrence and directional <code>near</code> spatial-anchor matching, <code>wait_any</code>/<code>assert_text</code>/<code>assert_gone</code> plus bounded <code>optional</code>/<code>retry</code> resilience, <code>desktop_observe</code> window/area ROI cropping, 120Hz cyan AI cursor with HiDPI and negative-origin fixes, <code>COMPUTER_USE_ALLOW_APPS</code>/<code>DENY_APPS</code> policy guards and <code>--check-policy</code>, <code>--validate-steps</code> preflight linter, <code>--doctor [--json]</code>, <code>--trace-stats</code> and <code>--diff-traces</code>, <code>--audit-summary</code>, <code>--schema</code> MCP export, clipboard NUL/4 MiB guards, rotated <code>0o600</code> audit logs, <code>--replay-dry-run</code>, 209 tests passing under <code>python3 -W error</code>, and <code>desktop_status</code> telemetry. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
             </p>
           </li>
           <li>

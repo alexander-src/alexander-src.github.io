@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Static ELF64 ABI and hardening gating in zero-dependency Rust, Alexander (alexander-src)</title>
-  <meta name="description" content="Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.">
+  <meta name="description" content="Inside bincompat v0.7.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), 3.47x text and 8.96x filtered exports, unified check --exports-baseline (BC201 to BC203 across 26 rules), single-pass 15-target bincompat matrix, transitive check --tree, LLD/mold DT_VERDEF support, and HTML/SARIF/JUnit CI gating.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Static ELF64 ABI and hardening gating in zero-dependency Rust">
-  <meta property="og:description" content="Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.">
+  <meta property="og:description" content="Inside bincompat v0.7.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), 3.47x text and 8.96x filtered exports, unified check --exports-baseline (BC201 to BC203 across 26 rules), single-pass 15-target bincompat matrix, transitive check --tree, LLD/mold DT_VERDEF support, and HTML/SARIF/JUnit CI gating.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Static ELF64 ABI and hardening gating in zero-dependency Rust",
-    "description": "Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.",
+    "description": "Inside bincompat v0.7.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), 3.47x text and 8.96x filtered exports, unified check --exports-baseline (BC201 to BC203 across 26 rules), single-pass 15-target bincompat matrix, transitive check --tree, LLD/mold DT_VERDEF support, and HTML/SARIF/JUnit CI gating.",
     "url": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Static ELF64 ABI and hardening gating in zero-dependency Rust</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat (v0.6.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat (v0.7.0)</a>
       </p>
 
       <p>
