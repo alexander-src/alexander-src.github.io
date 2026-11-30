@@ -274,14 +274,18 @@ def main() -> int:
         "robots.txt",
         "sitemap.xml",
         "feed.xml",
+        "site.webmanifest",
+        "assets/theme-init.js",
         "assets/profile.js",
         "assets/styles.css",
         "assets/main.js",
         "assets/favicon.svg",
         "assets/decoder-demo.js",
+        "assets/hexyl-flamegraph-comparison.png",
         "case-studies/isa-audit.html",
         "case-studies/perf-and-memory.html",
         "case-studies/guardrails-for-agent-benchmarks.html",
+        "case-studies/computer-use-architecture.html",
     ]
     errors: list[str] = []
     for rel in required:
