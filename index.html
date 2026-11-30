@@ -47,7 +47,7 @@
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/oa-stats-demo.js?v=1" defer></script>
-  <script src="assets/decoder-demo.js?v=6" defer></script>
+  <script src="assets/decoder-demo.js?v=7" defer></script>
   <script src="assets/bincompat-sim.js?v=4" defer></script>
   <script src="assets/convto-demo.js?v=3" defer></script>
 </head>
@@ -192,15 +192,16 @@
           <a href="case-studies/isa-audit.html">Original ELF write-up</a>
         </div>
 
-        <div class="decoder-box" role="region" aria-label="Interactive x86-64 and AArch64 instruction decoder">
-          <p class="decoder-title">Try the x86-64 and AArch64 instruction decoder</p>
+        <div class="decoder-box" role="region" aria-label="Interactive x86-64, AArch64, and RISC-V 64 instruction decoder">
+          <p class="decoder-title">Try the x86-64, AArch64, and RISC-V 64 instruction decoder</p>
           <p class="decoder-sub">
-            Switch between <code>x86-64</code> (44 features across 9 profiles through <code>zen5</code> and <code>sapphirerapids</code>) and <code>AArch64</code> (17 ARMv8/ARMv9 classes across 6 profiles through <code>neoverse-v2</code>), pick a real instruction sequence, or enter hex bytes.
+            Switch between <code>x86-64</code> (44 features across 9 profiles through <code>zen5</code> and <code>sapphirerapids</code>), <code>AArch64</code> (17 ARMv8/ARMv9 classes across 6 profiles through <code>neoverse-v2</code>), and <code>RISC-V 64</code> (12 classes across 4 profiles through <code>rva23u64</code>), pick a real instruction sequence, or enter hex bytes.
           </p>
 
           <div id="decoder-arch-group" class="preset-row" role="group" aria-label="Decoder instruction architecture">
             <button type="button" class="preset-btn" data-dec-arch="x86-64" aria-pressed="true">x86-64 (44 features)</button>
             <button type="button" class="preset-btn" data-dec-arch="aarch64" aria-pressed="false">AArch64 (17 ARMv8/v9 classes)</button>
+            <button type="button" class="preset-btn" data-dec-arch="riscv64" aria-pressed="false">RISC-V 64 (12 classes)</button>
           </div>
 
           <div id="decoder-presets" class="preset-row" role="group" aria-label="Sample machine-code instructions"></div>
@@ -241,6 +242,8 @@
             <dd id="dec-length"></dd>
             <dt>Policy check</dt>
             <dd id="dec-policy"></dd>
+            <dt>CLI command</dt>
+            <dd id="dec-cli-cmd" class="sim-cli-cmd"></dd>
           </dl>
         </div>
       </section>

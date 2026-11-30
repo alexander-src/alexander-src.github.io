@@ -1,15 +1,18 @@
 /**
- * Lightweight browser x86-64 and AArch64 instruction decoder mirroring isa-audit's
- * Rust src/isa.rs, src/decoder.rs, and src/decoder_aarch64.rs for live inspection.
+ * Lightweight browser x86-64, AArch64, and RISC-V 64 instruction decoder mirroring
+ * isa-audit's Rust src/isa.rs, src/decoder.rs, src/decoder_aarch64.rs, and
+ * src/decoder_riscv64.rs for live inspection.
  * Supports 44 x86-64 features across 9 profiles (x86-64-v1 through zen5/turin and
- * sapphirerapids) and 17 ARMv8/ARMv9 AArch64 feature classes across 6 profiles
- * (armv8.0-a through neoverse-v2/graviton4).
+ * sapphirerapids), 17 ARMv8/ARMv9 AArch64 feature classes across 6 profiles
+ * (armv8.0-a through neoverse-v2/graviton4), and 12 RISC-V 64 feature classes
+ * across 4 profiles (rv64gc through rva23u64).
  */
 (function () {
   "use strict";
 
   const BASELINE_FEATURE = "Baseline (x86-64-v1)";
   const ARMV8_BASE_FEATURE = "ARMv8.0-A (Base/NEON)";
+  const RISCV_BASE_FEATURE = "RV64GC (Base)";
 
   const PRESETS = [
     {
@@ -97,6 +100,40 @@
     },
   ];
 
+  // Every 16-bit and 32-bit RISC-V 64 preset verified against LLVM 23 llvm-mc (--triple=riscv64)
+  const RISCV64_PRESETS = [
+    {
+      label: "RV64 Zba (sh2add)",
+      hex: "b3 40 31 20",
+      note: "Address-generation shift-and-add sh2add x1, x2, x3 (RV-Zba, min profile: rva22u64)",
+    },
+    {
+      label: "RV64 RVV (vadd.vv)",
+      hex: "d7 80 21 02",
+      note: "RVV 1.0 vector integer add vadd.vv v1, v2, v3 (RV-V, min profile: rva23u64)",
+    },
+    {
+      label: "RV64 Zfh (flh)",
+      hex: "87 10 01 00",
+      note: "Half-precision FP load flh f1, 0(x2) (width=1 -> RV-Zfh, unlike baseline flw width=2)",
+    },
+    {
+      label: "RV64 Zknd (aes64ds)",
+      hex: "b3 00 31 3a",
+      note: "Scalar AES-64 decrypt final round aes64ds x1, x2, x3 (RV-Zknd, optional crypto outside rva23u64)",
+    },
+    {
+      label: "RV64 Zcb (c.mul, 16-bit)",
+      hex: "45 9c",
+      note: "16-bit compressed multiply c.mul x8, x9 (RV-Zcb, min profile: rva23u64)",
+    },
+    {
+      label: "RV64GC Base (flw + c.nop)",
+      hex: "87 20 01 00 01 00",
+      note: "Mixed 32-bit scalar FP flw (width=2) + 16-bit compressed c.nop (allowed on all RV64 profiles)",
+    },
+  ];
+
   const X86_FEATURES = [
     { id: "baseline", label: BASELINE_FEATURE },
     { id: "sse3", label: "SSE3" },
@@ -164,9 +201,24 @@
     { id: "arm-sve2", label: "ARM-SVE2" },
   ];
 
+  const RISCV64_FEATURES = [
+    { id: "rv64-base", label: RISCV_BASE_FEATURE },
+    { id: "rv-zba", label: "RV-Zba" },
+    { id: "rv-zbb", label: "RV-Zbb" },
+    { id: "rv-zbc", label: "RV-Zbc" },
+    { id: "rv-zbs", label: "RV-Zbs" },
+    { id: "rv-zfh", label: "RV-Zfh" },
+    { id: "rv-v", label: "RV-V" },
+    { id: "rv-zknd", label: "RV-Zknd" },
+    { id: "rv-zkne", label: "RV-Zkne" },
+    { id: "rv-zknh", label: "RV-Zknh" },
+    { id: "rv-zicond", label: "RV-Zicond" },
+    { id: "rv-zcb", label: "RV-Zcb" },
+  ];
+
   const FEATURE_BY_ID = {};
   const FEATURE_ID_BY_LABEL = {};
-  X86_FEATURES.concat(AARCH64_FEATURES).forEach(function (f) {
+  X86_FEATURES.concat(AARCH64_FEATURES, RISCV64_FEATURES).forEach(function (f) {
     FEATURE_BY_ID[f.id] = f;
     FEATURE_ID_BY_LABEL[f.label.toLowerCase()] = f.id;
   });
@@ -236,6 +288,12 @@
   const ARMV84_ALLOWED = ARMV82_ALLOWED.concat(["ARM-SHA3", "ARM-PAUTH"]);
   const NEOVERSE_V1_ALLOWED = ARMV84_ALLOWED.concat(["ARM-BF16", "ARM-I8MM", "ARM-SVE"]);
   const NEOVERSE_V2_ALLOWED = NEOVERSE_V1_ALLOWED.concat(["ARM-BTI", "ARM-SVE2"]);
+
+  // RISC-V 64 ascending profile sets (exact parity with isa-audit/src/isa.rs)
+  const RV64GC_ALLOWED = [RISCV_BASE_FEATURE];
+  const RVA20U64_ALLOWED = [RISCV_BASE_FEATURE];
+  const RVA22U64_ALLOWED = RVA20U64_ALLOWED.concat(["RV-Zba", "RV-Zbb", "RV-Zbs", "RV-Zfh"]);
+  const RVA23U64_ALLOWED = RVA22U64_ALLOWED.concat(["RV-V", "RV-Zicond", "RV-Zcb"]);
 
   const TARGET_PROFILES = {
     "x86-64-v1": {
@@ -359,6 +417,38 @@
       aliases: ["graviton4"],
       allowed: NEOVERSE_V2_ALLOWED,
     },
+    rv64gc: {
+      id: "rv64gc",
+      arch: "riscv64",
+      label: "rv64gc (Baseline I+M+A+F+D+C)",
+      description: "Baseline RV64GC (I+M+A+F+D+C)",
+      aliases: ["rv64imafdc"],
+      allowed: RV64GC_ALLOWED,
+    },
+    rva20u64: {
+      id: "rva20u64",
+      arch: "riscv64",
+      label: "rva20u64 (RVA20U64 baseline)",
+      description: "RVA20U64 user-mode profile (RV64GC baseline)",
+      aliases: ["rva20"],
+      allowed: RVA20U64_ALLOWED,
+    },
+    rva22u64: {
+      id: "rva22u64",
+      arch: "riscv64",
+      label: "rva22u64 (+ Zba, Zbb, Zbs, Zfh)",
+      description: "rva20u64 + Zba, Zbb, Zbs, Zfh/Zfhmin",
+      aliases: ["rva22"],
+      allowed: RVA22U64_ALLOWED,
+    },
+    rva23u64: {
+      id: "rva23u64",
+      arch: "riscv64",
+      label: "rva23u64 (+ RVV 1.0, Zicond, Zcb)",
+      description: "rva22u64 + V (RVV 1.0), Zicond, Zcb",
+      aliases: ["rva23"],
+      allowed: RVA23U64_ALLOWED,
+    },
   };
 
   const ARCH_PROFILES = {
@@ -381,6 +471,7 @@
       "neoverse-v1",
       "neoverse-v2",
     ],
+    riscv64: ["rv64gc", "rva20u64", "rva22u64", "rva23u64"],
   };
 
   const PROFILE_ALIASES = {};
@@ -500,6 +591,31 @@
     sve: "ARM-SVE",
     "arm-sve2": "ARM-SVE2",
     sve2: "ARM-SVE2",
+    "rv64-base": RISCV_BASE_FEATURE,
+    "rv64gc (base)": RISCV_BASE_FEATURE,
+    "rv-zba": "RV-Zba",
+    zba: "RV-Zba",
+    "rv-zbb": "RV-Zbb",
+    zbb: "RV-Zbb",
+    "rv-zbc": "RV-Zbc",
+    zbc: "RV-Zbc",
+    "rv-zbs": "RV-Zbs",
+    zbs: "RV-Zbs",
+    "rv-zfh": "RV-Zfh",
+    zfh: "RV-Zfh",
+    zfhmin: "RV-Zfh",
+    "rv-v": "RV-V",
+    rvv: "RV-V",
+    "rv-zknd": "RV-Zknd",
+    zknd: "RV-Zknd",
+    "rv-zkne": "RV-Zkne",
+    zkne: "RV-Zkne",
+    "rv-zknh": "RV-Zknh",
+    zknh: "RV-Zknh",
+    "rv-zicond": "RV-Zicond",
+    zicond: "RV-Zicond",
+    "rv-zcb": "RV-Zcb",
+    zcb: "RV-Zcb",
   };
 
   const STANDALONE_V4_OUTSIDE = [
@@ -530,7 +646,9 @@
 
   function featureArch(feature) {
     const id = featureToId(feature);
-    return id === "armv8-base" || id.startsWith("arm-") ? "aarch64" : "x86-64";
+    if (id === "armv8-base" || id.startsWith("arm-")) return "aarch64";
+    if (id === "rv64-base" || id.startsWith("rv-")) return "riscv64";
+    return "x86-64";
   }
 
   function resolveProfile(spec, fallbackArch) {
@@ -539,16 +657,16 @@
     if (canonical && TARGET_PROFILES[canonical]) {
       return TARGET_PROFILES[canonical];
     }
-    return fallbackArch === "aarch64"
-      ? TARGET_PROFILES["armv8.2-a"]
-      : TARGET_PROFILES["avx-no-fma"];
+    if (fallbackArch === "aarch64") return TARGET_PROFILES["armv8.2-a"];
+    if (fallbackArch === "riscv64") return TARGET_PROFILES.rva22u64;
+    return TARGET_PROFILES["avx-no-fma"];
   }
 
   function inferMinProfile(features, arch) {
     const list = Array.isArray(features) ? features : features ? [features] : [];
     const normalized = list.map(normalizeFeature);
     const resolvedArch =
-      arch === "aarch64" || arch === "x86-64"
+      arch === "aarch64" || arch === "x86-64" || arch === "riscv64"
         ? arch
         : normalized.length
           ? featureArch(normalized[0])
@@ -585,11 +703,21 @@
       return profile.allowed.indexOf(f) === -1;
     });
     const allowed = forbidden.length === 0;
-    const primary = normalizedList[0] || (arch === "aarch64" ? ARMV8_BASE_FEATURE : BASELINE_FEATURE);
+    const primary =
+      normalizedList[0] ||
+      (arch === "aarch64"
+        ? ARMV8_BASE_FEATURE
+        : arch === "riscv64"
+          ? RISCV_BASE_FEATURE
+          : BASELINE_FEATURE);
 
     let reason;
     if (normalizedList.length === 1) {
-      if (primary === BASELINE_FEATURE || primary === ARMV8_BASE_FEATURE) {
+      if (
+        primary === BASELINE_FEATURE ||
+        primary === ARMV8_BASE_FEATURE ||
+        primary === RISCV_BASE_FEATURE
+      ) {
         reason =
           "Allowed under " +
           profileId +
@@ -2035,8 +2163,470 @@
     };
   }
 
+  // =========================================================================
+  // RISC-V 64 (RV64GC + extensions) variable-length 16/32-bit LE decoder
+  // Direct 1:1 port of isa-audit/src/decoder_riscv64.rs
+  // =========================================================================
+
+  const RV32_OPCODE_HAS_EXT = (function () {
+    const t = new Array(128).fill(false);
+    [0x07, 0x13, 0x1b, 0x27, 0x33, 0x3b, 0x43, 0x47, 0x4b, 0x4f, 0x53, 0x57].forEach(function (op) {
+      t[op] = true;
+    });
+    return t;
+  })();
+
+  function rvInsn(len, featureId, mnemonic, word, rawBytes, offset) {
+    const feat = FEATURE_BY_ID[featureId] || FEATURE_BY_ID["rv64-base"];
+    let hexWord = null;
+    if (word !== null && word !== undefined) {
+      hexWord =
+        len === 2
+          ? "0x" + (word >>> 0).toString(16).toUpperCase().padStart(4, "0")
+          : "0x" + (word >>> 0).toString(16).toUpperCase().padStart(8, "0");
+    }
+    return {
+      len: len,
+      feature: feat.label,
+      featureId: feat.id,
+      mnemonic: mnemonic,
+      invalid: false,
+      word: word === undefined ? null : word,
+      hexWord: hexWord,
+      rawHex: fmtHexSlice(rawBytes, offset, offset + len),
+    };
+  }
+
+  function rvTail(len, mnemonic, rawBytes, offset) {
+    return {
+      len: len,
+      feature: RISCV_BASE_FEATURE,
+      featureId: "rv64-base",
+      mnemonic: mnemonic,
+      invalid: true,
+      word: null,
+      hexWord: null,
+      rawHex: len > 0 ? fmtHexSlice(rawBytes, offset, offset + len) : "none",
+    };
+  }
+
+  function classifyRvc16(hw, bytes, offset) {
+    // Zcb Quadrant 00 loads/stores: funct3 == 0b100 (previously reserved in C).
+    if ((hw & 0xe003) === 0x8000) {
+      const sub = (hw >>> 10) & 0x7;
+      if (sub === 0) return rvInsn(2, "rv-zcb", "c.lbu", hw, bytes, offset);
+      if (sub === 1) {
+        return rvInsn(2, "rv-zcb", (hw & 0x0040) === 0 ? "c.lhu" : "c.lh", hw, bytes, offset);
+      }
+      if (sub === 2) return rvInsn(2, "rv-zcb", "c.sb", hw, bytes, offset);
+      if (sub === 3 && (hw & 0x0040) === 0) return rvInsn(2, "rv-zcb", "c.sh", hw, bytes, offset);
+      return rvInsn(2, "rv64-base", "rvc", hw, bytes, offset);
+    }
+
+    // Zcb Quadrant 01 register-register/unary ops: bits[15:10] == 0b100111, q == 0b01.
+    // Note: bits[6:5] == 0b00 is baseline c.subw, bits[6:5] == 0b01 is baseline c.addw.
+    if ((hw & 0xfc03) === 0x9c01) {
+      const op2 = (hw >>> 5) & 0x3;
+      if (op2 === 2) {
+        return rvInsn(2, "rv-zcb", "c.mul", hw, bytes, offset);
+      }
+      if (op2 === 3) {
+        const unary = (hw >>> 2) & 0x7;
+        if (unary === 0) return rvInsn(2, "rv-zcb", "c.zext.b", hw, bytes, offset);
+        if (unary === 1) return rvInsn(2, "rv-zcb", "c.sext.b", hw, bytes, offset);
+        if (unary === 2) return rvInsn(2, "rv-zcb", "c.zext.h", hw, bytes, offset);
+        if (unary === 3) return rvInsn(2, "rv-zcb", "c.sext.h", hw, bytes, offset);
+        if (unary === 4) return rvInsn(2, "rv-zcb", "c.zext.w", hw, bytes, offset);
+        if (unary === 5) return rvInsn(2, "rv-zcb", "c.not", hw, bytes, offset);
+        return rvInsn(2, "rv64-base", "rvc", hw, bytes, offset);
+      }
+    }
+
+    return rvInsn(2, "rv64-base", "rvc", hw, bytes, offset);
+  }
+
+  function classifyRv32(op, w, bytes, offset) {
+    const funct3 = (w >>> 12) & 0x7;
+    const rs2 = (w >>> 20) & 0x1f;
+    const funct7 = (w >>> 25) & 0x7f;
+    const funct6 = (w >>> 26) & 0x3f;
+    const imm12 = (w >>> 20) & 0xfff;
+
+    switch (op) {
+      // LOAD-FP (0x07) and STORE-FP (0x27):
+      //   width 001 -> Zfh (flh / fsh)
+      //   width 010/011/100 -> baseline scalar flw/fld/flq and fsw/fsd/fsq
+      //   width 000/101/110/111 -> RVV 1.0 vector loads/stores
+      case 0x07:
+        if (funct3 === 1) return rvInsn(4, "rv-zfh", "flh", w, bytes, offset);
+        if (funct3 === 0 || funct3 === 5 || funct3 === 6 || funct3 === 7) {
+          return rvInsn(4, "rv-v", "vload", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "fload", w, bytes, offset);
+
+      case 0x27:
+        if (funct3 === 1) return rvInsn(4, "rv-zfh", "fsh", w, bytes, offset);
+        if (funct3 === 0 || funct3 === 5 || funct3 === 6 || funct3 === 7) {
+          return rvInsn(4, "rv-v", "vstore", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "fstore", w, bytes, offset);
+
+      // OP-IMM (0x13)
+      case 0x13:
+        if (funct3 === 1) {
+          switch (imm12) {
+            case 0x600: return rvInsn(4, "rv-zbb", "clz", w, bytes, offset);
+            case 0x601: return rvInsn(4, "rv-zbb", "ctz", w, bytes, offset);
+            case 0x602: return rvInsn(4, "rv-zbb", "cpop", w, bytes, offset);
+            case 0x604: return rvInsn(4, "rv-zbb", "sext.b", w, bytes, offset);
+            case 0x605: return rvInsn(4, "rv-zbb", "sext.h", w, bytes, offset);
+            case 0x300: return rvInsn(4, "rv-zknd", "aes64im", w, bytes, offset);
+            case 0x100: return rvInsn(4, "rv-zknh", "sha256sum0", w, bytes, offset);
+            case 0x101: return rvInsn(4, "rv-zknh", "sha256sum1", w, bytes, offset);
+            case 0x102: return rvInsn(4, "rv-zknh", "sha256sig0", w, bytes, offset);
+            case 0x103: return rvInsn(4, "rv-zknh", "sha256sig1", w, bytes, offset);
+            case 0x104: return rvInsn(4, "rv-zknh", "sha512sum0", w, bytes, offset);
+            case 0x105: return rvInsn(4, "rv-zknh", "sha512sum1", w, bytes, offset);
+            case 0x106: return rvInsn(4, "rv-zknh", "sha512sig0", w, bytes, offset);
+            case 0x107: return rvInsn(4, "rv-zknh", "sha512sig1", w, bytes, offset);
+            default:
+              if ((imm12 & 0xff0) === 0x310 && (imm12 & 0x00f) <= 0xa) {
+                return rvInsn(4, "rv-zkne", "aes64ks1i", w, bytes, offset);
+              }
+              if (funct6 === 0x0a) return rvInsn(4, "rv-zbs", "bseti", w, bytes, offset);
+              if (funct6 === 0x12) return rvInsn(4, "rv-zbs", "bclri", w, bytes, offset);
+              if (funct6 === 0x1a) return rvInsn(4, "rv-zbs", "binvi", w, bytes, offset);
+              return rvInsn(4, "rv64-base", "op-imm", w, bytes, offset);
+          }
+        }
+        if (funct3 === 5) {
+          if (imm12 === 0x287) return rvInsn(4, "rv-zbb", "orc.b", w, bytes, offset);
+          if (imm12 === 0x6b8) return rvInsn(4, "rv-zbb", "rev8", w, bytes, offset);
+          if (funct6 === 0x18) return rvInsn(4, "rv-zbb", "rori", w, bytes, offset);
+          if (funct6 === 0x12) return rvInsn(4, "rv-zbs", "bexti", w, bytes, offset);
+          return rvInsn(4, "rv64-base", "op-imm", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "op-imm", w, bytes, offset);
+
+      // OP-IMM-32 (0x1B)
+      case 0x1b:
+        if (funct3 === 1) {
+          if (imm12 === 0x600) return rvInsn(4, "rv-zbb", "clzw", w, bytes, offset);
+          if (imm12 === 0x601) return rvInsn(4, "rv-zbb", "ctzw", w, bytes, offset);
+          if (imm12 === 0x602) return rvInsn(4, "rv-zbb", "cpopw", w, bytes, offset);
+          if (funct6 === 0x02) return rvInsn(4, "rv-zba", "slli.uw", w, bytes, offset);
+          return rvInsn(4, "rv64-base", "op-imm-32", w, bytes, offset);
+        }
+        if (funct3 === 5 && funct7 === 0x30) {
+          return rvInsn(4, "rv-zbb", "roriw", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "op-imm-32", w, bytes, offset);
+
+      // OP (0x33)
+      case 0x33:
+        if (funct7 === 0x10) {
+          if (funct3 === 2) return rvInsn(4, "rv-zba", "sh1add", w, bytes, offset);
+          if (funct3 === 4) return rvInsn(4, "rv-zba", "sh2add", w, bytes, offset);
+          if (funct3 === 6) return rvInsn(4, "rv-zba", "sh3add", w, bytes, offset);
+        } else if (funct7 === 0x20) {
+          if (funct3 === 4) return rvInsn(4, "rv-zbb", "xnor", w, bytes, offset);
+          if (funct3 === 6) return rvInsn(4, "rv-zbb", "orn", w, bytes, offset);
+          if (funct3 === 7) return rvInsn(4, "rv-zbb", "andn", w, bytes, offset);
+        } else if (funct7 === 0x05) {
+          if (funct3 === 1) return rvInsn(4, "rv-zbc", "clmul", w, bytes, offset);
+          if (funct3 === 2) return rvInsn(4, "rv-zbc", "clmulr", w, bytes, offset);
+          if (funct3 === 3) return rvInsn(4, "rv-zbc", "clmulh", w, bytes, offset);
+          if (funct3 === 4) return rvInsn(4, "rv-zbb", "min", w, bytes, offset);
+          if (funct3 === 5) return rvInsn(4, "rv-zbb", "minu", w, bytes, offset);
+          if (funct3 === 6) return rvInsn(4, "rv-zbb", "max", w, bytes, offset);
+          if (funct3 === 7) return rvInsn(4, "rv-zbb", "maxu", w, bytes, offset);
+        } else if (funct7 === 0x30) {
+          if (funct3 === 1) return rvInsn(4, "rv-zbb", "rol", w, bytes, offset);
+          if (funct3 === 5) return rvInsn(4, "rv-zbb", "ror", w, bytes, offset);
+        } else if (funct7 === 0x24) {
+          if (funct3 === 1) return rvInsn(4, "rv-zbs", "bclr", w, bytes, offset);
+          if (funct3 === 5) return rvInsn(4, "rv-zbs", "bext", w, bytes, offset);
+        } else if (funct7 === 0x34 && funct3 === 1) {
+          return rvInsn(4, "rv-zbs", "binv", w, bytes, offset);
+        } else if (funct7 === 0x14 && funct3 === 1) {
+          return rvInsn(4, "rv-zbs", "bset", w, bytes, offset);
+        } else if (funct7 === 0x07) {
+          if (funct3 === 5) return rvInsn(4, "rv-zicond", "czero.eqz", w, bytes, offset);
+          if (funct3 === 7) return rvInsn(4, "rv-zicond", "czero.nez", w, bytes, offset);
+        } else if (funct3 === 0) {
+          if (funct7 === 0x1d) return rvInsn(4, "rv-zknd", "aes64ds", w, bytes, offset);
+          if (funct7 === 0x1f) return rvInsn(4, "rv-zknd", "aes64dsm", w, bytes, offset);
+          if (funct7 === 0x19) return rvInsn(4, "rv-zkne", "aes64es", w, bytes, offset);
+          if (funct7 === 0x1b) return rvInsn(4, "rv-zkne", "aes64esm", w, bytes, offset);
+          if (funct7 === 0x3f) return rvInsn(4, "rv-zkne", "aes64ks2", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "op", w, bytes, offset);
+
+      // OP-32 (0x3B)
+      case 0x3b:
+        if (funct7 === 0x04 && funct3 === 0) return rvInsn(4, "rv-zba", "add.uw", w, bytes, offset);
+        if (funct7 === 0x04 && funct3 === 4 && rs2 === 0) {
+          return rvInsn(4, "rv-zbb", "zext.h", w, bytes, offset);
+        }
+        if (funct7 === 0x10) {
+          if (funct3 === 2) return rvInsn(4, "rv-zba", "sh1add.uw", w, bytes, offset);
+          if (funct3 === 4) return rvInsn(4, "rv-zba", "sh2add.uw", w, bytes, offset);
+          if (funct3 === 6) return rvInsn(4, "rv-zba", "sh3add.uw", w, bytes, offset);
+        }
+        if (funct7 === 0x30) {
+          if (funct3 === 1) return rvInsn(4, "rv-zbb", "rolw", w, bytes, offset);
+          if (funct3 === 5) return rvInsn(4, "rv-zbb", "rorw", w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "op-32", w, bytes, offset);
+
+      // Fused FP multiply-add: MADD (0x43), MSUB (0x47), NMSUB (0x4B), NMADD (0x4F)
+      case 0x43:
+      case 0x47:
+      case 0x4b:
+      case 0x4f: {
+        const fmt = (w >>> 25) & 0x3;
+        if (fmt === 2) {
+          const mnem =
+            op === 0x43
+              ? "fmadd.h"
+              : op === 0x47
+                ? "fmsub.h"
+                : op === 0x4b
+                  ? "fnmsub.h"
+                  : "fnmadd.h";
+          return rvInsn(4, "rv-zfh", mnem, w, bytes, offset);
+        }
+        return rvInsn(4, "rv64-base", "fmadd", w, bytes, offset);
+      }
+
+      // OP-FP (0x53): fmt == 0b10 (H), OR fcvt.{s,d,q}.h (funct5 == 0b01000 && rs2 == 0b00010)
+      case 0x53: {
+        const fmt = (w >>> 25) & 0x3;
+        const funct5 = (w >>> 27) & 0x1f;
+        if (fmt === 2) return rvInsn(4, "rv-zfh", "op-fp.h", w, bytes, offset);
+        if (funct5 === 0x08 && rs2 === 2) return rvInsn(4, "rv-zfh", "fcvt.h", w, bytes, offset);
+        return rvInsn(4, "rv64-base", "op-fp", w, bytes, offset);
+      }
+
+      // OP-V (0x57): exclusively RVV 1.0 vector config and arithmetic/mask/permute instructions
+      case 0x57:
+        return rvInsn(4, "rv-v", funct3 === 7 ? "vsetvl" : "rvv", w, bytes, offset);
+
+      default:
+        return rvInsn(4, "rv64-base", "rv64", w, bytes, offset);
+    }
+  }
+
+  function decodeRiscv64One(bytes, offset) {
+    const off = offset || 0;
+    const avail = bytes ? bytes.length - off : 0;
+    if (avail < 2) {
+      return rvTail(Math.max(0, avail), "<tail>", bytes || [], off);
+    }
+
+    const b0 = bytes[off];
+    // 16-bit compressed instruction (quadrants 00, 01, 10: lowest two bits != 0b11).
+    if ((b0 & 0x03) !== 0x03) {
+      const hw = (b0 | (bytes[off + 1] << 8)) & 0xffff;
+      return classifyRvc16(hw, bytes, off);
+    }
+
+    // Standard 32-bit instruction: bits[1:0] == 0b11 and bits[4:2] != 0b111.
+    if ((b0 & 0x1f) !== 0x1f) {
+      if (avail < 4) {
+        return rvTail(avail, "<tail>", bytes, off);
+      }
+      const op = b0 & 0x7f;
+      const w =
+        (b0 | (bytes[off + 1] << 8) | (bytes[off + 2] << 16) | (bytes[off + 3] << 24)) >>> 0;
+      if (!RV32_OPCODE_HAS_EXT[op]) {
+        return rvInsn(4, "rv64-base", "rv64", w, bytes, off);
+      }
+      return classifyRv32(op, w, bytes, off);
+    }
+
+    // Longer RISC-V encoding formats per Unprivileged ISA Spec Section 1.5:
+    //   bits[5:0] == 0b011111 -> 48-bit (6 bytes)
+    //   bits[6:0] == 0b0111111 -> 64-bit (8 bytes)
+    //   bits[6:0] == 0b1111111 -> >= 80-bit or 0xFFFF data; step 2 bytes to preserve alignment.
+    if ((b0 & 0x3f) === 0x1f) {
+      if (avail < 6) {
+        return rvTail(avail, "<tail>", bytes, off);
+      }
+      return rvInsn(6, "rv64-base", "rv48", null, bytes, off);
+    }
+    if ((b0 & 0x7f) === 0x3f) {
+      if (avail < 8) {
+        return rvTail(avail, "<tail>", bytes, off);
+      }
+      return rvInsn(8, "rv64-base", "rv64-long", null, bytes, off);
+    }
+    return rvTail(2, "<invalid>", bytes, off);
+  }
+
+  function decodeRiscv64(bytes) {
+    if (!bytes || !bytes.length) {
+      return {
+        error:
+          "Enter at least 2 hex bytes (a 16-bit RVC or 32-bit little-endian RV64 instruction, e.g. b3 40 31 20).",
+      };
+    }
+
+    const instructions = [];
+    const features = [];
+    let decodedBytes = 0;
+    let truncatedTail = 0;
+    let validCount = 0;
+
+    for (let off = 0; off < bytes.length; ) {
+      const insn = decodeRiscv64One(bytes, off);
+      if (insn.invalid && insn.mnemonic === "<tail>") {
+        if (instructions.length === 0) {
+          return {
+            error:
+              "Short RISC-V 64 tail (" +
+              insn.len +
+              (insn.len === 1 ? " byte" : " bytes") +
+              "); expected a complete 16-bit (2B), 32-bit (4B), 48-bit (6B), or 64-bit (8B) little-endian instruction.",
+            invalid: true,
+            length: insn.len,
+            feature: RISCV_BASE_FEATURE,
+            featureId: "rv64-base",
+            mnemonic: "<tail>",
+          };
+        }
+        truncatedTail = bytes.length - off;
+        break;
+      }
+      if (!insn.invalid) {
+        validCount += 1;
+        if (features.indexOf(insn.feature) === -1) {
+          features.push(insn.feature);
+        }
+      }
+      instructions.push(insn);
+      decodedBytes += insn.len;
+      off += insn.len;
+    }
+
+    if (validCount === 0) {
+      return {
+        error:
+          "Invalid or reserved RISC-V encoding (low 7 bits 0x7F in " +
+          fmtHexSlice(bytes, 0, Math.min(2, bytes.length)) +
+          ").",
+        invalid: true,
+        length: decodedBytes,
+        feature: RISCV_BASE_FEATURE,
+        featureId: "rv64-base",
+        mnemonic: "<invalid>",
+      };
+    }
+
+    const minProfile = inferMinProfile(features, "riscv64");
+    const nonBase = features.filter(function (f) {
+      return f !== RISCV_BASE_FEATURE;
+    });
+    const displayFeatures = nonBase.length ? nonBase : [RISCV_BASE_FEATURE];
+    const primary = displayFeatures[0];
+
+    let encoding;
+    let breakdownText;
+    if (instructions.length === 1 && truncatedTail === 0) {
+      const insn = instructions[0];
+      if (insn.len === 2) {
+        const quad = (insn.word & 0x3).toString(2).padStart(2, "0");
+        encoding = "RV64C 16-bit LE (halfword " + insn.hexWord + ")";
+        breakdownText =
+          "Bytes (LE): " +
+          insn.rawHex +
+          " \u00b7 Halfword: " +
+          insn.hexWord +
+          " \u00b7 quadrant=0b" +
+          quad;
+      } else if (insn.len === 4) {
+        const op = (insn.word & 0x7f).toString(16).toUpperCase().padStart(2, "0");
+        const funct3 = (insn.word >>> 12) & 0x7;
+        encoding = "RV64 32-bit LE (word " + insn.hexWord + ")";
+        breakdownText =
+          "Bytes (LE): " +
+          insn.rawHex +
+          " \u00b7 Word: " +
+          insn.hexWord +
+          " \u00b7 opcode=0x" +
+          op +
+          " \u00b7 funct3=" +
+          funct3;
+      } else {
+        encoding = "RV64 " + insn.len * 8 + "-bit LE (" + insn.mnemonic + ")";
+        breakdownText = "Bytes (LE): " + insn.rawHex + " \u00b7 " + insn.mnemonic;
+      }
+    } else {
+      encoding =
+        "RV64 variable-length 16/32-bit LE (" +
+        instructions.length +
+        (instructions.length === 1 ? " instruction" : " instructions") +
+        (truncatedTail ? ", +" + truncatedTail + "B tail skipped" : "") +
+        ")";
+      breakdownText = instructions
+        .map(function (insn) {
+          const head = insn.hexWord || insn.rawHex;
+          return (
+            head +
+            " [" +
+            insn.len * 8 +
+            "b] (" +
+            insn.mnemonic +
+            " -> " +
+            insn.featureId +
+            ")"
+          );
+        })
+        .join(" \u00b7 ");
+      if (truncatedTail) {
+        breakdownText +=
+          " \u00b7 <tail: " + fmtHexSlice(bytes, bytes.length - truncatedTail, bytes.length) + ">";
+      }
+    }
+
+    return {
+      arch: "riscv64",
+      encoding: encoding,
+      length: decodedBytes,
+      truncatedTail: truncatedTail,
+      feature: primary,
+      featureId: featureToId(primary),
+      features: displayFeatures,
+      allFeatures: features,
+      minProfile: minProfile,
+      mnemonic:
+        instructions.length === 1
+          ? instructions[0].mnemonic
+          : instructions
+              .map(function (i) {
+                return i.mnemonic;
+              })
+              .join(", "),
+      instructions: instructions,
+      breakdownText: breakdownText,
+    };
+  }
+
   function decodeForArch(arch, bytes) {
-    return arch === "aarch64" ? decodeAarch64(bytes) : decodeX86(bytes);
+    if (arch === "aarch64") return decodeAarch64(bytes);
+    if (arch === "riscv64") return decodeRiscv64(bytes);
+    return decodeX86(bytes);
+  }
+
+  function buildDecoderCliCommand(arch, target) {
+    const profile = resolveProfile(target, arch);
+    const binPath =
+      profile.arch === "riscv64"
+        ? "./app-riscv64"
+        : profile.arch === "aarch64"
+          ? "./app-arm64"
+          : "./target/release/app";
+    return "isa-audit check --target " + profile.id + " " + binPath;
   }
 
   function parseHexInput(raw) {
@@ -2077,6 +2667,7 @@
       const outBreakdown = document.getElementById("dec-breakdown");
       const outLength = document.getElementById("dec-length");
       const outPolicy = document.getElementById("dec-policy");
+      const outCliCmd = document.getElementById("dec-cli-cmd");
 
       if (!input || !presetsEl || !statusEl || !resultEl) return;
 
@@ -2084,10 +2675,12 @@
       const lastHexByArch = {
         "x86-64": PRESETS[0].hex,
         aarch64: AARCH64_PRESETS[1].hex,
+        riscv64: RISCV64_PRESETS[0].hex,
       };
       const lastProfileByArch = {
         "x86-64": policySelect ? policySelect.value : "avx-no-fma",
         aarch64: "armv8.2-a",
+        riscv64: "rva22u64",
       };
 
       function currentTarget() {
@@ -2111,7 +2704,12 @@
       }
 
       function renderPresets(arch) {
-        const list = arch === "aarch64" ? AARCH64_PRESETS : PRESETS;
+        const list =
+          arch === "aarch64"
+            ? AARCH64_PRESETS
+            : arch === "riscv64"
+              ? RISCV64_PRESETS
+              : PRESETS;
         presetsEl.textContent = "";
         list.forEach(function (preset) {
           const btn = document.createElement("button");
@@ -2149,9 +2747,10 @@
           statusEl.textContent = res.error;
           return;
         }
+        const target = currentTarget();
         const verdict = evaluatePolicy(
           res.features && res.features.length > 1 ? res.features : res.feature,
-          currentTarget()
+          target
         );
         statusEl.hidden = true;
         resultEl.hidden = false;
@@ -2177,10 +2776,13 @@
               " (executes safely as rep bsf on pre-BMI1 CPUs without SIGILL)."
             : verdict.reason;
         outPolicy.className = verdict.allowed ? "policy-ok" : "policy-block";
+        if (outCliCmd) {
+          outCliCmd.textContent = buildDecoderCliCommand(activeArch, verdict.target);
+        }
       }
 
       function switchArch(arch) {
-        activeArch = arch === "aarch64" ? "aarch64" : "x86-64";
+        activeArch = arch === "aarch64" ? "aarch64" : arch === "riscv64" ? "riscv64" : "x86-64";
         if (archGroup) {
           archGroup.querySelectorAll("[data-dec-arch]").forEach(function (btn) {
             btn.setAttribute(
@@ -2193,7 +2795,9 @@
           inputLabel.textContent =
             activeArch === "aarch64"
               ? "Hex instruction bytes (AArch64, 32-bit LE)"
-              : "Hex instruction bytes (x86-64)";
+              : activeArch === "riscv64"
+                ? "Hex instruction bytes (RISC-V 64, 16/32-bit LE)"
+                : "Hex instruction bytes (x86-64)";
         }
         populateProfiles(activeArch);
         input.value = lastHexByArch[activeArch];
@@ -2232,15 +2836,21 @@
     module.exports = {
       PRESETS: PRESETS,
       AARCH64_PRESETS: AARCH64_PRESETS,
+      RISCV64_PRESETS: RISCV64_PRESETS,
       X86_FEATURES: X86_FEATURES,
       AARCH64_FEATURES: AARCH64_FEATURES,
+      RISCV64_FEATURES: RISCV64_FEATURES,
+      RV32_OPCODE_HAS_EXT: RV32_OPCODE_HAS_EXT,
       ARCH_PROFILES: ARCH_PROFILES,
       TARGET_PROFILES: TARGET_PROFILES,
       PROFILE_ALIASES: PROFILE_ALIASES,
       decodeX86: decodeX86,
       decodeAarch64One: decodeAarch64One,
       decodeAarch64: decodeAarch64,
+      decodeRiscv64One: decodeRiscv64One,
+      decodeRiscv64: decodeRiscv64,
       decodeForArch: decodeForArch,
+      buildDecoderCliCommand: buildDecoderCliCommand,
       parseHexInput: parseHexInput,
       resolveProfile: resolveProfile,
       inferMinProfile: inferMinProfile,
