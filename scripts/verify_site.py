@@ -60,6 +60,7 @@ REQUIRED_FILES: tuple[str, ...] = (
     "assets/styles.css",
     "assets/main.js",
     "assets/favicon.svg",
+    "assets/oa-stats-demo.js",
     "assets/decoder-demo.js",
     "assets/bincompat-sim.js",
     "assets/hexyl-flamegraph-comparison.png",
