@@ -43,11 +43,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=8">
+  <link rel="stylesheet" href="assets/styles.css?v=9">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/decoder-demo.js?v=5" defer></script>
-  <script src="assets/bincompat-sim.js?v=1" defer></script>
+  <script src="assets/bincompat-sim.js?v=2" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -497,7 +497,7 @@
             <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF compatibility policy simulator">
               <p class="decoder-title">Try the bincompat ELF policy simulator</p>
               <p class="decoder-sub">
-                Pick an ELF64 binary profile, choose a target Linux baseline, and toggle hardening or <code>DT_NEEDED</code> rules to inspect live <code>BC001</code> to <code>BC012</code> verdicts in Text, JSON, or SARIF 2.1.0.
+                Pick an ELF64 binary profile, choose a target Linux baseline, and toggle hardening, <code>PT_GNU_PROPERTY</code>, <code>DT_NEEDED</code>, or symbol suppression rules to inspect live <code>BC001</code> to <code>BC016</code> verdicts in Text, JSON, or SARIF 2.1.0.
               </p>
 
               <div id="bc-presets" class="preset-row" role="group" aria-label="Sample ELF64 binary profiles"></div>
@@ -524,12 +524,26 @@
                   </select>
                 </div>
                 <div class="decoder-field-group">
+                  <label class="input-label" for="bc-max-x86-isa">Max x86-64 ISA note (<code>--max-x86-isa</code>)</label>
+                  <select id="bc-max-x86-isa" class="policy-select">
+                    <option value="" selected>None (no ISA ceiling)</option>
+                    <option value="v1">v1 (x86-64-v1 baseline)</option>
+                    <option value="v2">v2 (x86-64-v2: SSE4.2, POPCNT)</option>
+                    <option value="v3">v3 (x86-64-v3: AVX2, FMA, BMI2)</option>
+                    <option value="v4">v4 (x86-64-v4: AVX-512)</option>
+                  </select>
+                </div>
+                <div class="decoder-field-group">
                   <label class="input-label" for="bc-forbid-needed">Forbidden <code>DT_NEEDED</code> (comma-separated)</label>
                   <input id="bc-forbid-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libssl.so.3, libstdc++.so.6">
                 </div>
                 <div class="decoder-field-group">
                   <label class="input-label" for="bc-allow-needed">Allowlisted <code>DT_NEEDED</code> (optional)</label>
                   <input id="bc-allow-needed" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. libc.so.6, libm.so.6">
+                </div>
+                <div class="decoder-field-group sim-field-full">
+                  <label class="input-label" for="bc-allow-symbol">Suppressed symbols (<code>--allow-symbol</code>, <code>SYM</code> or <code>SYM@TAG</code> with <code>*</code>/<code>?</code>)</label>
+                  <input id="bc-allow-symbol" class="hex-field" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. arc4random, pthread_*@GLIBC_2.34">
                 </div>
               </div>
 
@@ -546,6 +560,16 @@
                 </div>
               </fieldset>
 
+              <fieldset class="sim-checks">
+                <legend class="input-label">GNU property and symbol suppression flags</legend>
+                <div class="sim-check-grid">
+                  <label class="sim-check-item" for="bc-req-cet"><input id="bc-req-cet" type="checkbox"> <code>--require-cet</code></label>
+                  <label class="sim-check-item" for="bc-req-bti"><input id="bc-req-bti" type="checkbox"> <code>--require-bti</code></label>
+                  <label class="sim-check-item" for="bc-req-pac"><input id="bc-req-pac" type="checkbox"> <code>--require-pac</code></label>
+                  <label class="sim-check-item" for="bc-ignore-weak"><input id="bc-ignore-weak" type="checkbox"> <code>--ignore-weak-symbols</code></label>
+                </div>
+              </fieldset>
+
               <dl class="decoder-result">
                 <dt>Profile</dt>
                 <dd id="bc-binary"></dd>
@@ -553,6 +577,10 @@
                 <dd id="bc-verdict" aria-live="polite"></dd>
                 <dt>Rule codes</dt>
                 <dd id="bc-diagnostics"></dd>
+                <dt>Suppressed</dt>
+                <dd id="bc-suppressed"></dd>
+                <dt>CLI command</dt>
+                <dd id="bc-cli-cmd" class="sim-cli-cmd"></dd>
               </dl>
 
               <div id="bc-format-group" class="preset-row sim-format-row" role="group" aria-label="bincompat report output format">

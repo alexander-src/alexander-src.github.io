@@ -488,8 +488,17 @@ code {
   align-items: end;
 }
 
-.sim-controls .decoder-field-group:first-child {
+.sim-field-full {
   grid-column: 1 / -1;
+}
+
+.decoder-result dd.sim-cli-cmd {
+  padding: 6px 8px;
+  background-color: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font-size: 0.78rem;
+  line-height: 1.45;
 }
 
 .sim-checks {
