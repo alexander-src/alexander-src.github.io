@@ -527,6 +527,7 @@ test("CLI preview, Text, JSON, and SARIF 2.1.0 formatting parity", () => {
   // JSON output includes suppressed_symbols, machine, and gnu_properties
   const jsonObj = JSON.parse(renderCheckJson(resSuppressed));
   assert.equal(jsonObj.schema_version, "1");
+  assert.equal(jsonObj.tool_version, "0.10.0");
   assert.equal(jsonObj.command, "check");
   assert.equal(jsonObj.machine, "x86-64");
   assert.deepEqual(jsonObj.suppressed_symbols, [
@@ -546,6 +547,7 @@ test("CLI preview, Text, JSON, and SARIF 2.1.0 formatting parity", () => {
   // SARIF 2.1.0 includes all 16 rules and run properties.suppressedSymbols when non-empty
   const sarifSuppressed = JSON.parse(renderCheckSarif(resSuppressed));
   assert.equal(sarifSuppressed.version, "2.1.0");
+  assert.equal(sarifSuppressed.runs[0].tool.driver.version, "0.10.0");
   assert.equal(sarifSuppressed.runs[0].tool.driver.rules.length, 16);
   assert.deepEqual(sarifSuppressed.runs[0].properties, {
     command: "check",
