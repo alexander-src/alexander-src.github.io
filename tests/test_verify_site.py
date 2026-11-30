@@ -112,10 +112,10 @@ class VerifySiteTests(unittest.TestCase):
     def test_real_repository_passes_cleanly(self) -> None:
         errors, stats = verify_site.verify_root(REPO_ROOT)
         self.assertEqual(errors, [])
-        self.assertGreaterEqual(stats["html_pages"], 8)
-        self.assertGreaterEqual(stats["jsonld_blocks"], 6)
-        self.assertGreaterEqual(stats["sitemap_urls"], 7)
-        self.assertGreaterEqual(stats["feed_entries"], 5)
+        self.assertGreaterEqual(stats["html_pages"], 9)
+        self.assertGreaterEqual(stats["jsonld_blocks"], 7)
+        self.assertGreaterEqual(stats["sitemap_urls"], 8)
+        self.assertGreaterEqual(stats["feed_entries"], 6)
         self.assertGreaterEqual(stats["manifest_icons"], 1)
 
     def test_minimal_fixture_passes(self) -> None:
