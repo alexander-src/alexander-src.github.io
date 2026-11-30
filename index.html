@@ -43,13 +43,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=15">
+  <link rel="stylesheet" href="assets/styles.css?v=16">
   <script src="assets/profile.js?v=4" defer></script>
   <script src="assets/main.js?v=4" defer></script>
   <script src="assets/oa-stats-demo.js?v=2" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
   <script src="assets/bincompat-sim.js?v=6" defer></script>
-  <script src="assets/convto-demo.js?v=3" defer></script>
+  <script src="assets/convto-demo.js?v=4" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#main">Skip to content</a>
@@ -907,90 +907,131 @@
               Zero-dependency safe Rust (MSRV 1.80, 1.2 MB stripped) Linux file-manager context menu and parallel CLI (<code>oa</code>-verified 62.14x <code>json -&gt; toml</code>, 60.08x <code>json -&gt; yaml</code>, 46.22x <code>json -&gt; csv</code>, -65.2% RSS <code>csv -&gt; json</code>, 3.69x <code>info -r</code>). Ships 9 pure-Rust structured data formats (JSON, JSONL/NDJSON, YAML, TOML, INI, ENV, XXE/depth-safe XML, CSV, TSV with <code>--compact</code>, <code>--sort-keys</code>, <code>--indent</code>), cross-format semantic <code>convto diff</code>, <code>convto query</code>, <code>convto validate</code>, deep <code>convto merge</code>, atomic mtime-preserving <code>convto fmt</code> (<code>--check</code>/<code>--diff</code>), Kahan-summed <code>convto stats</code>, pure-Rust <code>convto info</code> header probes (streaming TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, GZIP, MP4, fonts, images, audio, PDF), convert transforms (<code>--resize</code>, <code>--fps</code>, <code>--audio-bitrate</code>, <code>--strip</code>), <code>--exclude</code>, <code>--manifest</code>, <code>convto man</code>, shell and PowerShell <code>completions</code>, recursive <code>-r</code> atomic writes, and zip-slip-checked archive repacking. Try the <a href="#convto-sim">interactive data playground</a> below or read the <a href="case-studies/convto-zero-dep-format-engine.html">9-format engine write-up</a>.
             </p>
 
-            <div id="convto-sim" class="decoder-box sim-box" role="region" aria-label="Interactive convto structured data playground">
-              <p class="decoder-title">Try the convto structured data playground</p>
+            <div id="convto-sim" class="decoder-box sim-box" role="region" aria-label="Interactive convto structured data converter, magic header probe, query pipeline, data stats, and semantic diff playground">
+              <p class="decoder-title">Try convto: Convert &amp; Probe, Query Pipeline, and Data Stats &amp; Diff</p>
               <p class="decoder-sub">
-                Convert across JSON, JSONL/NDJSON, YAML, TOML, INI, CSV, and TSV, evaluate path queries (<code>convto query</code>), or run cross-format semantic diffs (<code>convto diff</code>) directly in the browser.
+                Convert across all 9 formats (JSON, JSONL, YAML, TOML, INI, ENV, XML, CSV, TSV) or probe binary magic headers, run <code>convto query</code> filter/select/sort pipelines, or compute Kahan-summed <code>convto stats</code> and cross-format semantic diffs in the browser.
               </p>
 
               <div id="cv-mode-tabs" class="preset-row convto-mode-tabs" role="tablist" aria-label="convto playground mode">
-                <button id="cv-tab-convert" type="button" role="tab" class="preset-btn" data-cv-mode="convert" aria-selected="true" aria-controls="cv-panel-convert" tabindex="0">Convert</button>
-                <button id="cv-tab-query" type="button" role="tab" class="preset-btn" data-cv-mode="query" aria-selected="false" aria-controls="cv-panel-query" tabindex="-1">Query</button>
-                <button id="cv-tab-diff" type="button" role="tab" class="preset-btn" data-cv-mode="diff" aria-selected="false" aria-controls="cv-panel-diff" tabindex="-1">Semantic Diff</button>
+                <button id="cv-tab-convert" type="button" role="tab" class="preset-btn" data-cv-mode="convert" aria-selected="true" aria-controls="cv-panel-convert" tabindex="0">Convert &amp; Probe</button>
+                <button id="cv-tab-query" type="button" role="tab" class="preset-btn" data-cv-mode="query" aria-selected="false" aria-controls="cv-panel-query" tabindex="-1">Query Pipeline</button>
+                <button id="cv-tab-diff" type="button" role="tab" class="preset-btn" data-cv-mode="diff" aria-selected="false" aria-controls="cv-panel-diff" tabindex="-1">Data Stats &amp; Diff</button>
               </div>
 
               <div id="cv-panel-convert" class="convto-panel" role="tabpanel" aria-labelledby="cv-tab-convert">
-                <div id="cv-presets" class="preset-row" role="group" aria-label="Sample structured data conversion presets"></div>
-
-                <div class="convto-format-row">
-                  <div class="decoder-field">
-                    <label class="input-label" for="cv-from">From format</label>
-                    <select id="cv-from" class="hex-input policy-select">
-                      <option value="json">JSON</option>
-                      <option value="jsonl">JSONL / NDJSON</option>
-                      <option value="yaml">YAML</option>
-                      <option value="toml">TOML</option>
-                      <option value="ini">INI</option>
-                      <option value="csv">CSV</option>
-                      <option value="tsv">TSV</option>
-                    </select>
-                  </div>
-                  <button id="cv-swap" class="convto-swap-btn" type="button" aria-label="Swap source and target formats">Swap</button>
-                  <div class="decoder-field">
-                    <label class="input-label" for="cv-to">To format</label>
-                    <select id="cv-to" class="hex-input policy-select">
-                      <option value="json">JSON</option>
-                      <option value="jsonl">JSONL / NDJSON</option>
-                      <option value="yaml">YAML</option>
-                      <option value="toml">TOML</option>
-                      <option value="ini">INI</option>
-                      <option value="csv">CSV</option>
-                      <option value="tsv">TSV</option>
-                    </select>
-                  </div>
+                <div id="cv-c-subtabs" class="preset-row convto-subtabs" role="group" aria-label="Convert or binary header probe mode">
+                  <button type="button" class="preset-btn" data-cv-convert-sub="convert" aria-pressed="true">Convert (9 formats)</button>
+                  <button type="button" class="preset-btn" data-cv-convert-sub="probe" aria-pressed="false">Header Probe (convto info)</button>
                 </div>
 
-                <div class="convto-options-row" role="group" aria-label="convto formatting options">
-                  <label class="sim-check-item" for="cv-compact"><input id="cv-compact" type="checkbox"> <code>--compact</code></label>
-                  <label class="sim-check-item" for="cv-sort-keys"><input id="cv-sort-keys" type="checkbox"> <code>--sort-keys</code></label>
-                  <div class="convto-indent-group">
-                    <label class="input-label" for="cv-indent"><code>--indent</code></label>
-                    <select id="cv-indent" class="hex-input policy-select convto-indent-select">
-                      <option value="2">2 spaces</option>
-                      <option value="4">4 spaces</option>
-                    </select>
-                  </div>
-                </div>
+                <div id="cv-convert-view" class="convto-subpanel">
+                  <div id="cv-presets" class="preset-row" role="group" aria-label="Sample structured data conversion presets"></div>
 
-                <div class="convto-panes">
-                  <div class="convto-pane">
-                    <div class="convto-pane-head">
-                      <label class="input-label" for="cv-input">Input data</label>
+                  <div class="convto-format-row">
+                    <div class="decoder-field">
+                      <label class="input-label" for="cv-from">From format</label>
+                      <select id="cv-from" class="hex-input policy-select">
+                        <option value="json">JSON</option>
+                        <option value="jsonl">JSONL / NDJSON</option>
+                        <option value="yaml">YAML</option>
+                        <option value="toml">TOML</option>
+                        <option value="ini">INI</option>
+                        <option value="env">ENV (.env)</option>
+                        <option value="xml">XML</option>
+                        <option value="csv">CSV</option>
+                        <option value="tsv">TSV</option>
+                      </select>
                     </div>
-                    <textarea id="cv-input" class="convto-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
-                  </div>
-                  <div class="convto-pane">
-                    <div class="convto-pane-head">
-                      <span class="input-label">Converted output</span>
-                      <button id="cv-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
+                    <button id="cv-swap" class="convto-swap-btn" type="button" aria-label="Swap source and target formats">Swap</button>
+                    <div class="decoder-field">
+                      <label class="input-label" for="cv-to">To format</label>
+                      <select id="cv-to" class="hex-input policy-select">
+                        <option value="json">JSON</option>
+                        <option value="jsonl">JSONL / NDJSON</option>
+                        <option value="yaml">YAML</option>
+                        <option value="toml">TOML</option>
+                        <option value="ini">INI</option>
+                        <option value="env">ENV (.env)</option>
+                        <option value="xml">XML</option>
+                        <option value="csv">CSV</option>
+                        <option value="tsv">TSV</option>
+                      </select>
                     </div>
-                    <pre id="cv-output" class="sim-output convto-output" tabindex="0" role="region" aria-label="convto converted output"><code id="cv-output-code"></code></pre>
                   </div>
+
+                  <div class="convto-options-row" role="group" aria-label="convto formatting options">
+                    <label class="sim-check-item" for="cv-compact"><input id="cv-compact" type="checkbox"> <code>--compact</code></label>
+                    <label class="sim-check-item" for="cv-sort-keys"><input id="cv-sort-keys" type="checkbox"> <code>--sort-keys</code></label>
+                    <div class="convto-indent-group">
+                      <label class="input-label" for="cv-indent"><code>--indent</code></label>
+                      <select id="cv-indent" class="hex-input policy-select convto-indent-select">
+                        <option value="2">2 spaces</option>
+                        <option value="4">4 spaces</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="convto-panes">
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <label class="input-label" for="cv-input">Input data</label>
+                      </div>
+                      <textarea id="cv-input" class="convto-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                    </div>
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <span class="input-label">Converted output</span>
+                        <button id="cv-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
+                      </div>
+                      <pre id="cv-output" class="sim-output convto-output" tabindex="0" role="region" aria-label="convto converted output"><code id="cv-output-code"></code></pre>
+                    </div>
+                  </div>
+
+                  <dl class="decoder-result">
+                    <dt>Status</dt>
+                    <dd id="cv-status" aria-live="polite"></dd>
+                    <dt>Size delta</dt>
+                    <dd id="cv-delta"></dd>
+                    <dt>CLI command</dt>
+                    <dd id="cv-cli-cmd" class="sim-cli-cmd"></dd>
+                  </dl>
+                  <div id="cv-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
                 </div>
 
-                <dl class="decoder-result">
-                  <dt>Status</dt>
-                  <dd id="cv-status" aria-live="polite"></dd>
-                  <dt>Size delta</dt>
-                  <dd id="cv-delta"></dd>
-                  <dt>CLI command</dt>
-                  <dd id="cv-cli-cmd" class="sim-cli-cmd"></dd>
-                </dl>
-                <div id="cv-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
+                <div id="cv-probe-view" class="convto-subpanel" hidden>
+                  <div id="cv-p-presets" class="preset-row" role="group" aria-label="Sample binary magic header presets"></div>
+
+                  <div class="convto-panes">
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <label class="input-label" for="cv-p-hex">Leading header bytes (hex)</label>
+                      </div>
+                      <textarea id="cv-p-hex" class="convto-textarea convto-probe-hex" rows="7" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                    </div>
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <span class="input-label">Probe metadata (<code>convto info --json</code>)</span>
+                        <button id="cv-p-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy JSON</button>
+                      </div>
+                      <pre id="cv-p-output" class="sim-output convto-output" tabindex="0" role="region" aria-label="convto header probe output"><code id="cv-p-output-code"></code></pre>
+                    </div>
+                  </div>
+
+                  <dl class="decoder-result">
+                    <dt>Detected</dt>
+                    <dd id="cv-p-status" aria-live="polite"></dd>
+                    <dt>Details</dt>
+                    <dd id="cv-p-summary"></dd>
+                    <dt>CLI command</dt>
+                    <dd id="cv-p-cli-cmd" class="sim-cli-cmd"></dd>
+                  </dl>
+                  <div id="cv-p-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
+                </div>
               </div>
 
               <div id="cv-panel-query" class="convto-panel" role="tabpanel" aria-labelledby="cv-tab-query" hidden>
-                <div id="cv-q-presets" class="preset-row" role="group" aria-label="Sample structured data query presets"></div>
+                <div id="cv-q-presets" class="preset-row" role="group" aria-label="Sample structured data query pipeline presets"></div>
 
                 <div class="convto-query-row">
                   <div class="decoder-field">
@@ -1001,23 +1042,49 @@
                       <option value="yaml">YAML</option>
                       <option value="toml">TOML</option>
                       <option value="ini">INI</option>
+                      <option value="env">ENV (.env)</option>
+                      <option value="xml">XML</option>
                       <option value="csv">CSV</option>
                       <option value="tsv">TSV</option>
                     </select>
                   </div>
                   <div class="decoder-field">
-                    <label class="input-label" for="cv-q-expr">Path query expression</label>
-                    <input id="cv-q-expr" class="hex-field" type="text" placeholder="services.*.port or items[-1].name" spellcheck="false" autocomplete="off">
+                    <label class="input-label" for="cv-q-expr">Path expression</label>
+                    <input id="cv-q-expr" class="hex-field" type="text" placeholder="$ or services[*] or items[-1].name" spellcheck="false" autocomplete="off">
                   </div>
                   <div class="convto-raw-cell">
                     <label class="sim-check-item" for="cv-q-raw"><input id="cv-q-raw" type="checkbox"> <code>--raw</code></label>
                   </div>
                 </div>
 
+                <div class="convto-pipeline-grid">
+                  <div class="decoder-field">
+                    <label class="input-label" for="cv-q-where"><code>--where</code> filter (<code>==</code> <code>!=</code> <code>&gt;</code> <code>&gt;=</code> <code>&lt;</code> <code>&lt;=</code> <code>~=</code>; separate multiple with <code>;</code>)</label>
+                    <input id="cv-q-where" class="hex-field" type="text" placeholder="e.g. speedup>=4; tool~=convto" spellcheck="false" autocomplete="off">
+                  </div>
+                  <div class="decoder-field">
+                    <label class="input-label" for="cv-q-select"><code>--select</code> fields</label>
+                    <input id="cv-q-select" class="hex-field" type="text" placeholder="e.g. tool,workload,speedup" spellcheck="false" autocomplete="off">
+                  </div>
+                  <div class="decoder-field">
+                    <label class="input-label" for="cv-q-sort-by"><code>--sort-by</code> field</label>
+                    <input id="cv-q-sort-by" class="hex-field" type="text" placeholder="e.g. speedup" spellcheck="false" autocomplete="off">
+                  </div>
+                  <div class="decoder-field">
+                    <label class="input-label" for="cv-q-limit"><code>--limit</code></label>
+                    <input id="cv-q-limit" class="hex-field" type="number" min="0" step="1" placeholder="all" autocomplete="off">
+                  </div>
+                </div>
+
+                <div class="convto-options-row" role="group" aria-label="convto query pipeline flags">
+                  <label class="sim-check-item" for="cv-q-desc"><input id="cv-q-desc" type="checkbox"> <code>--desc</code> (descending sort)</label>
+                  <label class="sim-check-item" for="cv-q-count"><input id="cv-q-count" type="checkbox"> <code>--count</code> (return matched item count)</label>
+                </div>
+
                 <div class="convto-panes">
                   <div class="convto-pane">
                     <div class="convto-pane-head">
-                      <label class="input-label" for="cv-q-input">Source document</label>
+                      <label class="input-label" for="cv-q-input">Source dataset</label>
                     </div>
                     <textarea id="cv-q-input" class="convto-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                   </div>
@@ -1042,66 +1109,132 @@
               </div>
 
               <div id="cv-panel-diff" class="convto-panel" role="tabpanel" aria-labelledby="cv-tab-diff" hidden>
-                <div id="cv-d-presets" class="preset-row" role="group" aria-label="Sample semantic diff presets"></div>
+                <div id="cv-t3-subtabs" class="preset-row convto-subtabs" role="group" aria-label="Data Stats or Semantic Diff mode">
+                  <button type="button" class="preset-btn" data-cv-t3-sub="stats" aria-pressed="true">Data Stats (convto stats)</button>
+                  <button type="button" class="preset-btn" data-cv-t3-sub="diff" aria-pressed="false">Semantic Diff (convto diff)</button>
+                </div>
 
-                <div class="convto-panes">
-                  <div class="convto-pane">
+                <div id="cv-stats-view" class="convto-subpanel">
+                  <div id="cv-s-presets" class="preset-row" role="group" aria-label="Sample data stats presets"></div>
+
+                  <div class="convto-stats-row">
                     <div class="decoder-field">
-                      <label class="input-label" for="cv-d-left-fmt">Left (base) format</label>
-                      <select id="cv-d-left-fmt" class="hex-input policy-select">
+                      <label class="input-label" for="cv-s-from">Input format</label>
+                      <select id="cv-s-from" class="hex-input policy-select">
                         <option value="json">JSON</option>
                         <option value="jsonl">JSONL / NDJSON</option>
                         <option value="yaml">YAML</option>
                         <option value="toml">TOML</option>
                         <option value="ini">INI</option>
+                        <option value="env">ENV (.env)</option>
+                        <option value="xml">XML</option>
                         <option value="csv">CSV</option>
                         <option value="tsv">TSV</option>
                       </select>
                     </div>
-                    <div class="convto-pane-head">
-                      <label class="input-label" for="cv-d-left-input">Left document</label>
+                    <div class="convto-diff-bar">
+                      <div id="cv-s-format-group" class="preset-row" role="group" aria-label="Data stats output view">
+                        <button type="button" class="preset-btn" data-cv-stats-format="table" aria-pressed="true">Table</button>
+                        <button type="button" class="preset-btn" data-cv-stats-format="text" aria-pressed="false">Text</button>
+                        <button type="button" class="preset-btn" data-cv-stats-format="json" aria-pressed="false">JSON</button>
+                      </div>
+                      <button id="cv-s-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
                     </div>
-                    <textarea id="cv-d-left-input" class="convto-textarea" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                   </div>
-                  <div class="convto-pane">
-                    <div class="decoder-field">
-                      <label class="input-label" for="cv-d-right-fmt">Right (candidate) format</label>
-                      <select id="cv-d-right-fmt" class="hex-input policy-select">
-                        <option value="json">JSON</option>
-                        <option value="jsonl">JSONL / NDJSON</option>
-                        <option value="yaml">YAML</option>
-                        <option value="toml">TOML</option>
-                        <option value="ini">INI</option>
-                        <option value="csv">CSV</option>
-                        <option value="tsv">TSV</option>
-                      </select>
+
+                  <div class="convto-panes">
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <label class="input-label" for="cv-s-input">Source dataset</label>
+                      </div>
+                      <textarea id="cv-s-input" class="convto-textarea" rows="10" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                     </div>
-                    <div class="convto-pane-head">
-                      <label class="input-label" for="cv-d-right-input">Right document</label>
+                    <div class="convto-pane">
+                      <div class="convto-pane-head">
+                        <span class="input-label">Schema &amp; Kahan numeric stats</span>
+                      </div>
+                      <div id="cv-s-table-wrap" class="table-scroll convto-stats-table-wrap" tabindex="0" role="region" aria-label="convto stats summary table"></div>
+                      <pre id="cv-s-output" class="sim-output convto-output" tabindex="0" role="region" aria-label="convto stats output" hidden><code id="cv-s-output-code"></code></pre>
                     </div>
-                    <textarea id="cv-d-right-input" class="convto-textarea" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
                   </div>
+
+                  <dl class="decoder-result">
+                    <dt>Summary</dt>
+                    <dd id="cv-s-status" aria-live="polite"></dd>
+                    <dt>Types</dt>
+                    <dd id="cv-s-types"></dd>
+                    <dt>CLI command</dt>
+                    <dd id="cv-s-cli-cmd" class="sim-cli-cmd"></dd>
+                  </dl>
+                  <div id="cv-s-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
                 </div>
 
-                <div class="convto-diff-bar">
-                  <div id="cv-d-format-group" class="preset-row" role="group" aria-label="Semantic diff output format">
-                    <button type="button" class="preset-btn" data-cv-diff-format="text" aria-pressed="true">Text</button>
-                    <button type="button" class="preset-btn" data-cv-diff-format="json" aria-pressed="false">JSON</button>
+                <div id="cv-diff-view" class="convto-subpanel" hidden>
+                  <div id="cv-d-presets" class="preset-row" role="group" aria-label="Sample semantic diff presets"></div>
+
+                  <div class="convto-panes">
+                    <div class="convto-pane">
+                      <div class="decoder-field">
+                        <label class="input-label" for="cv-d-left-fmt">Left (base) format</label>
+                        <select id="cv-d-left-fmt" class="hex-input policy-select">
+                          <option value="json">JSON</option>
+                          <option value="jsonl">JSONL / NDJSON</option>
+                          <option value="yaml">YAML</option>
+                          <option value="toml">TOML</option>
+                          <option value="ini">INI</option>
+                          <option value="env">ENV (.env)</option>
+                          <option value="xml">XML</option>
+                          <option value="csv">CSV</option>
+                          <option value="tsv">TSV</option>
+                        </select>
+                      </div>
+                      <div class="convto-pane-head">
+                        <label class="input-label" for="cv-d-left-input">Left document</label>
+                      </div>
+                      <textarea id="cv-d-left-input" class="convto-textarea" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                    </div>
+                    <div class="convto-pane">
+                      <div class="decoder-field">
+                        <label class="input-label" for="cv-d-right-fmt">Right (candidate) format</label>
+                        <select id="cv-d-right-fmt" class="hex-input policy-select">
+                          <option value="json">JSON</option>
+                          <option value="jsonl">JSONL / NDJSON</option>
+                          <option value="yaml">YAML</option>
+                          <option value="toml">TOML</option>
+                          <option value="ini">INI</option>
+                          <option value="env">ENV (.env)</option>
+                          <option value="xml">XML</option>
+                          <option value="csv">CSV</option>
+                          <option value="tsv">TSV</option>
+                        </select>
+                      </div>
+                      <div class="convto-pane-head">
+                        <label class="input-label" for="cv-d-right-input">Right document</label>
+                      </div>
+                      <textarea id="cv-d-right-input" class="convto-textarea" rows="9" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off"></textarea>
+                    </div>
                   </div>
-                  <button id="cv-d-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
+
+                  <div class="convto-diff-bar">
+                    <div id="cv-d-format-group" class="preset-row" role="group" aria-label="Semantic diff output format">
+                      <button type="button" class="preset-btn" data-cv-diff-format="text" aria-pressed="true">Text</button>
+                      <button type="button" class="preset-btn" data-cv-diff-format="json" aria-pressed="false">JSON</button>
+                    </div>
+                    <button id="cv-d-copy-btn" class="copy-btn convto-copy-btn" type="button">Copy output</button>
+                  </div>
+
+                  <pre id="cv-d-output" class="sim-output convto-diff-output" tabindex="0" role="region" aria-label="convto semantic diff output"><code id="cv-d-output-code"></code></pre>
+
+                  <dl class="decoder-result">
+                    <dt>Verdict</dt>
+                    <dd id="cv-d-status" aria-live="polite"></dd>
+                    <dt>Summary</dt>
+                    <dd id="cv-d-summary"></dd>
+                    <dt>CLI command</dt>
+                    <dd id="cv-d-cli-cmd" class="sim-cli-cmd"></dd>
+                  </dl>
+                  <div id="cv-d-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
                 </div>
-
-                <pre id="cv-d-output" class="sim-output convto-diff-output" tabindex="0" role="region" aria-label="convto semantic diff output"><code id="cv-d-output-code"></code></pre>
-
-                <dl class="decoder-result">
-                  <dt>Verdict</dt>
-                  <dd id="cv-d-status" aria-live="polite"></dd>
-                  <dt>Summary</dt>
-                  <dd id="cv-d-summary"></dd>
-                  <dt>CLI command</dt>
-                  <dd id="cv-d-cli-cmd" class="sim-cli-cmd"></dd>
-                </dl>
-                <div id="cv-d-copy-feedback" class="live-feedback convto-copy-feedback" role="status" aria-live="polite"></div>
               </div>
             </div>
           </li>
