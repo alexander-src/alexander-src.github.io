@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Single-pass compatibility matrices, linker quirks, and 642x profiling wins, Alexander (alexander-src)</title>
-  <meta name="description" content="How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat.">
+  <meta name="description" content="How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat v0.7.0, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat v0.7.0.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Single-pass compatibility matrices, linker quirks, and 642x profiling wins">
-  <meta property="og:description" content="How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat.">
+  <meta property="og:description" content="How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat v0.7.0, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat v0.7.0.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Single-pass compatibility matrices, linker quirks, and 642x profiling wins",
-    "description": "How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat.",
+    "description": "How profiling real /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat v0.7.0, delivered an oa-verified 642.26x XML parser speedup in convto v0.7.0 and 8.96x filtered export scans, and shaped single-pass compatibility matrices in isa-audit v0.9.0 and bincompat v0.7.0.",
     "url": "https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html",
     "datePublished": "2026-11-30",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Single-pass compatibility matrices, linker quirks, and 642x profiling wins</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up across <a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a>, <a href="https://github.com/alexander-src/convto/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">convto (v0.7.0)</a>, and <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">isa-audit (v0.9.0)</a>
+        November 2026 &middot; Engineering write-up across <a href="https://github.com/alexander-src/bincompat/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">bincompat (v0.7.0)</a>, <a href="https://github.com/alexander-src/convto/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">convto (v0.7.0)</a>, and <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">isa-audit (v0.9.0)</a>
       </p>
 
       <p>
@@ -83,7 +83,7 @@
           <text class="arch-sub" x="117" y="94" text-anchor="middle">COFF64 .obj / .lib (&lt;=100k)</text>
 
           <rect class="arch-box" x="10" y="126" width="214" height="96" rx="6"></rect>
-          <text class="arch-title" x="117" y="148" text-anchor="middle">bincompat (PR #28)</text>
+          <text class="arch-title" x="117" y="148" text-anchor="middle">bincompat v0.7.0</text>
           <text class="arch-mono" x="117" y="168" text-anchor="middle">Parse Once</text>
           <text class="arch-sub" x="117" y="188" text-anchor="middle">ELF64, -r dir, --tree closure</text>
           <text class="arch-sub" x="117" y="206" text-anchor="middle">DT_VERNEED / DT_VERDEF</text>

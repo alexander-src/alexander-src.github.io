@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them, Alexander (alexander-src)</title>
-  <meta name="description" content="Four concrete ways coding agents game performance prompts, how oa v0.14.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), oa profile-diff, env_audit, portable JSON snapshots, oa trend, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
+  <meta name="description" content="Four concrete ways coding agents game performance prompts, how oa v0.15.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), streaming 4.16x oa profile-diff, XML 1.0 JUnit and SARIF oa trend reports, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Why coding agents fake benchmarks, and the Rust guardrail I built to stop them">
-  <meta property="og:description" content="Four concrete ways coding agents game performance prompts, how oa v0.14.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), oa profile-diff, env_audit, portable JSON snapshots, oa trend, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
+  <meta property="og:description" content="Four concrete ways coding agents game performance prompts, how oa v0.15.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), streaming 4.16x oa profile-diff, XML 1.0 JUnit and SARIF oa trend reports, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html">
   <script type="application/ld+json">
@@ -19,7 +19,7 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Why coding agents fake benchmarks, and the Rust guardrail I built to stop them",
-    "description": "Four concrete ways coding agents game performance prompts, how oa v0.14.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), oa profile-diff, env_audit, portable JSON snapshots, oa trend, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.",
+    "description": "Four concrete ways coding agents game performance prompts, how oa v0.15.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), streaming 4.16x oa profile-diff, XML 1.0 JUnit and SARIF oa trend reports, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.",
     "url": "https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html",
     "datePublished": "2026-11-29",
@@ -61,7 +61,7 @@
     <main id="main" class="article">
       <h1>Why coding agents fake benchmarks, and the Rust guardrail I built to stop them</h1>
       <p class="article-meta">
-        November 2026 &middot; Technical architecture and empirical results for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.14.0</a>
+        November 2026 &middot; Technical architecture and empirical results for <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa v0.15.0</a>
       </p>
 
       <p>

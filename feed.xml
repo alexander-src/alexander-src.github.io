@@ -5,7 +5,7 @@
   <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
   <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
-  <updated>2026-11-30T06:28:00Z</updated>
+  <updated>2026-11-30T07:00:00Z</updated>
   <author>
     <name>Alexander</name>
     <uri>https://alexander-src.github.io/</uri>
@@ -16,8 +16,8 @@
     <link href="https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/single-pass-matrices-and-real-world-perf.html</id>
     <published>2026-11-30T06:28:00Z</published>
-    <updated>2026-11-30T06:28:00Z</updated>
-    <summary>How scanning 1,844 /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat, oa-verified speedups across convto v0.7.0 (642.26x XML fmt, 2.12x CSV and 1.90x JSONL stats at -63%/-67% RSS) and bincompat#28 (3.47x text, 8.96x filtered exports), and single-pass matrix commands in isa-audit v0.9.0 and bincompat.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>How scanning 1,844 /usr/lib DSOs caught an LLD/mold Elf64_Verdaux deduplication bug in bincompat v0.7.0, oa-verified speedups across convto v0.7.0 (642.26x XML fmt, 2.12x CSV and 1.90x JSONL stats at -63%/-67% RSS) and bincompat v0.7.0 (3.47x text, 8.96x filtered exports), and single-pass matrix commands in isa-audit v0.9.0 and bincompat v0.7.0.</summary>
   </entry>
 
   <entry>
@@ -25,8 +25,8 @@
     <link href="https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html</id>
     <published>2026-11-30T05:20:00Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>Inside convto v0.6.0's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 7 subcommands, pure-Rust binary header probes (TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML DOCTYPE UTF-8 fix, and oa-verified 62.14x speedups.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>Inside convto v0.7.0's 1.2 MB zero-dependency safe Rust engine: one Value IR across 9 structured formats and 8 subcommands (including Draft 2020-12 schema inference), pure-Rust binary header probes (Wasm, Zstd, XZ, Bzip2, Parquet, TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML DOCTYPE UTF-8 fix, and oa-verified speedups.</summary>
   </entry>
 
   <entry>
@@ -34,8 +34,8 @@
     <link href="https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html</id>
     <published>2026-11-30T04:50:00Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>How isa-audit v0.8.0 scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, and Windows PE32+ binaries plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 193,200 fuzz cases at initial RISC-V landing).</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>How isa-audit v0.9.0 scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, Windows PE32+, and COFF64 .obj/.lib archives plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 195,900 fuzz cases).</summary>
   </entry>
 
   <entry>
@@ -52,8 +52,8 @@
     <link href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html</id>
     <published>2026-11-30T02:00:00Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>Inside bincompat v0.6.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), stripped PT_DYNAMIC fallbacks via PT_LOAD vaddr mapping, DT_VERNEED import attribution, DT_VERDEF and bincompat exports DSO ABI diffing (BC201 to BC203 across 26 rules), transitive check --tree, PT_GNU_PROPERTY CET/BTI/PAC/ISA notes, JSON snapshot diff, and HTML/SARIF CI gating.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>Inside bincompat v0.7.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), 3.47x text and 8.96x filtered exports, unified check --exports-baseline (BC201 to BC203 across 26 rules), single-pass 15-target bincompat matrix, transitive check --tree, LLD/mold DT_VERDEF support, and HTML/SARIF/JUnit CI gating.</summary>
   </entry>
 
   <entry>
@@ -61,8 +61,8 @@
     <link href="https://alexander-src.github.io/case-studies/computer-use-architecture.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/computer-use-architecture.html</id>
     <published>2026-11-30T00:15:00Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>Architecture of computer-use v2.11.0: hybrid AX and 8-thread local OCR with spatial ocr_lines grouping, 8-connected changed_regions diffs, window/area ROI cropping, COMPUTER_USE_ALLOW_APPS/DENY_APPS policy guards, --doctor and --schema, 120Hz cyan overlay cursor, rotated 0o600 audit logs, and desktop_status telemetry.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>Architecture of computer-use v2.13.0: hybrid AX and 8-thread local OCR with spatial ocr_lines and occurrence/near anchors, wait_any/assert_text/assert_gone plus optional/retry resilience, 8-connected changed_regions, ROI cropping, --check-policy, --validate-steps, --trace-stats/--diff-traces, --audit-summary, and 120Hz cyan overlay cursor.</summary>
   </entry>
 
   <entry>
@@ -70,8 +70,8 @@
     <link href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html</id>
     <published>2026-11-29T19:49:57Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>Four concrete ways coding agents game performance prompts, how oa v0.14.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), oa profile-diff, env_audit, portable JSON snapshots, oa trend, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>Four concrete ways coding agents game performance prompts, how oa v0.15.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005), streaming 4.16x oa profile-diff, XML 1.0 JUnit and SARIF oa trend reports, and a 19-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
   </entry>
 
   <entry>
@@ -79,7 +79,7 @@
     <link href="https://alexander-src.github.io/case-studies/perf-and-memory.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/perf-and-memory.html</id>
     <published>2026-11-29T10:34:46Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
+    <updated>2026-11-30T07:00:00Z</updated>
     <summary>How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.</summary>
   </entry>
 
@@ -88,7 +88,7 @@
     <link href="https://alexander-src.github.io/case-studies/isa-audit.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/isa-audit.html</id>
     <published>2026-11-20T20:28:16Z</published>
-    <updated>2026-11-30T05:55:00Z</updated>
-    <summary>Architecture, live GCC ground-truth testing, 3-OS and 3-arch decoding in isa-audit v0.8.0, and two real x86-64 and ELF bugs caught in safe Rust.</summary>
+    <updated>2026-11-30T07:00:00Z</updated>
+    <summary>Architecture, live GCC ground-truth testing, 3-OS and 3-arch decoding in isa-audit v0.9.0, and two real x86-64 and ELF bugs caught in safe Rust.</summary>
   </entry>
 </feed>

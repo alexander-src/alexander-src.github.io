@@ -61,14 +61,14 @@
     <main id="main" class="article">
       <h1>Two real x86-64 and ELF bugs that synthetic unit tests missed</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.8.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.9.0)</a>
       </p>
 
       <p>
         When compiling portable Linux releases or writing binary relinkers and instruction-lowering passes (such as lowering FMA3 or AVX2 down to baseline AVX), a single unlowered instruction in a rarely executed branch raises <code>SIGILL</code> on older CPUs. Standard unit tests only catch code paths that actually run.
       </p>
       <p>
-        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool covering Linux ELF64, macOS Mach-O/Universal Fat (<code>x86_64</code>/<code>arm64</code>), and Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>) across x86-64, AArch64, and RISC-V 64. It resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 73 features across 19 built-in profiles (44 x86-64 through <code>zen5</code>/<code>sapphirerapids</code>, 17 ARMv8/v9 through <code>graviton4</code>, and 12 RISC-V 64 through <code>rva23u64</code>) plus custom TOML <code>[profiles.&lt;name&gt;]</code>, records sample offsets and raw bytes (<code>--show-offsets</code>/<code>--show-bytes</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), ships <code>isa-audit explain</code>, dark/light HTML reports, <code>isa-audit man</code>, shell and PowerShell completions, and a composite <code>action.yml</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
+        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool covering Linux ELF64, macOS Mach-O/Universal Fat (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and COFF64 <code>.obj</code>/<code>.lib</code> static archives across x86-64, AArch64, and RISC-V 64. It resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code>, runs single-pass <code>isa-audit matrix</code> tables, records sample offsets and raw bytes (<code>--show-offsets</code>/<code>--show-bytes</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), ships <code>isa-audit explain</code>, dark/light HTML reports, XML 1.0 JUnit, <code>isa-audit man</code>, shell and PowerShell completions, and a composite <code>action.yml</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
       </p>
 
       <h2>Design constraints set before writing code</h2>
@@ -143,7 +143,7 @@
       </div>
 
       <p>
-        Every commit runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, a 194.4k-case fuzz suite (including byte-by-byte ELF truncation fuzzing), six GCC ground-truth kernels, 154 <code>llvm-mc</code> vectors, and cross-platform CLI integration tests across Ubuntu, macOS, and Windows in GitHub Actions.
+        Every commit runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, 151 unit and integration tests, a 195.9k-case fuzz suite (including byte-by-byte ELF truncation fuzzing), six GCC ground-truth kernels, 154 <code>llvm-mc</code> vectors, and cross-platform CLI integration tests across Ubuntu, macOS, and Windows in GitHub Actions.
       </p>
     </main>
 
