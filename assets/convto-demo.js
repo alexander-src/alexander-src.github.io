@@ -74,7 +74,7 @@
         "    type: RollingUpdate",
         "  containers:",
         "    - name: auditor",
-        "      image: ghcr.io/alexander-src/isa-audit:0.6.0",
+        "      image: ghcr.io/alexander-src/isa-audit:0.7.0",
         "      ports:",
         "        - containerPort: 8080",
         "          protocol: TCP",
@@ -156,7 +156,7 @@
       indent: 2,
       input: [
         "{",
-        '  "version": "0.12.0",',
+        '  "version": "0.13.0",',
         '  "tool": "oa",',
         '  "gate": {',
         '    "min_speedup": 1.03,',

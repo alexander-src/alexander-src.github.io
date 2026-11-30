@@ -61,14 +61,14 @@
     <main id="main" class="article">
       <h1>Two real x86-64 and ELF bugs that synthetic unit tests missed</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.6.0)</a>
+        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit (v0.7.0)</a>
       </p>
 
       <p>
         When compiling portable Linux releases or writing binary relinkers and instruction-lowering passes (such as lowering FMA3 or AVX2 down to baseline AVX), a single unlowered instruction in a rarely executed branch raises <code>SIGILL</code> on older CPUs. Standard unit tests only catch code paths that actually run.
       </p>
       <p>
-        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool that parses x86-64 and AArch64 (<code>EM_AARCH64</code>) ELF64 binaries, resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 44 x86-64 features (legacy, REX, VEX, EVEX, <code>zen5</code>) plus 17 ARMv8/v9 AArch64 features (<code>graviton2/3/4</code>), diffs releases with <code>diff --by-symbol</code> and <code>-r</code>, ships <code>isa-audit man</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
+        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool covering Linux ELF64, macOS Mach-O/Universal Fat (<code>x86_64</code>/<code>arm64</code>), and Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>). It resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 61 features across 15 profiles (44 x86-64 through <code>zen5</code>/<code>sapphirerapids</code> plus 17 ARMv8/v9 through <code>graviton4</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), ships <code>isa-audit explain</code>, dark/light HTML reports, and <code>isa-audit man</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
       </p>
 
       <h2>Design constraints set before writing code</h2>
