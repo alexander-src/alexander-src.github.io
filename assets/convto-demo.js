@@ -1,26 +1,31 @@
 /**
- * Client-side convto structured data playground (Convert, Query, Semantic Diff).
- * Mirrors convto's pure-Rust src/data.rs, src/query.rs, and src/diff.rs across
- * JSON, JSONL/NDJSON, YAML, TOML, INI, CSV, and TSV with --compact, --sort-keys,
- * --indent, path queries (dotted, bracket, negative index, wildcard, --raw),
- * and cross-format semantic diffing.
+ * Client-side convto structured data playground (Convert & Probe, Query Pipeline,
+ * Data Stats & Semantic Diff).
+ * Mirrors convto's pure-Rust src/data.rs, src/info.rs, src/query.rs, src/stats.rs,
+ * and src/diff.rs across all 9 formats (JSON, JSONL/NDJSON, YAML, TOML, INI, ENV,
+ * XML, CSV, TSV) with --compact, --sort-keys, --indent, binary magic header probing,
+ * query pipelines (--where, --select, --sort-by, --desc, --limit, --count, --raw),
+ * Kahan-summed schema/numeric stats, and cross-format semantic diffing.
  * Zero external dependencies; strict CSP-safe DOM updates (no innerHTML).
  */
 (function () {
   "use strict";
 
-  const FORMATS = ["json", "jsonl", "yaml", "toml", "ini", "csv", "tsv"];
+  const FORMATS = ["json", "jsonl", "yaml", "toml", "ini", "env", "xml", "csv", "tsv"];
   const FORMAT_LABELS = {
     json: "JSON",
     jsonl: "JSONL / NDJSON",
     yaml: "YAML",
     toml: "TOML",
     ini: "INI",
+    env: "ENV (.env)",
+    xml: "XML",
     csv: "CSV",
     tsv: "TSV",
   };
   const MAX_DEPTH = 128;
   const MAX_QUERY_SEGMENTS = 256;
+  const MAX_UNIQUE_TRACKED = 100000;
 
   const PRESETS = [
     {
@@ -35,7 +40,7 @@
       input: [
         "[package]",
         'name = "convto"',
-        'version = "0.5.0"',
+        'version = "0.6.0"',
         'edition = "2021"',
         'rust-version = "1.80"',
         'license = "MIT"',
@@ -74,7 +79,7 @@
         "    type: RollingUpdate",
         "  containers:",
         "    - name: auditor",
-        "      image: ghcr.io/alexander-src/isa-audit:0.7.0",
+        "      image: ghcr.io/alexander-src/isa-audit:0.8.0",
         "      ports:",
         "        - containerPort: 8080",
         "          protocol: TCP",
@@ -111,6 +116,43 @@
         "[logging]",
         "level = info",
         "max_files = 10",
+      ].join("\n"),
+    },
+    {
+      id: "dotenv-config",
+      label: ".env -> JSON",
+      filename: "prod.env",
+      from: "env",
+      to: "json",
+      compact: false,
+      sortKeys: false,
+      indent: 2,
+      input: [
+        "# Production environment variables",
+        "export APP_ENV=production",
+        "API_PORT=8080 # inline comment",
+        "ACCENT_COLOR=#ff6600",
+        'DATABASE_URL="postgres://app@db.internal:5432/metrics"',
+        "RAW_PATTERN='^[a-z0-9_]+$'",
+        'BANNER="line1\\nline2"',
+      ].join("\n"),
+    },
+    {
+      id: "service-xml",
+      label: "Manifest XML -> YAML",
+      filename: "release.xml",
+      from: "xml",
+      to: "yaml",
+      compact: false,
+      sortKeys: false,
+      indent: 2,
+      input: [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<release tool="convto" version="0.6.0">',
+        "  <target arch=\"x86_64\" os=\"linux\">convto-linux-x86_64.tar.gz</target>",
+        "  <target arch=\"aarch64\" os=\"macos\">convto-macos-arm64.tar.gz</target>",
+        "  <checksum algo=\"sha256\">e3b0c44298fc1c149afbf4c8996fb924</checksum>",
+        "</release>",
       ].join("\n"),
     },
     {
@@ -156,7 +198,7 @@
       indent: 2,
       input: [
         "{",
-        '  "version": "0.13.0",',
+        '  "version": "0.14.0",',
         '  "tool": "oa",',
         '  "gate": {',
         '    "min_speedup": 1.03,',
@@ -174,13 +216,173 @@
     },
   ];
 
+  const PROBE_PRESETS = [
+    {
+      id: "elf64-x86_64",
+      label: "ELF64 (x86_64)",
+      filename: "convto",
+      hex: "7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00 03 00 3e 00 01 00 00 00",
+    },
+    {
+      id: "elf64-riscv64",
+      label: "ELF64 (RISC-V 64)",
+      filename: "isa-audit-rv64",
+      hex: "7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00 03 00 f3 00 01 00 00 00",
+    },
+    {
+      id: "macho-fat",
+      label: "Mach-O Universal Fat",
+      filename: "oa-universal",
+      hex: [
+        "ca fe ba be 00 00 00 02",
+        "01 00 00 07 00 00 00 03 00 00 40 00 00 10 00 00 00 00 00 0e",
+        "01 00 00 0c 00 00 00 00 00 10 40 00 00 10 00 00 00 00 00 0e",
+      ].join("\n"),
+    },
+    {
+      id: "java-class",
+      label: "Java .class (0xCAFEBABE)",
+      filename: "Main.class",
+      hex: "ca fe ba be 00 00 00 41 00 1d 0a 00 06 00 0f 09",
+    },
+    {
+      id: "pe32plus",
+      label: "PE32+ (AMD64)",
+      filename: "convto.exe",
+      hex: [
+        "4d 5a 90 00 03 00 00 00 04 00 00 00 ff ff 00 00",
+        "b8 00 00 00 00 00 00 00 40 00 00 00 00 00 00 00",
+        "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00",
+        "00 00 00 00 00 00 00 00 00 00 00 00 40 00 00 00",
+        "50 45 00 00 64 86 06 00 00 00 00 00 00 00 00 00",
+        "00 00 00 00 f0 00 22 00 0b 02 0e 20",
+      ].join("\n"),
+    },
+    {
+      id: "sqlite3-wal",
+      label: "SQLite 3 (WAL, 4 KiB)",
+      filename: "telemetry.db",
+      hex: [
+        "53 51 4c 69 74 65 20 66 6f 72 6d 61 74 20 33 00",
+        "10 00 02 02 00 40 20 20 00 00 00 07 00 00 00 80",
+        "00 00 00 00 00 00 00 00 00 00 00 03 00 00 00 04",
+        "00 00 00 00 00 00 00 00 00 00 00 01 00 00 00 05",
+        "00 00 00 00 4f 41 44 42 00 00 00 00 00 00 00 00",
+        "00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 07",
+        "00 2e 3f 3a",
+      ].join("\n"),
+    },
+    {
+      id: "wasm-module",
+      label: "WebAssembly (.wasm)",
+      filename: "parser.wasm",
+      hex: [
+        "00 61 73 6d 01 00 00 00",
+        "01 04 01 60 00 00",
+        "03 02 01 00",
+        "07 07 01 03 72 75 6e 00 00",
+        "00 08 04 6e 61 6d 65 01 01 00",
+      ].join("\n"),
+    },
+    {
+      id: "png-1080p",
+      label: "PNG (1920x1080)",
+      filename: "preview.png",
+      hex: "89 50 4e 47 0d 0a 1a 0a 00 00 00 0d 49 48 44 52 00 00 07 80 00 00 04 38 08 06 00 00 00",
+    },
+  ];
+
   const QUERY_PRESETS = [
+    {
+      id: "bench-pipeline",
+      label: "Benchmark Runs (JSONL)",
+      filename: "benchmarks.jsonl",
+      from: "jsonl",
+      expr: "$",
+      where: "speedup>=4",
+      select: "tool,workload,speedup,rss_delta_pct",
+      sortBy: "speedup",
+      desc: true,
+      limit: "5",
+      count: false,
+      raw: false,
+      input: [
+        '{"tool":"convto","workload":"json->toml","speedup":62.14,"rss_delta_pct":0.0,"p_value":0.0001,"verified":true}',
+        '{"tool":"convto","workload":"json->yaml","speedup":60.08,"rss_delta_pct":-1.4,"p_value":0.0001,"verified":true}',
+        '{"tool":"isa-audit","workload":"libLLVM.so.23.1","speedup":8.72,"rss_delta_pct":-41.1,"p_value":0.0001,"verified":true}',
+        '{"tool":"bincompat","workload":"4958 ELFs text","speedup":4.21,"rss_delta_pct":-38.4,"p_value":0.0001,"verified":true}',
+        '{"tool":"convto","workload":"csv->json (50k)","speedup":2.17,"rss_delta_pct":-65.2,"p_value":0.0001,"verified":true}',
+        '{"tool":"oa","workload":"html report","speedup":2.12,"rss_delta_pct":-49.2,"p_value":0.0001,"verified":true}',
+      ].join("\n"),
+    },
+    {
+      id: "release-assets-csv",
+      label: "Release Assets (CSV)",
+      filename: "releases.csv",
+      from: "csv",
+      expr: "$",
+      where: "os==linux; size_kb<1500",
+      select: "tool,arch,size_kb",
+      sortBy: "size_kb",
+      desc: false,
+      limit: "",
+      count: false,
+      raw: false,
+      input: [
+        "tool,version,os,arch,size_kb",
+        "isa-audit,0.8.0,linux,x86_64,468",
+        "bincompat,0.6.0,linux,x86_64,512",
+        "convto,0.6.0,linux,x86_64,1169",
+        "oa,0.14.0,linux,x86_64,1640",
+        "convto,0.6.0,macos,aarch64,1120",
+        "isa-audit,0.8.0,windows,x86_64,495",
+      ].join("\n"),
+    },
+    {
+      id: "service-configs-yaml",
+      label: "Service Configs (YAML)",
+      filename: "fleet.yaml",
+      from: "yaml",
+      expr: "services[*]",
+      where: "replicas>=2; region~=us",
+      select: "name,region,replicas,port",
+      sortBy: "port",
+      desc: false,
+      limit: "",
+      count: false,
+      raw: false,
+      input: [
+        "services:",
+        "  - name: api-edge",
+        "    region: us-east-1",
+        "    replicas: 4",
+        "    port: 8443",
+        "  - name: audit-worker",
+        "    region: us-west-2",
+        "    replicas: 3",
+        "    port: 8080",
+        "  - name: metrics-scrape",
+        "    region: us-east-1",
+        "    replicas: 1",
+        "    port: 9090",
+        "  - name: eu-gateway",
+        "    region: eu-central-1",
+        "    replicas: 3",
+        "    port: 8443",
+      ].join("\n"),
+    },
     {
       id: "wildcard-ports",
       label: "Wildcard: services.*.port",
       filename: "services.toml",
       from: "toml",
       expr: "services.*.port",
+      where: "",
+      select: "",
+      sortBy: "",
+      desc: false,
+      limit: "",
+      count: false,
       raw: false,
       input: [
         "[server]",
@@ -206,10 +408,16 @@
       filename: "runs.json",
       from: "json",
       expr: "items[-1].tool",
+      where: "",
+      select: "",
+      sortBy: "",
+      desc: false,
+      limit: "",
+      count: false,
       raw: true,
       input: [
         "{",
-        '  "suite": "round4",',
+        '  "suite": "round5",',
         '  "items": [',
         '    { "tool": "convto", "speedup": 62.14, "passed": true },',
         '    { "tool": "isa-audit", "speedup": 8.72, "passed": true },',
@@ -224,6 +432,12 @@
       filename: "server.ini",
       from: "ini",
       expr: "server.tls.cert_path",
+      where: "",
+      select: "",
+      sortBy: "",
+      desc: false,
+      limit: "",
+      count: false,
       raw: true,
       input: [
         "[server]",
@@ -235,23 +449,62 @@
         'cert_path = "/etc/ssl/certs/app.pem"',
       ].join("\n"),
     },
+  ];
+
+  const STATS_PRESETS = [
     {
-      id: "yaml-array-wildcard",
-      label: "YAML path: spec.containers[0].env[*].name",
-      filename: "service.yaml",
-      from: "yaml",
-      expr: "spec.containers[0].env[*].name",
-      raw: true,
+      id: "stats-bench-jsonl",
+      label: "Benchmark Runs (JSONL)",
+      filename: "benchmarks.jsonl",
+      from: "jsonl",
       input: [
-        "kind: Deployment",
-        "spec:",
-        "  containers:",
-        "    - name: auditor",
-        "      env:",
-        "        - name: ISA_TARGET",
-        "          value: x86-64-v3",
-        "        - name: FAIL_ON_REGRESSION",
-        '          value: "true"',
+        '{"tool":"convto","workload":"json->toml","speedup":62.14,"rss_delta_pct":0.0,"pairs":11,"verified":true}',
+        '{"tool":"convto","workload":"json->yaml","speedup":60.08,"rss_delta_pct":-1.4,"pairs":11,"verified":true}',
+        '{"tool":"isa-audit","workload":"libLLVM.so.23.1","speedup":8.72,"rss_delta_pct":-41.1,"pairs":11,"verified":true}',
+        '{"tool":"bincompat","workload":"4958 ELFs text","speedup":4.21,"rss_delta_pct":-38.4,"pairs":11,"verified":true}',
+        '{"tool":"convto","workload":"csv->json (50k)","speedup":2.17,"rss_delta_pct":-65.2,"pairs":11,"verified":true}',
+        '{"tool":"oa","workload":"html report","speedup":2.12,"rss_delta_pct":-49.2,"pairs":11,"verified":true}',
+      ].join("\n"),
+    },
+    {
+      id: "stats-mixed-csv",
+      label: "Mixed Metrics & Nulls (CSV)",
+      filename: "metrics.csv",
+      from: "csv",
+      input: [
+        "name,age,score,zip_code,active,mixed",
+        "alice,20,10.0,00742,true,1",
+        "bob,,20.5,02138,false,two",
+        "carol,30,15.0,07030,true,3",
+        "dave,50,14.5,08540,true,4",
+      ].join("\n"),
+    },
+    {
+      id: "stats-fleet-yaml",
+      label: "Service Fleet (YAML)",
+      filename: "fleet.yaml",
+      from: "yaml",
+      input: [
+        "app: convto",
+        "port: 8080",
+        "timeout_sec: 30.5",
+        "nested:",
+        "  tls:",
+        "    enabled: true",
+      ].join("\n"),
+    },
+    {
+      id: "stats-manifest-xml",
+      label: "Release Manifest (XML)",
+      filename: "release.xml",
+      from: "xml",
+      input: [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<release tool="convto" version="0.6.0">',
+        "  <target>linux-x86_64</target>",
+        "  <target>macos-arm64</target>",
+        "  <checksum>sha256</checksum>",
+        "</release>",
       ].join("\n"),
     },
   ];
@@ -330,6 +583,26 @@
       rightInput: [
         '{"tool":"convto","speedup":62.14,"status":"ok"}',
         '{"tool":"isa-audit","speedup":"9.09","status":"ok","target":"icelake"}',
+      ].join("\n"),
+    },
+    {
+      id: "env-vs-json",
+      label: ".env vs JSON (config drift)",
+      leftFile: "staging.env",
+      leftFmt: "env",
+      rightFile: "prod.json",
+      rightFmt: "json",
+      leftInput: [
+        "APP_ENV=staging",
+        "API_PORT=8080",
+        "LOG_LEVEL=debug",
+      ].join("\n"),
+      rightInput: [
+        "{",
+        '  "APP_ENV": "production",',
+        '  "API_PORT": "8080",',
+        '  "TLS_ENABLED": "true"',
+        "}",
       ].join("\n"),
     },
   ];
@@ -2352,6 +2625,1293 @@
   }
 
   // =========================================================================
+  // ENV (.env / dotenv) Parser & Serializer (mirrors convto/src/data.rs)
+  // =========================================================================
+
+  function isValidEnvKey(key) {
+    if (!key || key.length === 0) return false;
+    for (let i = 0; i < key.length; i++) {
+      const c = key.charCodeAt(i);
+      if (c < 0x20 || c === 0x7f || c === 0x20 || c === 0x09 || c === 0x3d || c === 0x23 || c === 0x27 || c === 0x22) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function stripEnvUnquotedComment(raw) {
+    let trimmed = raw.replace(/^[ \t]+/, "");
+    if (trimmed === "#" || trimmed.startsWith("# ") || trimmed.startsWith("#\t")) {
+      return "";
+    }
+    for (let i = 0; i < trimmed.length; i++) {
+      if (trimmed[i] === "#" && i > 0 && (trimmed[i - 1] === " " || trimmed[i - 1] === "\t")) {
+        return trimmed.slice(0, i).replace(/[ \t]+$/, "");
+      }
+    }
+    return trimmed.replace(/[ \t]+$/, "");
+  }
+
+  function parseEnv(input) {
+    const text = stripBom(String(input == null ? "" : input));
+    let pos = 0;
+    let lineno = 1;
+    const entries = [];
+
+    while (pos < text.length) {
+      while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos += 1;
+      if (pos >= text.length) break;
+
+      if (text[pos] === "\r") {
+        pos += 1;
+        if (text[pos] === "\n") pos += 1;
+        lineno += 1;
+        continue;
+      }
+      if (text[pos] === "\n") {
+        pos += 1;
+        lineno += 1;
+        continue;
+      }
+      if (text[pos] === "#") {
+        while (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") pos += 1;
+        continue;
+      }
+
+      const entryLine = lineno;
+      if (text.startsWith("export", pos) && (text[pos + 6] === " " || text[pos + 6] === "\t")) {
+        pos += 6;
+        while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos += 1;
+      }
+
+      const keyStart = pos;
+      let eqPos = -1;
+      while (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") {
+        if (text[pos] === "=") {
+          eqPos = pos;
+          break;
+        }
+        pos += 1;
+      }
+      if (eqPos === -1) {
+        throw new Error("ENV line " + entryLine + ": expected 'KEY=VALUE'");
+      }
+
+      const rawKey = text.slice(keyStart, eqPos).replace(/^[ \t]+|[ \t]+$/g, "");
+      if (!rawKey) {
+        throw new Error("ENV line " + entryLine + ": empty key before '='");
+      }
+      if (!isValidEnvKey(rawKey)) {
+        throw new Error("ENV line " + entryLine + ": invalid key '" + rawKey + "'");
+      }
+
+      pos = eqPos + 1;
+      while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos += 1;
+
+      let valStr = "";
+      if (pos >= text.length || text[pos] === "\r" || text[pos] === "\n") {
+        valStr = "";
+      } else if (text[pos] === '"') {
+        pos += 1;
+        let out = "";
+        let closed = false;
+        while (pos < text.length) {
+          const ch = text[pos];
+          if (ch === '"') {
+            pos += 1;
+            closed = true;
+            break;
+          }
+          if (ch === "\\") {
+            pos += 1;
+            if (pos >= text.length) break;
+            const esc = text[pos];
+            if (esc === "n") {
+              out += "\n";
+              pos += 1;
+            } else if (esc === "r") {
+              out += "\r";
+              pos += 1;
+            } else if (esc === "t") {
+              out += "\t";
+              pos += 1;
+            } else if (esc === '"') {
+              out += '"';
+              pos += 1;
+            } else if (esc === "\\") {
+              out += "\\";
+              pos += 1;
+            } else if (esc === "$") {
+              out += "$";
+              pos += 1;
+            } else if (esc === "0") {
+              out += "\0";
+              pos += 1;
+            } else if (esc === "\r") {
+              pos += 1;
+              if (text[pos] === "\n") pos += 1;
+              lineno += 1;
+            } else if (esc === "\n") {
+              pos += 1;
+              lineno += 1;
+            } else {
+              out += "\\" + esc;
+              pos += 1;
+            }
+            continue;
+          }
+          if (ch === "\r") {
+            pos += 1;
+            if (text[pos] === "\n") pos += 1;
+            out += "\n";
+            lineno += 1;
+            continue;
+          }
+          if (ch === "\n") {
+            pos += 1;
+            out += "\n";
+            lineno += 1;
+            continue;
+          }
+          out += ch;
+          pos += 1;
+        }
+        if (!closed) {
+          throw new Error("ENV line " + entryLine + ": unterminated double-quoted value");
+        }
+        while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos += 1;
+        if (pos < text.length && text[pos] === "#") {
+          while (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") pos += 1;
+        } else if (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") {
+          throw new Error("ENV line " + lineno + ": unexpected trailing characters after closing quote");
+        }
+        valStr = out;
+      } else if (text[pos] === "'") {
+        pos += 1;
+        let out = "";
+        let closed = false;
+        while (pos < text.length) {
+          const ch = text[pos];
+          if (ch === "'") {
+            pos += 1;
+            closed = true;
+            break;
+          }
+          if (ch === "\r") {
+            pos += 1;
+            if (text[pos] === "\n") pos += 1;
+            out += "\n";
+            lineno += 1;
+            continue;
+          }
+          if (ch === "\n") {
+            pos += 1;
+            out += "\n";
+            lineno += 1;
+            continue;
+          }
+          out += ch;
+          pos += 1;
+        }
+        if (!closed) {
+          throw new Error("ENV line " + entryLine + ": unterminated single-quoted value");
+        }
+        while (pos < text.length && (text[pos] === " " || text[pos] === "\t")) pos += 1;
+        if (pos < text.length && text[pos] === "#") {
+          while (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") pos += 1;
+        } else if (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") {
+          throw new Error("ENV line " + lineno + ": unexpected trailing characters after closing quote");
+        }
+        valStr = out;
+      } else {
+        const valStart = pos;
+        while (pos < text.length && text[pos] !== "\r" && text[pos] !== "\n") pos += 1;
+        valStr = stripEnvUnquotedComment(text.slice(valStart, pos));
+      }
+
+      objSet(entries, rawKey, vStr(valStr));
+
+      if (pos < text.length) {
+        if (text[pos] === "\r") {
+          pos += 1;
+          if (text[pos] === "\n") pos += 1;
+          lineno += 1;
+        } else if (text[pos] === "\n") {
+          pos += 1;
+          lineno += 1;
+        }
+      }
+    }
+
+    return vObj(entries);
+  }
+
+  function formatEnvStr(s) {
+    if (!s) return "";
+    let needsQuote =
+      s[0] === " " ||
+      s[0] === "\t" ||
+      s[0] === '"' ||
+      s[0] === "'" ||
+      s[0] === "#" ||
+      s[s.length - 1] === " " ||
+      s[s.length - 1] === "\t";
+    if (!needsQuote) {
+      let prevWs = false;
+      for (let i = 0; i < s.length; i++) {
+        const c = s.charCodeAt(i);
+        if (c < 0x20 || c === 0x7f || c === 0x22 || c === 0x27 || c === 0x5c || (prevWs && c === 0x23)) {
+          needsQuote = true;
+          break;
+        }
+        prevWs = c === 0x20 || c === 0x09;
+      }
+    }
+    if (!needsQuote) return s;
+    let out = '"';
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === '"') out += '\\"';
+      else if (ch === "\\") out += "\\\\";
+      else if (ch === "\n") out += "\\n";
+      else if (ch === "\r") out += "\\r";
+      else if (ch === "\t") out += "\\t";
+      else if (ch === "\0") out += "\\0";
+      else out += ch;
+    }
+    out += '"';
+    return out;
+  }
+
+  function formatEnvVal(val) {
+    if (val.k === "null" || val.k === "obj") return "";
+    if (val.k === "bool") return val.v ? "true" : "false";
+    if (val.k === "int") return String(val.v);
+    if (val.k === "float") return Number.isFinite(val.v) ? formatFloat(val.v) : "";
+    if (val.k === "str") return formatEnvStr(val.v);
+    return formatEnvStr(writeJsonNode(val, 0, 2, false));
+  }
+
+  function flattenEnvEntries(prefix, entries, depth, seen, flat) {
+    if (depth > MAX_DEPTH) {
+      throw new Error("ENV: maximum nesting depth (" + MAX_DEPTH + ") exceeded while flattening object");
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const k = entries[i][0];
+      const v = entries[i][1];
+      const fullKey = prefix ? prefix + "_" + k : k;
+      if (v.k === "obj" && v.v.length > 0) {
+        flattenEnvEntries(fullKey, v.v, depth + 1, seen, flat);
+      } else {
+        if (!isValidEnvKey(fullKey)) {
+          throw new Error("ENV key '" + fullKey + "' contains invalid characters");
+        }
+        if (seen.has(fullKey)) {
+          throw new Error("ENV output key collision on flattened key '" + fullKey + "'");
+        }
+        seen.add(fullKey);
+        flat.push([fullKey, v]);
+      }
+    }
+  }
+
+  function emitEnv(val, opts) {
+    if (val.k !== "obj") {
+      throw new Error("ENV output requires an object/map root");
+    }
+    const seen = new Set();
+    const flat = [];
+    flattenEnvEntries("", val.v, 0, seen, flat);
+    if (opts && opts.sortKeys) {
+      flat.sort(function (a, b) {
+        return compareLex(a[0], b[0]);
+      });
+    }
+    if (flat.length === 0) return "";
+    return (
+      flat
+        .map(function (pair) {
+          return pair[0] + "=" + formatEnvVal(pair[1]);
+        })
+        .join("\n") + "\n"
+    );
+  }
+
+  // =========================================================================
+  // XML 1.0 Parser & Serializer (XXE/DOCTYPE-safe, depth-bounded, 1:1 data.rs)
+  // =========================================================================
+
+  function isXmlNameStart(ch) {
+    if (!ch) return false;
+    const code = ch.charCodeAt(0);
+    if (code < 0x80) {
+      return (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95 || code === 58;
+    }
+    return !/\s/.test(ch) && code >= 0x20;
+  }
+
+  function isXmlNameChar(ch) {
+    if (!ch) return false;
+    const code = ch.charCodeAt(0);
+    if (code < 0x80) {
+      return (
+        isXmlNameStart(ch) ||
+        (code >= 48 && code <= 57) ||
+        code === 45 ||
+        code === 46
+      );
+    }
+    return !/\s/.test(ch) && code >= 0x20;
+  }
+
+  function isValidXmlName(name) {
+    if (!name || !isXmlNameStart(name[0])) return false;
+    for (let i = 1; i < name.length; i++) {
+      if (!isXmlNameChar(name[i])) return false;
+    }
+    return true;
+  }
+
+  function parseXml(input) {
+    const src = stripBom(String(input == null ? "" : input));
+    let pos = 0;
+    let depth = 0;
+
+    function lineAt(offset) {
+      let line = 1;
+      for (let i = 0; i < offset && i < src.length; i++) {
+        if (src[i] === "\n") line += 1;
+      }
+      return line;
+    }
+
+    function skipWs() {
+      while (pos < src.length && (src[pos] === " " || src[pos] === "\t" || src[pos] === "\n" || src[pos] === "\r")) {
+        pos += 1;
+      }
+    }
+
+    function skipComment() {
+      const start = pos;
+      pos += 4; // skip <!--
+      const end = src.indexOf("-->", pos);
+      if (end === -1) {
+        throw new Error("XML line " + lineAt(start) + ": unterminated comment");
+      }
+      if (src.slice(pos, end).indexOf("--") !== -1) {
+        throw new Error("XML line " + lineAt(start) + ": '--' is not allowed inside XML comments");
+      }
+      pos = end + 3;
+    }
+
+    function skipPi() {
+      const start = pos;
+      pos += 2; // skip <?
+      const end = src.indexOf("?>", pos);
+      if (end === -1) {
+        throw new Error("XML line " + lineAt(start) + ": unterminated processing instruction");
+      }
+      pos = end + 2;
+    }
+
+    function skipDoctype() {
+      const start = pos;
+      pos += 9; // skip <!DOCTYPE
+      let bracketDepth = 0;
+      let quote = null;
+      while (pos < src.length) {
+        const ch = src[pos];
+        if (quote) {
+          if (ch === quote) quote = null;
+          pos += 1;
+          continue;
+        }
+        if (src.startsWith("<!--", pos)) {
+          skipComment();
+          continue;
+        }
+        if (ch === '"' || ch === "'") {
+          quote = ch;
+          pos += 1;
+          continue;
+        }
+        if (ch === "[") {
+          bracketDepth += 1;
+          pos += 1;
+          continue;
+        }
+        if (ch === "]") {
+          if (bracketDepth > 0) bracketDepth -= 1;
+          pos += 1;
+          continue;
+        }
+        if (ch === ">" && bracketDepth === 0) {
+          pos += 1;
+          return;
+        }
+        pos += 1;
+      }
+      throw new Error("XML line " + lineAt(start) + ": unterminated DOCTYPE declaration");
+    }
+
+    function parseName() {
+      const start = pos;
+      if (pos >= src.length || !isXmlNameStart(src[pos])) {
+        throw new Error("XML line " + lineAt(start) + ": expected valid XML name");
+      }
+      pos += 1;
+      while (pos < src.length && isXmlNameChar(src[pos])) pos += 1;
+      return src.slice(start, pos);
+    }
+
+    function decodeEntities(raw, baseOffset) {
+      let out = "";
+      let i = 0;
+      while (i < raw.length) {
+        const ch = raw[i];
+        if (ch === "\r") {
+          out += "\n";
+          i += raw[i + 1] === "\n" ? 2 : 1;
+          continue;
+        }
+        if (ch === "&") {
+          const semi = raw.indexOf(";", i + 1);
+          if (semi === -1) {
+            throw new Error("XML line " + lineAt(baseOffset + i) + ": unterminated entity reference");
+          }
+          const ent = raw.slice(i + 1, semi);
+          if (ent === "amp") out += "&";
+          else if (ent === "lt") out += "<";
+          else if (ent === "gt") out += ">";
+          else if (ent === "quot") out += '"';
+          else if (ent === "apos") out += "'";
+          else if (ent.startsWith("#x") || ent.startsWith("#X")) {
+            const hex = ent.slice(2);
+            if (!/^[0-9a-fA-F]+$/.test(hex)) {
+              throw new Error("XML line " + lineAt(baseOffset + i) + ": invalid hex entity '&" + ent + ";'");
+            }
+            const cp = parseInt(hex, 16);
+            if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+              throw new Error("XML line " + lineAt(baseOffset + i) + ": invalid XML character reference");
+            }
+            out += String.fromCodePoint(cp);
+          } else if (ent.startsWith("#")) {
+            const dec = ent.slice(1);
+            if (!/^[0-9]+$/.test(dec)) {
+              throw new Error("XML line " + lineAt(baseOffset + i) + ": invalid decimal entity '&" + ent + ";'");
+            }
+            const cp = parseInt(dec, 10);
+            if (cp === 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
+              throw new Error("XML line " + lineAt(baseOffset + i) + ": invalid XML character reference");
+            }
+            out += String.fromCodePoint(cp);
+          } else {
+            throw new Error("XML line " + lineAt(baseOffset + i) + ": unsupported entity '&" + ent + ";'");
+          }
+          i = semi + 1;
+          continue;
+        }
+        out += ch;
+        i += 1;
+      }
+      return out;
+    }
+
+    function parseElement() {
+      const openPos = pos;
+      depth += 1;
+      if (depth > MAX_DEPTH) {
+        throw new Error("XML line " + lineAt(openPos) + ": maximum nesting depth (" + MAX_DEPTH + ") exceeded");
+      }
+      pos += 1; // skip '<'
+      const tagName = parseName();
+      const attrs = [];
+      const seenAttrs = new Set();
+      let selfClosing = false;
+
+      while (true) {
+        const wsStart = pos;
+        skipWs();
+        const hadWs = pos > wsStart;
+        if (pos >= src.length) {
+          throw new Error("XML line " + lineAt(openPos) + ": unterminated start tag '<" + tagName + ">'");
+        }
+        if (src[pos] === ">") {
+          pos += 1;
+          selfClosing = false;
+          break;
+        }
+        if (src.startsWith("/>", pos)) {
+          pos += 2;
+          selfClosing = true;
+          break;
+        }
+        if (!hadWs) {
+          throw new Error("XML line " + lineAt(pos) + ": expected whitespace before attribute in '<" + tagName + ">'");
+        }
+        const attrPos = pos;
+        const attrName = parseName();
+        if (seenAttrs.has(attrName)) {
+          throw new Error("XML line " + lineAt(attrPos) + ": duplicate attribute '" + attrName + "' on '<" + tagName + ">'");
+        }
+        seenAttrs.add(attrName);
+        skipWs();
+        if (src[pos] !== "=") {
+          throw new Error("XML line " + lineAt(attrPos) + ": expected '=' after attribute '" + attrName + "'");
+        }
+        pos += 1;
+        skipWs();
+        const quote = src[pos];
+        if (quote !== '"' && quote !== "'") {
+          throw new Error("XML line " + lineAt(attrPos) + ": expected quoted value for attribute '" + attrName + "'");
+        }
+        pos += 1;
+        const valStart = pos;
+        while (pos < src.length && src[pos] !== quote) {
+          if (src[pos] === "<") {
+            throw new Error("XML line " + lineAt(pos) + ": '<' is not allowed in attribute '" + attrName + "'");
+          }
+          pos += 1;
+        }
+        if (pos >= src.length) {
+          throw new Error("XML line " + lineAt(attrPos) + ": unterminated value for attribute '" + attrName + "'");
+        }
+        const rawAttr = src.slice(valStart, pos);
+        pos += 1;
+        attrs.push([attrName, vStr(decodeEntities(rawAttr, valStart))]);
+      }
+
+      if (selfClosing) {
+        depth -= 1;
+        if (attrs.length === 0) return [tagName, vStr("")];
+        return [
+          tagName,
+          vObj(
+            attrs.map(function (a) {
+              return ["@" + a[0], a[1]];
+            })
+          ),
+        ];
+      }
+
+      const children = [];
+      const childIdx = new Map();
+      let textBuf = "";
+      let sawCdata = false;
+
+      while (true) {
+        if (pos >= src.length) {
+          throw new Error("XML line " + lineAt(openPos) + ": unclosed element '<" + tagName + ">'");
+        }
+        if (src[pos] === "<") {
+          if (src.startsWith("</", pos)) {
+            const closePos = pos;
+            pos += 2;
+            const closeName = parseName();
+            skipWs();
+            if (src[pos] !== ">") {
+              throw new Error("XML line " + lineAt(closePos) + ": expected '>' to close '</" + closeName + "'");
+            }
+            pos += 1;
+            if (closeName !== tagName) {
+              throw new Error(
+                "XML line " + lineAt(closePos) + ": mismatched closing tag '</" + closeName + ">', expected '</" + tagName + ">'"
+              );
+            }
+            break;
+          } else if (src.startsWith("<!--", pos)) {
+            skipComment();
+          } else if (src.startsWith("<![CDATA[", pos)) {
+            const cdataPos = pos;
+            pos += 9;
+            const end = src.indexOf("]]>", pos);
+            if (end === -1) {
+              throw new Error("XML line " + lineAt(cdataPos) + ": unterminated CDATA section");
+            }
+            textBuf += src.slice(pos, end).replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+            sawCdata = true;
+            pos = end + 3;
+          } else if (src.startsWith("<?", pos)) {
+            skipPi();
+          } else if (src.startsWith("<!", pos)) {
+            throw new Error("XML line " + lineAt(pos) + ": unexpected declaration inside '<" + tagName + ">'");
+          } else {
+            const pair = parseElement();
+            const cName = pair[0];
+            const cVal = pair[1];
+            if (childIdx.has(cName)) {
+              const idx = childIdx.get(cName);
+              const existing = children[idx][1];
+              if (existing.k === "arr") {
+                existing.v.push(cVal);
+              } else {
+                children[idx][1] = vArr([existing, cVal]);
+              }
+            } else {
+              childIdx.set(cName, children.length);
+              children.push([cName, cVal]);
+            }
+          }
+        } else {
+          const textStart = pos;
+          let brackets = 0;
+          while (pos < src.length && src[pos] !== "<") {
+            if (src[pos] === "]") {
+              brackets += 1;
+            } else if (src[pos] === ">" && brackets >= 2) {
+              throw new Error("XML line " + lineAt(textStart) + ": ']]>' is not allowed in character data");
+            } else {
+              brackets = 0;
+            }
+            pos += 1;
+          }
+          const rawText = src.slice(textStart, pos);
+          textBuf += decodeEntities(rawText, textStart);
+        }
+      }
+
+      depth -= 1;
+
+      if (children.length > 0) {
+        const entries = [];
+        for (let i = 0; i < attrs.length; i++) entries.push(["@" + attrs[i][0], attrs[i][1]]);
+        for (let i = 0; i < children.length; i++) entries.push(children[i]);
+        if (sawCdata) {
+          entries.push(["#text", vStr(textBuf)]);
+        } else if (textBuf.trim().length > 0) {
+          entries.push(["#text", vStr(textBuf.trim())]);
+        }
+        return [tagName, vObj(entries)];
+      }
+      if (attrs.length > 0) {
+        const entries = [];
+        for (let i = 0; i < attrs.length; i++) entries.push(["@" + attrs[i][0], attrs[i][1]]);
+        if (textBuf.length > 0 || sawCdata) {
+          entries.push(["#text", vStr(textBuf)]);
+        }
+        return [tagName, vObj(entries)];
+      }
+      return [tagName, vStr(textBuf)];
+    }
+
+    let sawDoctype = false;
+    while (true) {
+      skipWs();
+      if (pos >= src.length) {
+        throw new Error("XML: empty document (expected root element)");
+      }
+      if (src.startsWith("<?", pos)) {
+        skipPi();
+      } else if (src.startsWith("<!--", pos)) {
+        skipComment();
+      } else if (src.startsWith("<!DOCTYPE", pos)) {
+        if (sawDoctype) {
+          throw new Error("XML line " + lineAt(pos) + ": duplicate DOCTYPE declaration");
+        }
+        sawDoctype = true;
+        skipDoctype();
+      } else if (src.startsWith("</", pos)) {
+        throw new Error("XML line " + lineAt(pos) + ": unexpected closing tag before root element");
+      } else if (src[pos] === "<") {
+        break;
+      } else {
+        throw new Error("XML line " + lineAt(pos) + ": unexpected character data before root element");
+      }
+    }
+
+    const rootPair = parseElement();
+
+    while (true) {
+      skipWs();
+      if (pos >= src.length) break;
+      if (src.startsWith("<!--", pos)) skipComment();
+      else if (src.startsWith("<?", pos)) skipPi();
+      else {
+        throw new Error("XML line " + lineAt(pos) + ": unexpected content after root element '</" + rootPair[0] + ">'");
+      }
+    }
+
+    return vObj([[rootPair[0], rootPair[1]]]);
+  }
+
+  function escapeXmlText(s) {
+    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r/g, "&#13;");
+  }
+
+  function escapeXmlAttr(s) {
+    return String(s)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/\n/g, "&#10;")
+      .replace(/\r/g, "&#13;")
+      .replace(/\t/g, "&#9;");
+  }
+
+  function formatXmlScalar(val, isAttr) {
+    if (val.k === "null") return "";
+    if (val.k === "bool") return val.v ? "true" : "false";
+    if (val.k === "int") return String(val.v);
+    if (val.k === "float") return Number.isFinite(val.v) ? formatFloat(val.v) : "";
+    if (val.k === "str") return isAttr ? escapeXmlAttr(val.v) : escapeXmlText(val.v);
+    throw new Error("XML attribute or #text value must be a scalar");
+  }
+
+  function writeXmlElement(tag, val, depth, step, compact, parts) {
+    if (depth > MAX_DEPTH) {
+      throw new Error("XML: maximum nesting depth (" + MAX_DEPTH + ") exceeded during serialization");
+    }
+    if (!isValidXmlName(tag)) {
+      throw new Error("XML element name '" + tag + "' is not a valid XML identifier");
+    }
+    const pad = compact ? "" : " ".repeat(depth * step);
+    const nl = compact ? "" : "\n";
+
+    if (val.k === "null" || (val.k === "str" && val.v.length === 0)) {
+      parts.push(pad + "<" + tag + "/>" + nl);
+      return;
+    }
+    if (val.k === "bool" || val.k === "int" || val.k === "float" || val.k === "str") {
+      parts.push(pad + "<" + tag + ">" + formatXmlScalar(val, false) + "</" + tag + ">" + nl);
+      return;
+    }
+    if (val.k === "arr") {
+      if (val.v.length === 0) {
+        parts.push(pad + "<" + tag + "/>" + nl);
+        return;
+      }
+      parts.push(pad + "<" + tag + ">" + nl);
+      for (let i = 0; i < val.v.length; i++) {
+        writeXmlElement("item", val.v[i], depth + 1, step, compact, parts);
+      }
+      parts.push(pad + "</" + tag + ">" + nl);
+      return;
+    }
+    // Object
+    const attrs = [];
+    let textVal = null;
+    const children = [];
+    for (let i = 0; i < val.v.length; i++) {
+      const k = val.v[i][0];
+      const v = val.v[i][1];
+      if (k.startsWith("@")) {
+        const attrName = k.slice(1);
+        if (!isValidXmlName(attrName)) {
+          throw new Error("XML attribute name '" + attrName + "' is not a valid XML identifier");
+        }
+        attrs.push([attrName, v]);
+      } else if (k === "#text") {
+        textVal = v;
+      } else {
+        if (!isValidXmlName(k)) {
+          throw new Error("XML element name '" + k + "' is not a valid XML identifier");
+        }
+        children.push([k, v]);
+      }
+    }
+    let open = pad + "<" + tag;
+    for (let i = 0; i < attrs.length; i++) {
+      open += " " + attrs[i][0] + '="' + formatXmlScalar(attrs[i][1], true) + '"';
+    }
+    if (children.length === 0) {
+      if (textVal === null || textVal.k === "null" || (textVal.k === "str" && textVal.v.length === 0)) {
+        parts.push(open + "/>" + nl);
+      } else {
+        parts.push(open + ">" + formatXmlScalar(textVal, false) + "</" + tag + ">" + nl);
+      }
+      return;
+    }
+    parts.push(open + ">" + nl);
+    if (textVal !== null && textVal.k !== "null" && !(textVal.k === "str" && textVal.v.length === 0)) {
+      parts.push((compact ? "" : " ".repeat((depth + 1) * step)) + formatXmlScalar(textVal, false) + nl);
+    }
+    for (let i = 0; i < children.length; i++) {
+      const cName = children[i][0];
+      const cVal = children[i][1];
+      if (cVal.k === "arr") {
+        for (let j = 0; j < cVal.v.length; j++) {
+          writeXmlElement(cName, cVal.v[j], depth + 1, step, compact, parts);
+        }
+      } else {
+        writeXmlElement(cName, cVal, depth + 1, step, compact, parts);
+      }
+    }
+    parts.push(pad + "</" + tag + ">" + nl);
+  }
+
+  function emitXml(val, opts) {
+    const o = normalizeOptions(opts);
+    const parts = ['<?xml version="1.0" encoding="UTF-8"?>' + (o.compact ? "" : "\n")];
+    if (val.k === "obj" && val.v.length === 1) {
+      const rk = val.v[0][0];
+      const rv = val.v[0][1];
+      if (!rk.startsWith("@") && rk !== "#text" && isValidXmlName(rk) && rv.k !== "arr") {
+        writeXmlElement(rk, rv, 0, o.indent, o.compact, parts);
+        const s = parts.join("");
+        return s.endsWith("\n") ? s : s + "\n";
+      }
+    }
+    writeXmlElement("root", val, 0, o.indent, o.compact, parts);
+    const s = parts.join("");
+    return s.endsWith("\n") ? s : s + "\n";
+  }
+
+  // =========================================================================
+  // Binary Magic Header Probe (mirrors convto/src/info.rs)
+  // =========================================================================
+
+  function parseHexBytes(raw) {
+    const cleaned = String(raw == null ? "" : raw)
+      .replace(/0[xX]/g, "")
+      .replace(/[\s,:\-_]+/g, "");
+    if (!cleaned) {
+      throw new Error("enter hex bytes to probe (for example: 7f 45 4c 46 ...)");
+    }
+    if (!/^[0-9a-fA-F]+$/.test(cleaned)) {
+      throw new Error("hex input may only contain 0-9, a-f, A-F, spaces, and 0x prefixes");
+    }
+    if (cleaned.length % 2 !== 0) {
+      throw new Error("odd number of hex digits (" + cleaned.length + "); each byte needs 2 hex digits");
+    }
+    const bytes = new Uint8Array(cleaned.length / 2);
+    for (let i = 0; i < bytes.length; i++) {
+      bytes[i] = parseInt(cleaned.slice(i * 2, i * 2 + 2), 16);
+    }
+    return bytes;
+  }
+
+  function readU16Le(b, o) {
+    return (b[o] | (b[o + 1] << 8)) >>> 0;
+  }
+  function readU16Be(b, o) {
+    return ((b[o] << 8) | b[o + 1]) >>> 0;
+  }
+  function readU32Le(b, o) {
+    return (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) >>> 0;
+  }
+  function readU32Be(b, o) {
+    return ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0;
+  }
+
+  function bytesMatchAscii(b, off, ascii) {
+    if (off + ascii.length > b.length) return false;
+    for (let i = 0; i < ascii.length; i++) {
+      if (b[off + i] !== ascii.charCodeAt(i)) return false;
+    }
+    return true;
+  }
+
+  function machoCpuInfo(cputype) {
+    if (cputype === 0x01000007) return ["x86_64", "little"];
+    if (cputype === 0x00000007) return ["x86", "little"];
+    if (cputype === 0x0100000c) return ["aarch64", "little"];
+    if (cputype === 0x0200000c) return ["arm64_32", "little"];
+    if (cputype === 0x0000000c) return ["arm", "little"];
+    if (cputype === 0x01000012) return ["ppc64", "big"];
+    if (cputype === 0x00000012) return ["ppc", "big"];
+    return null;
+  }
+
+  function readLeb128U32(bytes, start) {
+    let result = 0;
+    let shift = 0;
+    for (let idx = 0; idx < 5 && start + idx < bytes.length; idx++) {
+      const b = bytes[start + idx];
+      if (idx === 4 && (b & 0xf0) !== 0) return null;
+      result = (result | ((b & 0x7f) << shift)) >>> 0;
+      if ((b & 0x80) === 0) return { value: result, len: idx + 1 };
+      shift += 7;
+    }
+    return null;
+  }
+
+  function probeHeaderBytes(bytes, filename) {
+    const file = filename || "sample.bin";
+    const len = bytes.length;
+
+    // 1. ELF32 / ELF64
+    if (len >= 20 && bytes[0] === 0x7f && bytes[1] === 0x45 && bytes[2] === 0x4c && bytes[3] === 0x46) {
+      const format = bytes[4] === 1 ? "ELF32" : bytes[4] === 2 ? "ELF64" : null;
+      const endian = bytes[5] === 1 ? "little" : bytes[5] === 2 ? "big" : null;
+      if (format && endian) {
+        const em = endian === "little" ? readU16Le(bytes, 18) : readU16Be(bytes, 18);
+        const archMap = {
+          0x0003: "x86",
+          0x0008: "mips",
+          0x0014: "ppc",
+          0x0015: "ppc64",
+          0x0016: "s390x",
+          0x0028: "arm",
+          0x003e: "x86_64",
+          0x00b7: "aarch64",
+          0x00f3: bytes[4] === 2 ? "riscv64" : "riscv32",
+          0x0102: bytes[4] === 2 ? "loongarch64" : "loongarch32",
+        };
+        const arch = archMap[em] || "unknown(0x" + em.toString(16).padStart(4, "0") + ")";
+        return {
+          ok: true,
+          family: "executable",
+          format: format,
+          summary: format + " | arch=" + arch + " | endian=" + endian,
+          fields: {
+            path: file,
+            bytes_probed: len,
+            exec_format: format,
+            exec_arch: arch,
+            exec_endianness: endian,
+          },
+        };
+      }
+    }
+
+    // 2. Mach-O 32/64-bit & Universal Fat (disambiguated from Java .class)
+    if (len >= 4) {
+      const m = readU32Be(bytes, 0);
+      if (m === 0xfeedface || m === 0xcefaedfe || m === 0xfeedfacf || m === 0xcffaedfe) {
+        if (len >= 12) {
+          const is64 = m === 0xfeedfacf || m === 0xcffaedfe;
+          const big = bytes[0] === 0xfe;
+          const cpu = big ? readU32Be(bytes, 4) : readU32Le(bytes, 4);
+          const info = machoCpuInfo(cpu);
+          const arch = info ? info[0] : "unknown(0x" + cpu.toString(16).padStart(8, "0") + ")";
+          const format = is64 ? "Mach-O 64-bit" : "Mach-O 32-bit";
+          const endian = big ? "big" : "little";
+          return {
+            ok: true,
+            family: "executable",
+            format: format,
+            summary: format + " | arch=" + arch + " | endian=" + endian,
+            fields: {
+              path: file,
+              bytes_probed: len,
+              exec_format: format,
+              exec_arch: arch,
+              exec_endianness: endian,
+            },
+          };
+        }
+      }
+      if ((m === 0xcafebabe || m === 0xcafebabf) && len >= 8) {
+        const isFat64 = m === 0xcafebabf;
+        const entrySize = isFat64 ? 32 : 20;
+        const nfat = readU32Be(bytes, 4);
+        if (nfat >= 1 && nfat <= 32 && len >= 8 + nfat * entrySize) {
+          const arches = [];
+          let sawLittle = false;
+          let sawBig = false;
+          let allValid = true;
+          for (let i = 0; i < nfat; i++) {
+            const cpu = readU32Be(bytes, 8 + i * entrySize);
+            const info = machoCpuInfo(cpu);
+            if (!info) {
+              allValid = false;
+              break;
+            }
+            if (arches.indexOf(info[0]) === -1) arches.push(info[0]);
+            if (info[1] === "little") sawLittle = true;
+            else sawBig = true;
+          }
+          if (allValid) {
+            const endian = sawLittle && !sawBig ? "little" : !sawLittle && sawBig ? "big" : "mixed";
+            const format = "Mach-O Universal Fat (" + nfat + (nfat === 1 ? " slice)" : " slices)");
+            return {
+              ok: true,
+              family: "executable",
+              format: format,
+              summary: format + " | arches=" + arches.join(", ") + " | endian=" + endian,
+              fields: {
+                path: file,
+                bytes_probed: len,
+                exec_format: format,
+                exec_arch: arches.join(", "),
+                exec_endianness: endian,
+                fat_slices: nfat,
+              },
+            };
+          }
+        }
+        // Java .class disambiguation (major version >= 45 in bytes 6..8)
+        if (m === 0xcafebabe) {
+          const minor = readU16Be(bytes, 4);
+          const major = readU16Be(bytes, 6);
+          if (major >= 45) {
+            const javaVer = major >= 49 ? "Java " + (major - 44) : "JDK 1." + (major - 44);
+            return {
+              ok: true,
+              family: "bytecode",
+              format: "Java .class (not Mach-O Fat)",
+              summary: "0xCAFEBABE disambiguated as Java classfile (major " + major + ", " + javaVer + ")",
+              fields: {
+                path: file,
+                bytes_probed: len,
+                format: "java_class",
+                classfile_major: major,
+                classfile_minor: minor,
+                java_release: javaVer,
+              },
+            };
+          }
+        }
+      }
+    }
+
+    // 3. Windows PE32 / PE32+
+    if (len >= 64 && bytes[0] === 0x4d && bytes[1] === 0x5a) {
+      const peOff = readU32Le(bytes, 60);
+      if (peOff >= 4 && peOff + 24 <= len && bytesMatchAscii(bytes, peOff, "PE\0\0")) {
+        const machine = readU16Le(bytes, peOff + 4);
+        const archMap = {
+          0x8664: "x86_64",
+          0x014c: "x86",
+          0xaa64: "aarch64",
+          0x01c0: "arm",
+          0x01c4: "arm",
+          0x5032: "riscv32",
+          0x5064: "riscv64",
+          0x6264: "loongarch64",
+        };
+        const arch = archMap[machine] || "unknown(0x" + machine.toString(16).padStart(4, "0") + ")";
+        const optSize = readU16Le(bytes, peOff + 20);
+        let format = "PE";
+        if (optSize >= 2 && peOff + 26 <= len) {
+          const optMagic = readU16Le(bytes, peOff + 24);
+          if (optMagic === 0x020b) format = "PE32+";
+          else if (optMagic === 0x010b) format = "PE32";
+          else if (optMagic === 0x0107) format = "PE ROM";
+        }
+        return {
+          ok: true,
+          family: "executable",
+          format: format,
+          summary: format + " | arch=" + arch + " | e_lfanew=0x" + peOff.toString(16),
+          fields: {
+            path: file,
+            bytes_probed: len,
+            exec_format: format,
+            exec_arch: arch,
+            exec_endianness: "little",
+            pe_header_offset: peOff,
+          },
+        };
+      }
+    }
+
+    // 4. SQLite 3 (100-byte header)
+    if (len >= 100 && bytesMatchAscii(bytes, 0, "SQLite format 3\0")) {
+      const rawPage = readU16Be(bytes, 16);
+      const isPow2 = rawPage >= 512 && (rawPage & (rawPage - 1)) === 0;
+      const pageSize = rawPage === 1 ? 65536 : isPow2 ? rawPage : null;
+      const writeVer = bytes[18];
+      const readVer = bytes[19];
+      if (pageSize !== null && writeVer > 0 && readVer > 0) {
+        const journalMode = writeVer === 2 || readVer === 2 ? "wal" : "rollback";
+        const pageCount = readU32Be(bytes, 28);
+        const schemaCookie = readU32Be(bytes, 40);
+        const encCode = readU32Be(bytes, 56);
+        const encoding = encCode === 1 ? "UTF-8" : encCode === 2 ? "UTF-16le" : encCode === 3 ? "UTF-16be" : "unknown";
+        const userVersion = readU32Be(bytes, 60);
+        const appId = readU32Be(bytes, 68);
+        return {
+          ok: true,
+          family: "database",
+          format: "SQLite 3",
+          summary: "page_size=" + pageSize + " B | journal=" + journalMode + " | pages=" + pageCount + " | " + encoding,
+          fields: {
+            path: file,
+            bytes_probed: len,
+            format: "sqlite3",
+            sqlite_page_size: pageSize,
+            sqlite_write_version: writeVer,
+            sqlite_read_version: readVer,
+            sqlite_journal_mode: journalMode,
+            sqlite_page_count: pageCount,
+            sqlite_encoding: encoding,
+            sqlite_schema_cookie: schemaCookie,
+            sqlite_user_version: userVersion,
+            sqlite_application_id: "0x" + appId.toString(16).padStart(8, "0"),
+          },
+        };
+      }
+    }
+
+    // 5. WebAssembly (\0asm v1 + LEB128 section walker)
+    if (len >= 8 && bytes[0] === 0x00 && bytes[1] === 0x61 && bytes[2] === 0x73 && bytes[3] === 0x6d) {
+      const version = readU32Le(bytes, 4);
+      if (version === 1) {
+        const secNames = [
+          "Custom", "Type", "Import", "Function", "Table", "Memory",
+          "Global", "Export", "Start", "Element", "Code", "Data", "DataCount",
+        ];
+        let pos = 8;
+        const sections = [];
+        const customSections = [];
+        let valid = true;
+        while (pos < len) {
+          const secId = bytes[pos];
+          if (secId >= secNames.length) {
+            valid = false;
+            break;
+          }
+          const leb = readLeb128U32(bytes, pos + 1);
+          if (!leb) {
+            valid = false;
+            break;
+          }
+          const pStart = pos + 1 + leb.len;
+          const pEnd = pStart + leb.value;
+          if (pEnd > len) {
+            valid = false;
+            break;
+          }
+          if (secId === 0) {
+            const nLeb = readLeb128U32(bytes, pStart);
+            if (!nLeb || nLeb.len + nLeb.value > leb.value) {
+              valid = false;
+              break;
+            }
+            const nameBytes = bytes.slice(pStart + nLeb.len, pStart + nLeb.len + nLeb.value);
+            const nameStr =
+              typeof TextDecoder !== "undefined"
+                ? new TextDecoder("utf-8").decode(nameBytes)
+                : String.fromCharCode.apply(null, Array.from(nameBytes));
+            customSections.push(nameStr);
+          }
+          sections.push(secNames[secId]);
+          pos = pEnd;
+        }
+        if (valid) {
+          return {
+            ok: true,
+            family: "bytecode",
+            format: "WebAssembly (v1)",
+            summary:
+              "sections=[" +
+              sections.join(", ") +
+              "]" +
+              (customSections.length ? " | custom=[" + customSections.join(", ") + "]" : ""),
+            fields: {
+              path: file,
+              bytes_probed: len,
+              format: "wasm",
+              wasm_version: version,
+              wasm_sections: sections,
+              wasm_custom_sections: customSections,
+            },
+          };
+        }
+      }
+    }
+
+    // 6. PNG (IHDR dimensions)
+    if (
+      len >= 24 &&
+      bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+      bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a &&
+      bytesMatchAscii(bytes, 12, "IHDR")
+    ) {
+      const width = readU32Be(bytes, 16);
+      const height = readU32Be(bytes, 20);
+      return {
+        ok: true,
+        family: "image",
+        format: "PNG",
+        summary: width + "x" + height + " px (IHDR header)",
+        fields: {
+          path: file,
+          bytes_probed: len,
+          format: "png",
+          width: width,
+          height: height,
+        },
+      };
+    }
+
+    // 7. Zstandard / XZ / GZIP / ZIP / PDF / Parquet
+    if (len >= 4 && bytes[0] === 0x28 && bytes[1] === 0xb5 && bytes[2] === 0x2f && bytes[3] === 0xfd) {
+      return {
+        ok: true,
+        family: "archive",
+        format: "Zstandard (.zst)",
+        summary: "Zstandard compressed frame (magic 0xFD2FB528)",
+        fields: { path: file, bytes_probed: len, format: "zstd" },
+      };
+    }
+    if (len >= 6 && bytes[0] === 0xfd && bytes[1] === 0x37 && bytes[2] === 0x7a && bytes[3] === 0x58 && bytes[4] === 0x5a && bytes[5] === 0x00) {
+      return {
+        ok: true,
+        family: "archive",
+        format: "XZ (.xz)",
+        summary: "XZ stream header (magic FD 37 7A 58 5A 00)",
+        fields: { path: file, bytes_probed: len, format: "xz" },
+      };
+    }
+    if (len >= 3 && bytes[0] === 0x1f && bytes[1] === 0x8b && bytes[2] === 0x08) {
+      return {
+        ok: true,
+        family: "archive",
+        format: "GZIP (.gz)",
+        summary: "GZIP deflate stream (magic 1F 8B 08)",
+        fields: { path: file, bytes_probed: len, format: "gzip" },
+      };
+    }
+    if (len >= 4 && bytes[0] === 0x50 && bytes[1] === 0x4b && bytes[2] === 0x03 && bytes[3] === 0x04) {
+      return {
+        ok: true,
+        family: "archive",
+        format: "ZIP (.zip)",
+        summary: "ZIP local file header (PK\\x03\\x04)",
+        fields: { path: file, bytes_probed: len, format: "zip" },
+      };
+    }
+    if (len >= 8 && bytesMatchAscii(bytes, 0, "%PDF-")) {
+      const ver = String.fromCharCode(bytes[5], bytes[6], bytes[7]);
+      return {
+        ok: true,
+        family: "document",
+        format: "PDF " + ver,
+        summary: "PDF document header version " + ver,
+        fields: { path: file, bytes_probed: len, format: "pdf", pdf_version: ver },
+      };
+    }
+    if (len >= 4 && bytesMatchAscii(bytes, 0, "PAR1")) {
+      return {
+        ok: true,
+        family: "data",
+        format: "Apache Parquet",
+        summary: "Apache Parquet columnar header (PAR1)",
+        fields: { path: file, bytes_probed: len, format: "parquet" },
+      };
+    }
+
+    return {
+      ok: false,
+      family: "unknown",
+      format: "Unknown binary signature",
+      summary: "No matching ELF, Mach-O, PE, SQLite 3, Wasm, PNG, Zstd, XZ, GZIP, ZIP, PDF, or Parquet magic in " + len + " bytes",
+      fields: { path: file, bytes_probed: len, format: "unknown" },
+    };
+  }
+
+  function probeMagicHex(hexStr, filename) {
+    const bytes = parseHexBytes(hexStr);
+    const res = probeHeaderBytes(bytes, filename);
+    return {
+      ok: res.ok,
+      family: res.family,
+      format: res.format,
+      summary: res.summary,
+      bytesLength: bytes.length,
+      fields: res.fields,
+      output: JSON.stringify(res.fields, null, 2) + "\n",
+    };
+  }
+
+  function buildProbeCliCommand(filename) {
+    return "convto info " + (filename || "sample.bin") + " --json";
+  }
+
+  // =========================================================================
   // Structured Data Query Engine (mirrors convto/src/query.rs 1:1)
   // =========================================================================
 
@@ -2628,16 +4188,569 @@
     return "unknown";
   }
 
-  function runQuery(input, from, expr, opts) {
+  // -------------------------------------------------------------------------
+  // Composable Query Pipeline (--where, --select, --sort-by, --desc, --limit,
+  // --offset, --count) mirroring convto/src/query.rs
+  // -------------------------------------------------------------------------
+
+  function parseStrictNumber(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return null;
+    const start = s[0] === "-" ? 1 : 0;
+    if (start >= s.length || s[start] < "0" || s[start] > "9") return null;
+    const rest = s.slice(start);
+    const isIntSyntax = rest[0] === "0" ? rest.length === 1 : /^[0-9]+$/.test(rest);
+    if (isIntSyntax) {
+      const iv = Number(s);
+      if (Number.isSafeInteger(iv)) return { kind: "int", val: iv };
+    }
+    if (rest[0] === "0" && rest.length > 1 && rest[1] !== "." && rest[1] !== "e" && rest[1] !== "E") {
+      return null;
+    }
+    if (!/^[0-9.eE+-]+$/.test(rest)) return null;
+    const fv = Number(s);
+    if (Number.isFinite(fv)) return { kind: "float", val: fv };
+    return null;
+  }
+
+  function parseSingleQuotedWhereStr(s, startPos) {
+    let i = startPos + 1;
+    let out = "";
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === "\\") {
+        i += 1;
+        if (i >= s.length) throw new Error("unterminated escape in single-quoted value");
+        const esc = s[i];
+        if (esc === "'") out += "'";
+        else if (esc === "\\") out += "\\";
+        else if (esc === "n") out += "\n";
+        else if (esc === "r") out += "\r";
+        else if (esc === "t") out += "\t";
+        else out += "\\" + esc;
+        i += 1;
+        continue;
+      }
+      if (ch === "'") {
+        if (s[i + 1] === "'") {
+          out += "'";
+          i += 2;
+          continue;
+        }
+        return { value: out, nextPos: i + 1 };
+      }
+      out += ch;
+      i += 1;
+    }
+    throw new Error("unterminated single-quoted value in --where");
+  }
+
+  function parseWhereLiteral(rhs) {
+    const s = String(rhs == null ? "" : rhs).trim();
+    if (!s) throw new Error("missing value after operator in --where expression");
+    if (s[0] === '"') {
+      const res = decodeQuotedString(s, 0, false);
+      if (res.error) throw new Error("invalid double-quoted value in --where: " + res.error);
+      if (s.slice(res.nextPos).trim()) {
+        throw new Error("unexpected trailing characters after quoted value in --where: '" + s.slice(res.nextPos).trim() + "'");
+      }
+      return { kind: "qstr", val: res.value };
+    }
+    if (s[0] === "'") {
+      const res = parseSingleQuotedWhereStr(s, 0);
+      if (s.slice(res.nextPos).trim()) {
+        throw new Error("unexpected trailing characters after quoted value in --where: '" + s.slice(res.nextPos).trim() + "'");
+      }
+      return { kind: "qstr", val: res.value };
+    }
+    if (s === "null") return { kind: "null", val: null };
+    if (s === "true") return { kind: "bool", val: true };
+    if (s === "false") return { kind: "bool", val: false };
+    const num = parseStrictNumber(s);
+    if (num) return num;
+    return { kind: "str", val: s };
+  }
+
+  function parseWhereClause(raw) {
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) throw new Error("empty --where expression");
+    let bracketDepth = 0;
+    let quote = null;
+    let escaped = false;
+    let found = null;
+
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === quote) {
+          if (quote === "'" && s[i + 1] === "'") {
+            i += 1;
+            continue;
+          }
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        quote = ch;
+        continue;
+      }
+      if (ch === "[") {
+        bracketDepth += 1;
+        continue;
+      }
+      if (ch === "]") {
+        if (bracketDepth > 0) bracketDepth -= 1;
+        continue;
+      }
+      if (bracketDepth === 0) {
+        const next = s[i + 1];
+        const next2 = s[i + 2];
+        if (ch === "=") {
+          if (next === "=") {
+            if (next2 === "=") {
+              throw new Error("invalid operator '===' in --where expression (use '==')");
+            }
+            found = { op: "==", start: i, end: i + 2 };
+            break;
+          }
+          if (next === "~") {
+            throw new Error("invalid operator '=~' in --where expression (use '~=' for substring/contains match)");
+          }
+          // Accept single '=' shorthand in browser sandbox and normalize to canonical '=='
+          found = { op: "==", start: i, end: i + 1 };
+          break;
+        }
+        if (ch === "!") {
+          if (next === "=") {
+            if (next2 === "=") {
+              throw new Error("invalid operator '!==' in --where expression (use '!=')");
+            }
+            found = { op: "!=", start: i, end: i + 2 };
+            break;
+          }
+          throw new Error("invalid operator '!' in --where expression (use '!=' for inequality)");
+        }
+        if (ch === "~") {
+          if (next === "=") {
+            found = { op: "~=", start: i, end: i + 2 };
+            break;
+          }
+          // Accept single '~' shorthand in browser sandbox and normalize to canonical '~='
+          found = { op: "~=", start: i, end: i + 1 };
+          break;
+        }
+        if (ch === "<") {
+          if (next === "=") {
+            found = { op: "<=", start: i, end: i + 2 };
+            break;
+          }
+          if (next === "<" || next === ">") {
+            throw new Error("invalid operator '" + s.slice(i, i + 2) + "' in --where expression (supported: ==, !=, <, <=, >, >=, ~=)");
+          }
+          found = { op: "<", start: i, end: i + 1 };
+          break;
+        }
+        if (ch === ">") {
+          if (next === "=") {
+            found = { op: ">=", start: i, end: i + 2 };
+            break;
+          }
+          if (next === ">") {
+            throw new Error("invalid operator '>>' in --where expression (supported: ==, !=, <, <=, >, >=, ~=)");
+          }
+          found = { op: ">", start: i, end: i + 1 };
+          break;
+        }
+      }
+    }
+
+    if (!found) {
+      throw new Error("invalid --where expression '" + s + "': expected operator (==, !=, <, <=, >, >=, or ~=)");
+    }
+    const lhs = s.slice(0, found.start).trim();
+    if (!lhs) throw new Error("missing field path before operator in --where expression '" + s + "'");
+    const rhs = s.slice(found.end).trim();
+    if (!rhs) throw new Error("missing value after operator in --where expression '" + s + "'");
+    let field;
+    try {
+      field = parseQueryPath(lhs);
+    } catch (err) {
+      throw new Error("invalid field path in --where '" + s + "': " + err.message);
+    }
+    const value = parseWhereLiteral(rhs);
+    return {
+      field: field,
+      op: found.op,
+      value: value,
+      canonical: lhs + found.op + rhs,
+    };
+  }
+
+  function splitOutsideQuotesAndBrackets(raw, sepChars) {
+    const s = String(raw == null ? "" : raw);
+    const parts = [];
+    let start = 0;
+    let bracketDepth = 0;
+    let quote = null;
+    let escaped = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (quote) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === "\\") {
+          escaped = true;
+        } else if (ch === quote) {
+          if (quote === "'" && s[i + 1] === "'") {
+            i += 1;
+            continue;
+          }
+          quote = null;
+        }
+        continue;
+      }
+      if (ch === '"' || ch === "'") quote = ch;
+      else if (ch === "[") bracketDepth += 1;
+      else if (ch === "]") {
+        if (bracketDepth > 0) bracketDepth -= 1;
+      } else if (bracketDepth === 0 && sepChars.indexOf(ch) !== -1) {
+        parts.push(s.slice(start, i));
+        start = i + 1;
+      }
+    }
+    parts.push(s.slice(start));
+    return parts;
+  }
+
+  function parseWhereClauses(input) {
+    if (!input) return [];
+    const rawList = Array.isArray(input)
+      ? input
+      : splitOutsideQuotesAndBrackets(String(input), [";", "\n"]);
+    const clauses = [];
+    for (let i = 0; i < rawList.length; i++) {
+      const piece = String(rawList[i] == null ? "" : rawList[i]).trim();
+      if (!piece) continue;
+      clauses.push(parseWhereClause(piece));
+    }
+    return clauses;
+  }
+
+  function normalizeSelectKey(raw) {
+    if (raw.startsWith("$.")) return raw.slice(2);
+    if (raw.startsWith(".")) return raw.slice(1);
+    if (raw.startsWith("$[")) return raw.slice(1);
+    return raw;
+  }
+
+  function parseSelectFields(raw) {
+    if (Array.isArray(raw)) {
+      raw = raw.join(",");
+    }
+    const s = String(raw == null ? "" : raw).trim();
+    if (!s) return [];
+    const parts = splitOutsideQuotesAndBrackets(s, [","]);
+    const fields = [];
+    const seen = new Set();
+    for (let i = 0; i < parts.length; i++) {
+      const trimmed = parts[i].trim();
+      if (!trimmed) throw new Error("empty field name in --select '" + s + "'");
+      let path;
+      try {
+        path = parseQueryPath(trimmed);
+      } catch (err) {
+        throw new Error("invalid field '" + trimmed + "' in --select: " + err.message);
+      }
+      if (path.segments.length === 0) {
+        throw new Error("invalid field '" + trimmed + "' in --select: root selector cannot be projected as a key");
+      }
+      const key =
+        path.segments.length === 1 && path.segments[0].kind === "key"
+          ? path.segments[0].key
+          : normalizeSelectKey(trimmed);
+      if (!seen.has(key)) {
+        seen.add(key);
+        fields.push({ key: key, path: path });
+      }
+    }
+    return fields;
+  }
+
+  function pathHasWildcard(path) {
+    for (let i = 0; i < path.segments.length; i++) {
+      if (path.segments[i].kind === "wildcard") return true;
+    }
+    return false;
+  }
+
+  function resolveFieldValue(item, path) {
+    if (pathHasWildcard(path)) {
+      return evalQuery(item, path);
+    }
+    let cur = item;
+    for (let i = 0; i < path.segments.length; i++) {
+      cur = stepQuerySingle(cur, path.segments[i]);
+      if (cur === null) return null;
+    }
+    return cur;
+  }
+
+  function valueAsNumber(val, coerceStrings) {
+    if (val.k === "int") return val.v;
+    if (val.k === "float" && Number.isFinite(val.v)) return val.v;
+    if (val.k === "str" && coerceStrings) {
+      const parsed = parseStrictNumber(val.v);
+      return parsed ? parsed.val : null;
+    }
+    return null;
+  }
+
+  function literalAsNumber(lit) {
+    if ((lit.kind === "int" || lit.kind === "float") && Number.isFinite(lit.val)) return lit.val;
+    return null;
+  }
+
+  function literalContainsNeedle(lit) {
+    if (lit.kind === "null") return null;
+    if (lit.kind === "bool") return lit.val ? "true" : "false";
+    if (lit.kind === "int" || lit.kind === "float") return String(lit.val);
+    return lit.val;
+  }
+
+  function valueEqLiteral(lhs, rhs, coerceStrings) {
+    if (lhs.k === "null" && rhs.kind === "null") return true;
+    if (lhs.k === "str" && rhs.kind === "null" && coerceStrings && lhs.v === "") return true;
+    if (lhs.k === "bool" && rhs.kind === "bool") return lhs.v === rhs.val;
+    if (lhs.k === "str" && rhs.kind === "bool" && coerceStrings) {
+      const t = lhs.v.trim().toLowerCase();
+      return (t === "true" && rhs.val === true) || (t === "false" && rhs.val === false);
+    }
+    if (lhs.k === "str" && (rhs.kind === "str" || rhs.kind === "qstr")) {
+      return lhs.v === rhs.val;
+    }
+    const a = valueAsNumber(lhs, coerceStrings);
+    const b = literalAsNumber(rhs);
+    if (a !== null && b !== null) return a === b;
+    return false;
+  }
+
+  function evalWhereOnValue(lhs, op, rhs, coerceStrings) {
+    if (op === "==") return valueEqLiteral(lhs, rhs, coerceStrings);
+    if (op === "!=") return !valueEqLiteral(lhs, rhs, coerceStrings);
+    if (op === "~=") {
+      if (lhs.k === "str") {
+        const needle = literalContainsNeedle(rhs);
+        return needle !== null && lhs.v.indexOf(needle) !== -1;
+      }
+      if (lhs.k === "arr") {
+        for (let i = 0; i < lhs.v.length; i++) {
+          if (valueEqLiteral(lhs.v[i], rhs, coerceStrings)) return true;
+        }
+        return false;
+      }
+      return false;
+    }
+    if (lhs.k === "null" || rhs.kind === "null") return false;
+    let cmp = null;
+    const aNum = valueAsNumber(lhs, coerceStrings);
+    const bNum = literalAsNumber(rhs);
+    if (aNum !== null && bNum !== null) {
+      cmp = aNum < bNum ? -1 : aNum > bNum ? 1 : 0;
+    } else if (lhs.k === "str" && (rhs.kind === "str" || rhs.kind === "qstr")) {
+      cmp = compareLex(lhs.v, rhs.val);
+    } else if (lhs.k === "bool" && rhs.kind === "bool") {
+      cmp = lhs.v === rhs.val ? 0 : lhs.v ? 1 : -1;
+    } else {
+      return false;
+    }
+    if (op === "<") return cmp < 0;
+    if (op === "<=") return cmp <= 0;
+    if (op === ">") return cmp > 0;
+    if (op === ">=") return cmp >= 0;
+    return false;
+  }
+
+  function makeSortKey(val, coerceStrings) {
+    if (!val || val.k === "null") return { rank: 4, val: null };
+    if (val.k === "bool") return { rank: 0, val: val.v ? 1 : 0 };
+    if (val.k === "int") return { rank: 1, val: val.v };
+    if (val.k === "float") return Number.isFinite(val.v) ? { rank: 1, val: val.v } : { rank: 4, val: null };
+    if (val.k === "str") {
+      if (coerceStrings) {
+        if (val.v === "") return { rank: 4, val: null };
+        const num = parseStrictNumber(val.v);
+        if (num) return { rank: 1, val: num.val };
+      }
+      return { rank: 2, val: val.v };
+    }
+    return { rank: 3, val: compactSortedJson(val) };
+  }
+
+  function cmpSortKeysNullsLast(a, b, desc) {
+    if (a.rank === 4 && b.rank === 4) return 0;
+    if (a.rank === 4) return 1;
+    if (b.rank === 4) return -1;
+    let ord = 0;
+    if (a.rank !== b.rank) {
+      ord = a.rank - b.rank;
+    } else if (a.rank === 0 || a.rank === 1) {
+      ord = a.val < b.val ? -1 : a.val > b.val ? 1 : 0;
+    } else {
+      ord = compareLex(a.val, b.val);
+    }
+    return desc ? -ord : ord;
+  }
+
+  function projectObject(obj, selectFields) {
+    const out = [];
+    for (let i = 0; i < selectFields.length; i++) {
+      const f = selectFields[i];
+      const resolved = resolveFieldValue(obj, f.path);
+      out.push([f.key, resolved === null ? vNull() : cloneValue(resolved)]);
+    }
+    return vObj(out);
+  }
+
+  function applyQueryOptions(val, rawOpts, coerceStrings) {
+    const o = rawOpts || {};
+    const whereClauses = Array.isArray(o.whereClauses)
+      ? o.whereClauses
+      : parseWhereClauses(o.where);
+    const selectFields = Array.isArray(o.selectFields)
+      ? o.selectFields
+      : parseSelectFields(o.select);
+    const sortByStr = o.sortBy == null ? "" : String(o.sortBy).trim();
+    const sortPath = o.sortPath || (sortByStr ? parseQueryPath(sortByStr) : null);
+    const desc = Boolean(o.desc);
+    const count = Boolean(o.count);
+
+    let limit = null;
+    if (o.limit !== undefined && o.limit !== null && String(o.limit).trim() !== "") {
+      const n = Number(String(o.limit).trim());
+      if (!Number.isInteger(n) || n < 0) {
+        throw new Error("invalid --limit value '" + o.limit + "' (expected non-negative integer)");
+      }
+      limit = n;
+    }
+    let offset = null;
+    if (o.offset !== undefined && o.offset !== null && String(o.offset).trim() !== "") {
+      const n = Number(String(o.offset).trim());
+      if (!Number.isInteger(n) || n < 0) {
+        throw new Error("invalid --offset value '" + o.offset + "' (expected non-negative integer)");
+      }
+      offset = n;
+    }
+
+    if (desc && !sortPath) {
+      throw new Error("'--desc' requires '--sort-by <field>'");
+    }
+
+    let cur = val;
+    if (whereClauses.length > 0) {
+      if (cur.k !== "arr") {
+        throw new Error("'--where' requires an array result (got " + valueTypeName(cur) + ")");
+      }
+      const filtered = [];
+      for (let i = 0; i < cur.v.length; i++) {
+        const item = cur.v[i];
+        let keep = true;
+        for (let c = 0; c < whereClauses.length; c++) {
+          const cl = whereClauses[c];
+          const lhs = resolveFieldValue(item, cl.field) || vNull();
+          if (!evalWhereOnValue(lhs, cl.op, cl.value, Boolean(coerceStrings))) {
+            keep = false;
+            break;
+          }
+        }
+        if (keep) filtered.push(item);
+      }
+      cur = vArr(filtered);
+    }
+
+    if (sortPath) {
+      if (cur.k !== "arr") {
+        throw new Error("'--sort-by' requires an array result (got " + valueTypeName(cur) + ")");
+      }
+      const keyed = cur.v.map(function (item, idx) {
+        return {
+          key: makeSortKey(resolveFieldValue(item, sortPath), Boolean(coerceStrings)),
+          idx: idx,
+          item: item,
+        };
+      });
+      keyed.sort(function (a, b) {
+        const ord = cmpSortKeysNullsLast(a.key, b.key, desc);
+        return ord !== 0 ? ord : a.idx - b.idx;
+      });
+      cur = vArr(
+        keyed.map(function (entry) {
+          return entry.item;
+        })
+      );
+    }
+
+    if (offset !== null) {
+      if (cur.k !== "arr") {
+        throw new Error("'--offset' requires an array result (got " + valueTypeName(cur) + ")");
+      }
+      cur = vArr(cur.v.slice(offset));
+    }
+
+    if (limit !== null) {
+      if (cur.k !== "arr") {
+        throw new Error("'--limit' requires an array result (got " + valueTypeName(cur) + ")");
+      }
+      cur = vArr(cur.v.slice(0, limit));
+    }
+
+    if (selectFields.length > 0) {
+      if (cur.k === "arr") {
+        const projected = [];
+        for (let i = 0; i < cur.v.length; i++) {
+          if (cur.v[i].k !== "obj") {
+            throw new Error(
+              "'--select' requires an object or array of objects (got " + valueTypeName(cur.v[i]) + " at index " + i + ")"
+            );
+          }
+          projected.push(projectObject(cur.v[i], selectFields));
+        }
+        cur = vArr(projected);
+      } else if (cur.k === "obj") {
+        cur = projectObject(cur, selectFields);
+      } else {
+        throw new Error("'--select' requires an object or array of objects (got " + valueTypeName(cur) + ")");
+      }
+    }
+
+    if (count) {
+      let n = 1;
+      if (cur.k === "arr") n = cur.v.length;
+      else if (cur.k === "obj") n = cur.v.length;
+      else if (cur.k === "null") n = 0;
+      cur = vInt(n);
+    }
+
+    return cur;
+  }
+
+  function queryData(input, from, expr, opts) {
     const o = opts || {};
     const parsedPath = parseQueryPath(expr);
     const ast = parseData(input, from);
-    const matched = evalQuery(ast, parsedPath);
-    if (matched === null) {
+    const extracted = evalQuery(ast, parsedPath);
+    if (extracted === null) {
       const err = new Error("path not found: " + String(expr).trim());
       err.notFound = true;
       throw err;
     }
+    const fmt = String(from || "").toLowerCase();
+    const coerceStrings = fmt === "csv" || fmt === "tsv" || fmt === "xml" || fmt === "env";
+    const matched = applyQueryOptions(extracted, o, coerceStrings);
     const output = formatQueryValue(matched, Boolean(o.raw), {
       compact: Boolean(o.compact),
       sortKeys: Boolean(o.sortKeys),
@@ -2653,15 +4766,470 @@
     };
   }
 
+  function runQuery(input, from, expr, opts) {
+    return queryData(input, from, expr, opts);
+  }
+
   function shellSingleQuote(str) {
     return "'" + String(str).replace(/'/g, "'\\''") + "'";
   }
 
-  function buildQueryCliCommand(expr, from, rawMode, filename) {
+  function buildQueryCliCommand(expr, from, rawOrOpts, filename) {
     const f = String(from || "json").toLowerCase();
     const fileArg = filename || "input." + f;
     const parts = ["convto", "query", shellSingleQuote(String(expr || "$").trim() || "$"), fileArg];
-    if (rawMode) parts.push("--raw");
+    const opts = typeof rawOrOpts === "object" && rawOrOpts !== null ? rawOrOpts : { raw: Boolean(rawOrOpts) };
+    if (opts.where) {
+      try {
+        const clauses = parseWhereClauses(opts.where);
+        for (let i = 0; i < clauses.length; i++) {
+          parts.push("--where", shellSingleQuote(clauses[i].canonical));
+        }
+      } catch (_err) {
+        const fallback = String(opts.where).trim();
+        if (fallback) parts.push("--where", shellSingleQuote(fallback));
+      }
+    }
+    if (opts.select && String(opts.select).trim()) {
+      parts.push("--select", String(opts.select).trim());
+    }
+    if (opts.sortBy && String(opts.sortBy).trim()) {
+      parts.push("--sort-by", String(opts.sortBy).trim());
+      if (opts.desc) parts.push("--desc");
+    }
+    if (opts.offset !== undefined && opts.offset !== null && String(opts.offset).trim() !== "") {
+      parts.push("--offset", String(opts.offset).trim());
+    }
+    if (opts.limit !== undefined && opts.limit !== null && String(opts.limit).trim() !== "") {
+      parts.push("--limit", String(opts.limit).trim());
+    }
+    if (opts.count) parts.push("--count");
+    if (opts.raw) parts.push("--raw");
+    return parts.join(" ");
+  }
+
+  // =========================================================================
+  // Schema & Kahan-Summed Data Stats Engine (mirrors convto/src/stats.rs 1:1)
+  // =========================================================================
+
+  function inferCsvCellType(raw) {
+    const t = raw.trim();
+    const lower = t.toLowerCase();
+    if (lower === "true" || lower === "false") {
+      return { kind: "bool", val: lower === "true" };
+    }
+    const unsigned = t.startsWith("-") || t.startsWith("+") ? t.slice(1) : t;
+    const hasLeadingZeroInt =
+      unsigned.length > 1 && unsigned[0] === "0" && unsigned[1] >= "0" && unsigned[1] <= "9";
+    if (!hasLeadingZeroInt) {
+      if (/^[+-]?[0-9]+$/.test(t)) {
+        const iv = Number(t);
+        if (Number.isSafeInteger(iv)) return { kind: "int", val: iv };
+      }
+      if ((t.indexOf(".") !== -1 || t.indexOf("e") !== -1 || t.indexOf("E") !== -1) && !/^0[xX]/.test(t)) {
+        const fv = Number(t);
+        if (Number.isFinite(fv)) return { kind: "float", val: fv };
+      }
+    }
+    return { kind: "str", val: raw };
+  }
+
+  function createColumnAccumulator(name) {
+    return {
+      name: name,
+      nonNull: 0,
+      nullCount: 0,
+      hasBool: false,
+      hasInt: false,
+      hasFloat: false,
+      hasStr: false,
+      hasArray: false,
+      hasObject: false,
+      uniqueSet: new Set(),
+      uniqueCapped: false,
+      nums: [],
+    };
+  }
+
+  function recordUniqueToken(acc, token) {
+    if (acc.uniqueSet.has(token)) return;
+    if (acc.uniqueSet.size >= MAX_UNIQUE_TRACKED) {
+      acc.uniqueCapped = true;
+      return;
+    }
+    acc.uniqueSet.add(token);
+  }
+
+  function observeColumnValue(acc, val, inferDelimited) {
+    if (inferDelimited && val.k === "str") {
+      const t = val.v.trim();
+      if (!t) {
+        acc.nullCount += 1;
+        return;
+      }
+      const inferred = inferCsvCellType(val.v);
+      acc.nonNull += 1;
+      if (inferred.kind === "bool") {
+        acc.hasBool = true;
+        recordUniqueToken(acc, inferred.val ? "b:1" : "b:0");
+      } else if (inferred.kind === "int") {
+        acc.hasInt = true;
+        acc.nums.push(inferred.val);
+        recordUniqueToken(acc, "n:" + t);
+      } else if (inferred.kind === "float") {
+        acc.hasFloat = true;
+        acc.nums.push(inferred.val);
+        recordUniqueToken(acc, "n:" + t);
+      } else {
+        acc.hasStr = true;
+        recordUniqueToken(acc, "s:" + val.v);
+      }
+      return;
+    }
+
+    if (val.k === "null") {
+      acc.nullCount += 1;
+    } else if (val.k === "bool") {
+      acc.nonNull += 1;
+      acc.hasBool = true;
+      recordUniqueToken(acc, val.v ? "b:1" : "b:0");
+    } else if (val.k === "int") {
+      acc.nonNull += 1;
+      acc.hasInt = true;
+      acc.nums.push(val.v);
+      recordUniqueToken(acc, "i:" + String(val.v));
+    } else if (val.k === "float") {
+      acc.nonNull += 1;
+      acc.hasFloat = true;
+      if (Number.isFinite(val.v)) acc.nums.push(val.v);
+      recordUniqueToken(acc, "f:" + String(val.v));
+    } else if (val.k === "str") {
+      acc.nonNull += 1;
+      acc.hasStr = true;
+      recordUniqueToken(acc, "s:" + val.v);
+    } else if (val.k === "arr") {
+      acc.nonNull += 1;
+      acc.hasArray = true;
+      recordUniqueToken(acc, "a:" + compactSortedJson(val));
+    } else if (val.k === "obj") {
+      acc.nonNull += 1;
+      acc.hasObject = true;
+      recordUniqueToken(acc, "o:" + compactSortedJson(val));
+    }
+  }
+
+  function kahanSum(nums) {
+    let sum = 0.0;
+    let comp = 0.0;
+    for (let i = 0; i < nums.length; i++) {
+      const y = nums[i] - comp;
+      const t = sum + y;
+      comp = t - sum - y;
+      sum = t;
+    }
+    return sum;
+  }
+
+  function finishColumnAccumulator(acc) {
+    const nonNumericKinds =
+      (acc.hasBool ? 1 : 0) +
+      (acc.hasStr ? 1 : 0) +
+      (acc.hasArray ? 1 : 0) +
+      (acc.hasObject ? 1 : 0);
+    const hasNumeric = acc.hasInt || acc.hasFloat;
+
+    let inferredType;
+    if (acc.nonNull === 0) {
+      inferredType = "null";
+    } else if (nonNumericKinds === 0 && hasNumeric) {
+      inferredType = acc.hasFloat ? "float" : "int";
+    } else if (nonNumericKinds === 1 && !hasNumeric) {
+      if (acc.hasBool) inferredType = "bool";
+      else if (acc.hasStr) inferredType = "string";
+      else if (acc.hasArray) inferredType = "array";
+      else inferredType = "object";
+    } else {
+      inferredType = "mixed";
+    }
+
+    let numeric = null;
+    if ((inferredType === "int" || inferredType === "float") && acc.nums.length > 0) {
+      const sorted = acc.nums.slice().sort(function (a, b) {
+        return a - b;
+      });
+      const n = sorted.length;
+      const min = sorted[0];
+      const max = sorted[n - 1];
+      const mean = kahanSum(sorted) / n;
+      const median =
+        n % 2 === 1 ? sorted[(n - 1) / 2] : (sorted[n / 2 - 1] + sorted[n / 2]) / 2.0;
+      numeric = {
+        min: min,
+        max: max,
+        mean: mean,
+        median: median,
+      };
+    }
+
+    return {
+      name: acc.name,
+      type: inferredType,
+      nonNull: acc.nonNull,
+      nullCount: acc.nullCount,
+      uniqueCount: acc.uniqueSet.size,
+      uniqueCapped: acc.uniqueCapped,
+      numeric: numeric,
+    };
+  }
+
+  function computeMaxDepth(val) {
+    if (val.k === "arr") {
+      let best = 0;
+      for (let i = 0; i < val.v.length; i++) {
+        const d = computeMaxDepth(val.v[i]);
+        if (d > best) best = d;
+      }
+      return 1 + best;
+    }
+    if (val.k === "obj") {
+      let best = 0;
+      for (let i = 0; i < val.v.length; i++) {
+        const d = computeMaxDepth(val.v[i][1]);
+        if (d > best) best = d;
+      }
+      return 1 + best;
+    }
+    return 0;
+  }
+
+  function computeStats(input, from, opts) {
+    const o = opts || {};
+    const fmt = String(from || "json").toLowerCase();
+    const filename = o.filename || "input." + fmt;
+    const rawStr = String(input == null ? "" : input);
+    const bytes = utf8ByteLength(rawStr);
+    const root = parseData(rawStr, fmt);
+    const maxDepth = computeMaxDepth(root);
+    const inferDelimited = fmt === "csv" || fmt === "tsv";
+
+    let rootKind;
+    let recordCount = null;
+    let keyCount = null;
+    let columns = [];
+
+    if (root.k === "arr") {
+      rootKind = "array";
+      recordCount = root.v.length;
+      let hasObj = false;
+      let allObjOrNull = true;
+      for (let i = 0; i < root.v.length; i++) {
+        if (root.v[i].k === "obj") hasObj = true;
+        else if (root.v[i].k !== "null") allObjOrNull = false;
+      }
+
+      if (hasObj && allObjOrNull) {
+        const accs = [];
+        const colIdx = new Map();
+        for (let rowI = 0; rowI < root.v.length; rowI++) {
+          const item = root.v[rowI];
+          if (item.k === "obj") {
+            const seenInRow = new Array(accs.length).fill(false);
+            for (let e = 0; e < item.v.length; e++) {
+              const k = item.v[e][0];
+              const v = item.v[e][1];
+              let idx;
+              if (colIdx.has(k)) {
+                idx = colIdx.get(k);
+              } else {
+                idx = accs.length;
+                colIdx.set(k, idx);
+                const acc = createColumnAccumulator(k);
+                acc.nullCount = rowI;
+                accs.push(acc);
+                seenInRow.push(false);
+              }
+              if (!seenInRow[idx]) {
+                seenInRow[idx] = true;
+                observeColumnValue(accs[idx], v, inferDelimited);
+              }
+            }
+            for (let idx = 0; idx < seenInRow.length; idx++) {
+              if (!seenInRow[idx]) accs[idx].nullCount += 1;
+            }
+          } else {
+            for (let idx = 0; idx < accs.length; idx++) accs[idx].nullCount += 1;
+          }
+        }
+        columns = accs.map(finishColumnAccumulator);
+        keyCount = columns.length;
+      } else if (root.v.length === 0) {
+        keyCount = 0;
+      } else {
+        const acc = createColumnAccumulator("$");
+        for (let i = 0; i < root.v.length; i++) {
+          observeColumnValue(acc, root.v[i], inferDelimited);
+        }
+        columns = [finishColumnAccumulator(acc)];
+        keyCount = 1;
+      }
+    } else if (root.k === "obj") {
+      rootKind = "object";
+      keyCount = root.v.length;
+      for (let i = 0; i < root.v.length; i++) {
+        const acc = createColumnAccumulator(root.v[i][0]);
+        observeColumnValue(acc, root.v[i][1], false);
+        columns.push(finishColumnAccumulator(acc));
+      }
+    } else {
+      rootKind = "scalar";
+      keyCount = 0;
+      const acc = createColumnAccumulator("$");
+      observeColumnValue(acc, root, false);
+      columns = [finishColumnAccumulator(acc)];
+    }
+
+    const typeDistribution = {};
+    for (let i = 0; i < columns.length; i++) {
+      const t = columns[i].type;
+      typeDistribution[t] = (typeDistribution[t] || 0) + 1;
+    }
+
+    return {
+      ok: true,
+      path: filename,
+      format: fmt,
+      bytes: bytes,
+      rootKind: rootKind,
+      recordCount: recordCount,
+      keyCount: keyCount,
+      maxDepth: maxDepth,
+      columns: columns,
+      typeDistribution: typeDistribution,
+    };
+  }
+
+  function formatHumanNum(v) {
+    if (v === null || v === undefined || !Number.isFinite(v)) return "n/a";
+    const clean = v === 0 ? 0 : v;
+    if (Math.floor(clean) === clean && Math.abs(clean) < 1e15) {
+      return String(clean);
+    }
+    return clean.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+  }
+
+  function formatBytesHuman(bytes) {
+    if (bytes < 1024) return bytes + " B";
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KiB";
+    return (bytes / (1024 * 1024)).toFixed(2) + " MiB";
+  }
+
+  function formatStatsText(stats) {
+    const lines = [];
+    lines.push("file:       " + stats.path + " (" + formatBytesHuman(stats.bytes) + ")");
+    const summaryParts = [stats.rootKind];
+    if (stats.recordCount !== null) {
+      summaryParts.push(stats.recordCount + (stats.recordCount === 1 ? " record" : " records"));
+    }
+    if (stats.keyCount !== null) {
+      const noun =
+        stats.rootKind === "array"
+          ? stats.keyCount === 1
+            ? "column"
+            : "columns"
+          : stats.keyCount === 1
+            ? "key"
+            : "keys";
+      summaryParts.push(stats.keyCount + " " + noun);
+    }
+    summaryParts.push("max depth " + stats.maxDepth);
+    lines.push("format:     " + stats.format + " (" + summaryParts.join(", ") + ")");
+
+    if (stats.columns.length === 0) return lines.join("\n") + "\n";
+
+    let nameW = 4;
+    for (let i = 0; i < stats.columns.length; i++) {
+      if (stats.columns[i].name.length > nameW) nameW = stats.columns[i].name.length;
+    }
+    if (nameW > 32) nameW = 32;
+
+    lines.push(stats.rootKind === "array" ? "columns:" : "fields:");
+    lines.push(
+      "  " +
+        "name".padEnd(nameW) +
+        "  " +
+        "type".padEnd(7) +
+        "  " +
+        "non-null".padStart(8) +
+        "  " +
+        "null".padStart(6) +
+        "  " +
+        "unique".padStart(8) +
+        "  stats"
+    );
+    for (let i = 0; i < stats.columns.length; i++) {
+      const c = stats.columns[i];
+      const uniq = c.uniqueCapped ? c.uniqueCount + "+" : String(c.uniqueCount);
+      const statStr = c.numeric
+        ? "min=" +
+          formatHumanNum(c.numeric.min) +
+          " max=" +
+          formatHumanNum(c.numeric.max) +
+          " mean=" +
+          formatHumanNum(c.numeric.mean) +
+          " median=" +
+          formatHumanNum(c.numeric.median)
+        : "-";
+      lines.push(
+        "  " +
+          c.name.padEnd(nameW) +
+          "  " +
+          c.type.padEnd(7) +
+          "  " +
+          String(c.nonNull).padStart(8) +
+          "  " +
+          String(c.nullCount).padStart(6) +
+          "  " +
+          uniq.padStart(8) +
+          "  " +
+          statStr
+      );
+    }
+    return lines.join("\n") + "\n";
+  }
+
+  function formatStatsJson(stats) {
+    const obj = {
+      status: "ok",
+      path: stats.path,
+      format: stats.format,
+      bytes: stats.bytes,
+      root_kind: stats.rootKind,
+      record_count: stats.recordCount,
+      key_count: stats.keyCount,
+      max_depth: stats.maxDepth,
+      columns: stats.columns.map(function (c) {
+        return {
+          name: c.name,
+          type: c.type,
+          non_null: c.nonNull,
+          null_count: c.nullCount,
+          unique_count: c.uniqueCount,
+          unique_capped: c.uniqueCapped,
+          min: c.numeric ? c.numeric.min : null,
+          max: c.numeric ? c.numeric.max : null,
+          mean: c.numeric ? c.numeric.mean : null,
+          median: c.numeric ? c.numeric.median : null,
+        };
+      }),
+    };
+    return JSON.stringify(obj, null, 2) + "\n";
+  }
+
+  function buildStatsCliCommand(from, filename, viewFormat) {
+    const f = String(from || "json").toLowerCase();
+    const fileArg = filename || "input." + f;
+    const parts = ["convto", "stats", fileArg];
+    if (viewFormat === "json") parts.push("--json");
     return parts.join(" ");
   }
 
@@ -2882,6 +5450,10 @@
     };
   }
 
+  function diffData(leftInput, leftFmt, rightInput, rightFmt, opts) {
+    return runDiff(leftInput, leftFmt, rightInput, rightFmt, opts);
+  }
+
   function buildDiffCliCommand(leftFmt, rightFmt, leftFile, rightFile, diffFormat) {
     const lf = leftFile || "base." + String(leftFmt || "toml").toLowerCase();
     const rf = rightFile || "candidate." + String(rightFmt || "yaml").toLowerCase();
@@ -2901,6 +5473,8 @@
     if (fmt === "yaml") return parseYaml(input);
     if (fmt === "toml") return parseToml(input);
     if (fmt === "ini") return parseIni(input);
+    if (fmt === "env") return parseEnv(input);
+    if (fmt === "xml") return parseXml(input);
     if (fmt === "csv") return parseDelimited(input, ",");
     if (fmt === "tsv") return parseDelimited(input, "\t");
     throw new Error("Unsupported input format: " + from);
@@ -2915,6 +5489,8 @@
     if (fmt === "yaml") return emitYaml(target, opts);
     if (fmt === "toml") return emitToml(target, opts);
     if (fmt === "ini") return emitIni(target, opts);
+    if (fmt === "env") return emitEnv(target, opts);
+    if (fmt === "xml") return emitXml(target, opts);
     if (fmt === "csv") return emitDelimited(target, ",", opts);
     if (fmt === "tsv") return emitDelimited(target, "\t", opts);
     throw new Error("Unsupported output format: " + to);
@@ -2998,7 +5574,7 @@
     if (opts.sortKeys) parts.push("--sort-keys");
     if (opts.compact) {
       parts.push("--compact");
-    } else if (t === "json" || t === "yaml") {
+    } else if (t === "json" || t === "yaml" || t === "xml") {
       parts.push("--indent", String(opts.indent));
     }
     return parts.join(" ");
@@ -3021,15 +5597,90 @@
   }
 
   // =========================================================================
-  // Browser DOM wiring (CSP-clean, accessible tabs + Convert / Query / Diff)
+  // Browser DOM wiring (CSP-clean, accessible 3 tabs + sub-views, zero innerHTML)
   // =========================================================================
+
+  function renderStatsTableInto(container, stats) {
+    container.textContent = "";
+    if (!stats || !stats.columns || stats.columns.length === 0) {
+      const emptyMsg = document.createElement("p");
+      emptyMsg.className = "sim-hint";
+      emptyMsg.textContent = "No columns or fields found in this dataset.";
+      container.appendChild(emptyMsg);
+      return;
+    }
+
+    const table = document.createElement("table");
+    table.className = "data-table convto-stats-table";
+
+    const thead = document.createElement("thead");
+    const headRow = document.createElement("tr");
+    const headers = [
+      { label: "Name", num: false },
+      { label: "Type", num: false },
+      { label: "Non-null", num: true },
+      { label: "Null", num: true },
+      { label: "Unique", num: true },
+      { label: "Min", num: true },
+      { label: "Max", num: true },
+      { label: "Mean", num: true },
+      { label: "Median", num: true },
+    ];
+    headers.forEach(function (h) {
+      const th = document.createElement("th");
+      th.setAttribute("scope", "col");
+      if (h.num) th.className = "num-cell";
+      th.textContent = h.label;
+      headRow.appendChild(th);
+    });
+    thead.appendChild(headRow);
+    table.appendChild(thead);
+
+    const tbody = document.createElement("tbody");
+    stats.columns.forEach(function (col) {
+      const tr = document.createElement("tr");
+      const vals = [
+        { text: col.name, num: false },
+        { text: col.type, num: false },
+        { text: String(col.nonNull), num: true },
+        { text: String(col.nullCount), num: true },
+        { text: col.uniqueCapped ? col.uniqueCount + "+" : String(col.uniqueCount), num: true },
+        { text: col.numeric ? formatHumanNum(col.numeric.min) : "-", num: true },
+        { text: col.numeric ? formatHumanNum(col.numeric.max) : "-", num: true },
+        { text: col.numeric ? formatHumanNum(col.numeric.mean) : "-", num: true },
+        { text: col.numeric ? formatHumanNum(col.numeric.median) : "-", num: true },
+      ];
+      vals.forEach(function (cell) {
+        const td = document.createElement("td");
+        if (cell.num) td.className = "num-cell";
+        td.textContent = cell.text;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    table.appendChild(tbody);
+    container.appendChild(table);
+  }
+
+  function formatTypeDistribution(dist) {
+    const keys = Object.keys(dist || {});
+    if (keys.length === 0) return "none";
+    keys.sort(function (a, b) {
+      return dist[b] - dist[a] || compareLex(a, b);
+    });
+    return keys
+      .map(function (k) {
+        return dist[k] + " " + k;
+      })
+      .join(", ");
+  }
 
   if (typeof document !== "undefined") {
     document.addEventListener("DOMContentLoaded", function () {
       const root = document.getElementById("convto-sim");
       if (!root) return;
 
-      // Mode tabs (Convert / Query / Semantic Diff)
+      // Top-level 3 tabs (Convert & Probe / Query Pipeline / Data Stats & Diff)
       const tabConvert = document.getElementById("cv-tab-convert");
       const tabQuery = document.getElementById("cv-tab-query");
       const tabDiff = document.getElementById("cv-tab-diff");
@@ -3075,7 +5726,26 @@
         });
       });
 
-      // ----- Convert Mode -----
+      // ----- Tab 1 Sub-tabs (Convert 9 formats vs Header Probe) -----
+      const cSubtabsEl = document.getElementById("cv-c-subtabs");
+      const convertViewEl = document.getElementById("cv-convert-view");
+      const probeViewEl = document.getElementById("cv-probe-view");
+
+      if (cSubtabsEl && convertViewEl && probeViewEl) {
+        cSubtabsEl.querySelectorAll("[data-cv-convert-sub]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const sub = btn.getAttribute("data-cv-convert-sub");
+            const showProbe = sub === "probe";
+            convertViewEl.hidden = showProbe;
+            probeViewEl.hidden = !showProbe;
+            cSubtabsEl.querySelectorAll("[data-cv-convert-sub]").forEach(function (other) {
+              other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+            });
+          });
+        });
+      }
+
+      // ----- Tab 1A: Convert Mode (9 formats) -----
       const presetsEl = document.getElementById("cv-presets");
       const fromEl = document.getElementById("cv-from");
       const toEl = document.getElementById("cv-to");
@@ -3099,7 +5769,7 @@
           const isCompact = Boolean(compactEl && compactEl.checked);
           const toFmt = toEl.value;
           if (indentEl) {
-            indentEl.disabled = isCompact || (toFmt !== "json" && toFmt !== "yaml");
+            indentEl.disabled = isCompact || (toFmt !== "json" && toFmt !== "yaml" && toFmt !== "xml");
           }
         }
 
@@ -3218,11 +5888,98 @@
         }
       }
 
-      // ----- Query Mode -----
+      // ----- Tab 1B: Binary Magic Header Probe (convto info) -----
+      const pPresetsEl = document.getElementById("cv-p-presets");
+      const pHexEl = document.getElementById("cv-p-hex");
+      const pOutputCodeEl = document.getElementById("cv-p-output-code");
+      const pStatusEl = document.getElementById("cv-p-status");
+      const pSummaryEl = document.getElementById("cv-p-summary");
+      const pCliCmdEl = document.getElementById("cv-p-cli-cmd");
+      const pCopyBtn = document.getElementById("cv-p-copy-btn");
+      const pCopyFeedbackEl = document.getElementById("cv-p-copy-feedback");
+
+      if (pPresetsEl && pHexEl && pOutputCodeEl) {
+        let pFilename = PROBE_PRESETS[0].filename;
+        let pLastOutput = "";
+
+        function clearPPresetPressed() {
+          pPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+          });
+        }
+
+        function runProbeUi() {
+          if (pCliCmdEl) pCliCmdEl.textContent = buildProbeCliCommand(pFilename);
+          try {
+            const res = probeMagicHex(pHexEl.value, pFilename);
+            pLastOutput = res.output;
+            pOutputCodeEl.textContent = res.output;
+            if (pStatusEl) {
+              pStatusEl.textContent = res.format + " (" + res.bytesLength + " B probed)";
+              pStatusEl.className = res.ok ? "policy-ok" : "policy-bad";
+            }
+            if (pSummaryEl) pSummaryEl.textContent = res.summary;
+            if (pCopyBtn) pCopyBtn.disabled = false;
+          } catch (err) {
+            pLastOutput = "";
+            const msg = err && err.message ? err.message : String(err);
+            pOutputCodeEl.textContent = "Error: " + msg;
+            if (pStatusEl) {
+              pStatusEl.textContent = "Hex parse error: " + msg;
+              pStatusEl.className = "policy-bad";
+            }
+            if (pSummaryEl) pSummaryEl.textContent = "Enter valid hex bytes (2 hex digits per byte)";
+            if (pCopyBtn) pCopyBtn.disabled = true;
+          }
+        }
+
+        function applyPPreset(preset, clickedBtn) {
+          pFilename = preset.filename;
+          pHexEl.value = preset.hex;
+          pPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
+          });
+          if (pCopyFeedbackEl) pCopyFeedbackEl.textContent = "";
+          runProbeUi();
+        }
+
+        PROBE_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            applyPPreset(preset, btn);
+          });
+          pPresetsEl.appendChild(btn);
+          if (idx === 0) applyPPreset(preset, btn);
+        });
+
+        pHexEl.addEventListener("input", function () {
+          pFilename = "sample.bin";
+          clearPPresetPressed();
+          runProbeUi();
+        });
+
+        if (pCopyBtn) {
+          pCopyBtn.addEventListener("click", function () {
+            copyTextToClipboard(pLastOutput, pCopyFeedbackEl);
+          });
+        }
+      }
+
+      // ----- Tab 2: Query Pipeline Mode -----
       const qPresetsEl = document.getElementById("cv-q-presets");
       const qFromEl = document.getElementById("cv-q-from");
       const qExprEl = document.getElementById("cv-q-expr");
       const qRawEl = document.getElementById("cv-q-raw");
+      const qWhereEl = document.getElementById("cv-q-where");
+      const qSelectEl = document.getElementById("cv-q-select");
+      const qSortByEl = document.getElementById("cv-q-sort-by");
+      const qDescEl = document.getElementById("cv-q-desc");
+      const qLimitEl = document.getElementById("cv-q-limit");
+      const qCountEl = document.getElementById("cv-q-count");
       const qInputEl = document.getElementById("cv-q-input");
       const qOutputCodeEl = document.getElementById("cv-q-output-code");
       const qStatusEl = document.getElementById("cv-q-status");
@@ -3244,12 +6001,25 @@
         function runQueryUi() {
           const from = qFromEl.value;
           const expr = qExprEl.value;
-          const rawMode = Boolean(qRawEl && qRawEl.checked);
+          const sortByVal = qSortByEl ? qSortByEl.value.trim() : "";
+          if (qDescEl) {
+            qDescEl.disabled = !sortByVal;
+          }
+          const qOpts = {
+            raw: Boolean(qRawEl && qRawEl.checked),
+            where: qWhereEl ? qWhereEl.value : "",
+            select: qSelectEl ? qSelectEl.value : "",
+            sortBy: sortByVal,
+            desc: Boolean(sortByVal && qDescEl && qDescEl.checked),
+            limit: qLimitEl ? qLimitEl.value : "",
+            count: Boolean(qCountEl && qCountEl.checked),
+            indent: 2,
+          };
           if (qCliCmdEl) {
-            qCliCmdEl.textContent = buildQueryCliCommand(expr, from, rawMode, qFilename);
+            qCliCmdEl.textContent = buildQueryCliCommand(expr, from, qOpts, qFilename);
           }
           try {
-            const res = runQuery(qInputEl.value, from, expr, { raw: rawMode, indent: 2 });
+            const res = queryData(qInputEl.value, from, expr, qOpts);
             qLastOutput = res.output;
             qOutputCodeEl.textContent = res.output;
             if (qStatusEl) {
@@ -3261,7 +6031,7 @@
               qMetaEl.textContent =
                 (FORMAT_LABELS[from] || from.toUpperCase()) +
                 " -> " +
-                (rawMode ? "raw" : "JSON") +
+                (qOpts.raw ? "raw" : "JSON") +
                 " (" +
                 utf8ByteLength(res.output) +
                 " B)";
@@ -3276,7 +6046,7 @@
               qStatusEl.className = "policy-bad";
             }
             if (qMetaEl) {
-              qMetaEl.textContent = "Check path syntax or input format";
+              qMetaEl.textContent = "Check path, --where filter, or input syntax";
             }
             if (qCopyBtn) qCopyBtn.disabled = true;
           }
@@ -3287,6 +6057,12 @@
           qFromEl.value = preset.from;
           qExprEl.value = preset.expr;
           if (qRawEl) qRawEl.checked = Boolean(preset.raw);
+          if (qWhereEl) qWhereEl.value = preset.where || "";
+          if (qSelectEl) qSelectEl.value = preset.select || "";
+          if (qSortByEl) qSortByEl.value = preset.sortBy || "";
+          if (qDescEl) qDescEl.checked = Boolean(preset.desc);
+          if (qLimitEl) qLimitEl.value = preset.limit || "";
+          if (qCountEl) qCountEl.checked = Boolean(preset.count);
           qInputEl.value = preset.input;
           qPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
             btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
@@ -3313,20 +6089,22 @@
           clearQPresetPressed();
           runQueryUi();
         });
-        qExprEl.addEventListener("input", function () {
-          clearQPresetPressed();
-          runQueryUi();
-        });
-        qInputEl.addEventListener("input", function () {
-          clearQPresetPressed();
-          runQueryUi();
-        });
-        if (qRawEl) {
-          qRawEl.addEventListener("change", function () {
-            clearQPresetPressed();
-            runQueryUi();
+        [qExprEl, qWhereEl, qSelectEl, qSortByEl, qLimitEl, qInputEl]
+          .filter(Boolean)
+          .forEach(function (el) {
+            el.addEventListener("input", function () {
+              clearQPresetPressed();
+              runQueryUi();
+            });
           });
-        }
+        [qRawEl, qDescEl, qCountEl]
+          .filter(Boolean)
+          .forEach(function (el) {
+            el.addEventListener("change", function () {
+              clearQPresetPressed();
+              runQueryUi();
+            });
+          });
         if (qCopyBtn) {
           qCopyBtn.addEventListener("click", function () {
             copyTextToClipboard(qLastOutput, qCopyFeedbackEl);
@@ -3334,7 +6112,156 @@
         }
       }
 
-      // ----- Semantic Diff Mode -----
+      // ----- Tab 3 Sub-tabs (Data Stats vs Semantic Diff) -----
+      const t3SubtabsEl = document.getElementById("cv-t3-subtabs");
+      const statsViewEl = document.getElementById("cv-stats-view");
+      const diffViewEl = document.getElementById("cv-diff-view");
+
+      if (t3SubtabsEl && statsViewEl && diffViewEl) {
+        t3SubtabsEl.querySelectorAll("[data-cv-t3-sub]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            const sub = btn.getAttribute("data-cv-t3-sub");
+            const showDiff = sub === "diff";
+            statsViewEl.hidden = showDiff;
+            diffViewEl.hidden = !showDiff;
+            t3SubtabsEl.querySelectorAll("[data-cv-t3-sub]").forEach(function (other) {
+              other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+            });
+          });
+        });
+      }
+
+      // ----- Tab 3A: Data Stats Mode (convto stats) -----
+      const sPresetsEl = document.getElementById("cv-s-presets");
+      const sFromEl = document.getElementById("cv-s-from");
+      const sInputEl = document.getElementById("cv-s-input");
+      const sFormatGroupEl = document.getElementById("cv-s-format-group");
+      const sTableWrapEl = document.getElementById("cv-s-table-wrap");
+      const sOutputEl = document.getElementById("cv-s-output");
+      const sOutputCodeEl = document.getElementById("cv-s-output-code");
+      const sStatusEl = document.getElementById("cv-s-status");
+      const sTypesEl = document.getElementById("cv-s-types");
+      const sCliCmdEl = document.getElementById("cv-s-cli-cmd");
+      const sCopyBtn = document.getElementById("cv-s-copy-btn");
+      const sCopyFeedbackEl = document.getElementById("cv-s-copy-feedback");
+
+      if (sPresetsEl && sFromEl && sInputEl && sTableWrapEl && sOutputEl && sOutputCodeEl) {
+        let sFilename = STATS_PRESETS[0].filename;
+        let sViewFmt = "table";
+        let sLastOutput = "";
+
+        function clearSPresetPressed() {
+          sPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", "false");
+          });
+        }
+
+        function runStatsUi() {
+          const from = sFromEl.value;
+          if (sCliCmdEl) {
+            sCliCmdEl.textContent = buildStatsCliCommand(from, sFilename, sViewFmt);
+          }
+          try {
+            const st = computeStats(sInputEl.value, from, { filename: sFilename });
+            const textOut = formatStatsText(st);
+            const jsonOut = formatStatsJson(st);
+            sLastOutput = sViewFmt === "json" ? jsonOut : textOut;
+
+            if (sViewFmt === "table") {
+              renderStatsTableInto(sTableWrapEl, st);
+              sTableWrapEl.hidden = false;
+              sOutputEl.hidden = true;
+            } else {
+              sTableWrapEl.hidden = true;
+              sOutputEl.hidden = false;
+              sOutputCodeEl.textContent = sViewFmt === "json" ? jsonOut : textOut;
+            }
+
+            if (sStatusEl) {
+              const parts = [st.rootKind];
+              if (st.recordCount !== null) parts.push(st.recordCount + " records");
+              if (st.keyCount !== null) {
+                parts.push(st.keyCount + (st.rootKind === "array" ? " columns" : " keys"));
+              }
+              parts.push("max depth " + st.maxDepth);
+              sStatusEl.textContent = parts.join(" | ");
+              sStatusEl.className = "policy-ok";
+            }
+            if (sTypesEl) {
+              sTypesEl.textContent = formatTypeDistribution(st.typeDistribution);
+            }
+            if (sCopyBtn) sCopyBtn.disabled = false;
+          } catch (err) {
+            sLastOutput = "";
+            const msg = err && err.message ? err.message : String(err);
+            sTableWrapEl.hidden = true;
+            sOutputEl.hidden = false;
+            sOutputCodeEl.textContent = "Error: " + msg;
+            if (sStatusEl) {
+              sStatusEl.textContent = "Parse error: " + msg;
+              sStatusEl.className = "policy-bad";
+            }
+            if (sTypesEl) sTypesEl.textContent = "Fix input syntax or format";
+            if (sCopyBtn) sCopyBtn.disabled = true;
+          }
+        }
+
+        function applySPreset(preset, clickedBtn) {
+          sFilename = preset.filename;
+          sFromEl.value = preset.from;
+          sInputEl.value = preset.input;
+          sPresetsEl.querySelectorAll(".preset-btn").forEach(function (btn) {
+            btn.setAttribute("aria-pressed", btn === clickedBtn ? "true" : "false");
+          });
+          if (sCopyFeedbackEl) sCopyFeedbackEl.textContent = "";
+          runStatsUi();
+        }
+
+        STATS_PRESETS.forEach(function (preset, idx) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "preset-btn";
+          btn.textContent = preset.label;
+          btn.setAttribute("aria-pressed", idx === 0 ? "true" : "false");
+          btn.addEventListener("click", function () {
+            applySPreset(preset, btn);
+          });
+          sPresetsEl.appendChild(btn);
+          if (idx === 0) applySPreset(preset, btn);
+        });
+
+        sFromEl.addEventListener("change", function () {
+          sFilename = "input." + sFromEl.value;
+          clearSPresetPressed();
+          runStatsUi();
+        });
+        sInputEl.addEventListener("input", function () {
+          clearSPresetPressed();
+          runStatsUi();
+        });
+
+        if (sFormatGroupEl) {
+          sFormatGroupEl.querySelectorAll("[data-cv-stats-format]").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+              const fmt = btn.getAttribute("data-cv-stats-format");
+              if (fmt !== "table" && fmt !== "text" && fmt !== "json") return;
+              sViewFmt = fmt;
+              sFormatGroupEl.querySelectorAll("[data-cv-stats-format]").forEach(function (other) {
+                other.setAttribute("aria-pressed", other === btn ? "true" : "false");
+              });
+              runStatsUi();
+            });
+          });
+        }
+
+        if (sCopyBtn) {
+          sCopyBtn.addEventListener("click", function () {
+            copyTextToClipboard(sLastOutput, sCopyFeedbackEl);
+          });
+        }
+      }
+
+      // ----- Tab 3B: Semantic Diff Mode (convto diff) -----
       const dPresetsEl = document.getElementById("cv-d-presets");
       const dLeftFmtEl = document.getElementById("cv-d-left-fmt");
       const dRightFmtEl = document.getElementById("cv-d-right-fmt");
@@ -3367,7 +6294,7 @@
             dCliCmdEl.textContent = buildDiffCliCommand(lf, rf, dLeftFile, dRightFile, dOutFormat);
           }
           try {
-            const res = runDiff(dLeftInputEl.value, lf, dRightInputEl.value, rf, {
+            const res = diffData(dLeftInputEl.value, lf, dRightInputEl.value, rf, {
               leftFile: dLeftFile,
               rightFile: dRightFile,
               format: dOutFormat,
@@ -3492,25 +6419,47 @@
       FORMATS: FORMATS,
       FORMAT_LABELS: FORMAT_LABELS,
       PRESETS: PRESETS,
+      PROBE_PRESETS: PROBE_PRESETS,
       QUERY_PRESETS: QUERY_PRESETS,
+      STATS_PRESETS: STATS_PRESETS,
       DIFF_PRESETS: DIFF_PRESETS,
       parseJson: parseJson,
       parseJsonl: parseJsonl,
       parseYaml: parseYaml,
       parseToml: parseToml,
       parseIni: parseIni,
+      parseEnv: parseEnv,
+      emitEnv: emitEnv,
+      parseXml: parseXml,
+      emitXml: emitXml,
       parseDelimited: parseDelimited,
       parseData: parseData,
       emitData: emitData,
       convertData: convertData,
+      parseHexBytes: parseHexBytes,
+      probeHeaderBytes: probeHeaderBytes,
+      probeMagicHex: probeMagicHex,
+      buildProbeCliCommand: buildProbeCliCommand,
       parseQueryPath: parseQueryPath,
       evalQuery: evalQuery,
       formatQueryValue: formatQueryValue,
+      parseWhereClause: parseWhereClause,
+      parseWhereClauses: parseWhereClauses,
+      parseSelectFields: parseSelectFields,
+      applyQueryOptions: applyQueryOptions,
+      queryData: queryData,
       runQuery: runQuery,
       buildQueryCliCommand: buildQueryCliCommand,
+      kahanSum: kahanSum,
+      inferCsvCellType: inferCsvCellType,
+      computeStats: computeStats,
+      formatStatsText: formatStatsText,
+      formatStatsJson: formatStatsJson,
+      buildStatsCliCommand: buildStatsCliCommand,
       diffValues: diffValues,
       formatDiffText: formatDiffText,
       formatDiffJson: formatDiffJson,
+      diffData: diffData,
       runDiff: runDiff,
       buildDiffCliCommand: buildDiffCliCommand,
       computeDelta: computeDelta,

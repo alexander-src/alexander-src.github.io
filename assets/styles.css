@@ -855,6 +855,75 @@ code {
   align-items: end;
 }
 
+.convto-pipeline-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.15fr) minmax(0, 0.9fr) minmax(0, 0.55fr);
+  gap: 10px 12px;
+  align-items: end;
+  margin-top: 10px;
+}
+
+.convto-subtabs {
+  margin-bottom: 10px;
+}
+
+.convto-subtabs .preset-btn {
+  font-size: 0.8rem;
+}
+
+.convto-subpanel[hidden] {
+  display: none;
+}
+
+.convto-stats-row {
+  display: grid;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.convto-stats-table-wrap {
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background-color: var(--bg);
+  max-height: 290px;
+  overflow: auto;
+}
+
+.convto-stats-table-wrap[hidden] {
+  display: none;
+}
+
+.convto-stats-table {
+  font-size: 0.79rem;
+  font-family: var(--font-mono);
+}
+
+.convto-stats-table th,
+.convto-stats-table td {
+  padding: 6px 8px;
+  white-space: nowrap;
+}
+
+.convto-stats-table th {
+  position: sticky;
+  top: 0;
+  background-color: var(--surface);
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+}
+
+.convto-stats-table td.num-cell,
+.convto-stats-table th.num-cell {
+  text-align: right;
+}
+
+.convto-probe-hex {
+  min-height: 120px;
+  max-height: 220px;
+}
+
 .convto-raw-cell {
   display: flex;
   align-items: center;
@@ -1342,7 +1411,8 @@ code {
 }
 
 @media (max-width: 720px) {
-  .convto-panes {
+  .convto-panes,
+  .convto-pipeline-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -1361,7 +1431,8 @@ code {
   .oa-controls,
   .oa-guard-grid,
   .convto-format-row,
-  .convto-query-row {
+  .convto-query-row,
+  .convto-stats-row {
     grid-template-columns: 1fr;
   }
 
