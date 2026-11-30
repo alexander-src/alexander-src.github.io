@@ -188,7 +188,8 @@
           <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
           <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">v0.7.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
-          <a href="case-studies/isa-audit.html">Read the engineering write-up</a>
+          <a href="case-studies/multi-os-multi-arch-isa-audit.html">3-OS / 3-arch architecture</a>
+          <a href="case-studies/isa-audit.html">Original ELF write-up</a>
         </div>
 
         <div class="decoder-box" role="region" aria-label="Interactive x86-64 and AArch64 instruction decoder">
@@ -250,6 +251,15 @@
           <a class="note-date" href="feed.xml">Atom feed</a>
         </div>
         <ul class="item-list">
+          <li>
+            <div class="note-row">
+              <h3><a href="case-studies/multi-os-multi-arch-isa-audit.html">Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures</a></h3>
+              <span class="note-date">Nov 2026</span>
+            </div>
+            <p>
+              Scaling <code>isa-audit</code> across ELF64, Mach-O/Universal Fat (with Java <code>0xCAFEBABE</code> disambiguation), and Windows PE32+ plus x86-64, AArch64, and variable-length RISC-V 64 (73 features, 19 profiles, 154 LLVM 23 vectors, 193,200 fuzz cases), plus two bugs caught by fuzzing and Windows CI.
+            </p>
+          </li>
           <li>
             <div class="note-row">
               <h3><a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa on three zero-dependency Rust tools</a></h3>

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fcfcfb">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures, Alexander (alexander-src)</title>
+  <meta name="description" content="How isa-audit scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, and Windows PE32+ binaries plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 193,200 fuzz cases).">
+  <link rel="canonical" href="https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html">
+  <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
+  <meta property="og:title" content="Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures">
+  <meta property="og:description" content="How isa-audit scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, and Windows PE32+ binaries plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 193,200 fuzz cases).">
+  <meta property="og:type" content="article">
+  <meta property="og:url" content="https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures",
+    "description": "How isa-audit scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, and Windows PE32+ binaries plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 193,200 fuzz cases).",
+    "url": "https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html",
+    "mainEntityOfPage": "https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html",
+    "datePublished": "2026-11-30",
+    "dateModified": "2026-11-30",
+    "author": {
+      "@type": "Person",
+      "name": "Alexander",
+      "alternateName": "alexander-src",
+      "url": "https://alexander-src.github.io/"
+    }
+  }
+  </script>
+  <link rel="icon" type="image/svg+xml" href="../assets/favicon.svg">
+  <link rel="manifest" href="/site.webmanifest">
+  <script src="../assets/theme-init.js?v=4"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
+  <link rel="stylesheet" href="../assets/styles.css?v=13">
+  <script src="../assets/profile.js?v=4" defer></script>
+  <script src="../assets/main.js?v=4" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <div class="page">
+    <header class="site-header">
+      <div class="header-row">
+        <a class="site-name" href="../index.html" data-profile-name>Alexander</a>
+        <nav class="site-nav" aria-label="Primary">
+          <a href="../index.html">Home</a>
+          <a href="../cv.html">CV</a>
+          <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <button id="theme-toggle" class="theme-btn" type="button" aria-pressed="false">Dark</button>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main" class="article">
+      <h1>Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures</h1>
+      <p class="article-meta">
+        November 2026 &middot; Architecture write-up for <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a> (Linux ELF64, macOS Mach-O/Fat, Windows PE32+; x86-64, AArch64, RISC-V 64)
+      </p>
+
+      <p>
+        <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a> started as a Linux x86-64 ELF64 checker. Shipping portable native binaries quickly showed that one container format and one ISA are not enough: release pipelines emit Linux ELF64 binaries for x86-64, AArch64, and RISC-V 64 servers, macOS Universal/Fat bundles carrying both <code>x86_64</code> and <code>arm64</code> Mach-O slices, and Windows PE32+ <code>.exe</code> and <code>.dll</code> builds for <code>AMD64</code> and <code>ARM64</code>.
+      </p>
+      <p>
+        Expanding to three OS executable formats and three CPU architectures without pulling in external crates or relaxing <code>#![forbid(unsafe_code)]</code> meant separating container parsing cleanly from instruction decoding, building fast compile-time prefilters for variable-length and fixed-width ISAs alike, and leaning on deterministic fuzzing and cross-OS CI to catch the subtle failures that unit tests miss.
+      </p>
+
+      <figure class="article-figure arch-figure">
+        <svg class="arch-svg" viewBox="0 0 760 226" role="img" aria-labelledby="arch-svg-title arch-svg-desc">
+          <title id="arch-svg-title">isa-audit multi-OS container and multi-architecture decoder pipeline</title>
+          <desc id="arch-svg-desc">Three container loaders for ELF64, Mach-O/Fat, and PE32+ normalize binaries into one shared ExecSection and SymbolSpan view that feeds three CPU decoders (x86-64, AArch64, RISC-V 64) and a single policy and reporting core.</desc>
+
+          <rect class="arch-box" x="10" y="14" width="164" height="54" rx="6"></rect>
+          <text class="arch-title" x="92" y="36" text-anchor="middle">Linux ELF64 + ar</text>
+          <text class="arch-sub" x="92" y="54" text-anchor="middle">SHF_EXECINSTR / PT_LOAD</text>
+
+          <rect class="arch-box" x="10" y="86" width="164" height="54" rx="6"></rect>
+          <text class="arch-title" x="92" y="108" text-anchor="middle">macOS Mach-O / Fat</text>
+          <text class="arch-sub" x="92" y="126" text-anchor="middle">LC_SEGMENT_64 + LC_SYMTAB</text>
+
+          <rect class="arch-box" x="10" y="158" width="164" height="54" rx="6"></rect>
+          <text class="arch-title" x="92" y="180" text-anchor="middle">Windows PE32+</text>
+          <text class="arch-sub" x="92" y="198" text-anchor="middle">MEM_EXECUTE + Exports/COFF</text>
+
+          <line class="arch-line" x1="174" y1="41" x2="214" y2="100"></line>
+          <line class="arch-line" x1="174" y1="113" x2="214" y2="113"></line>
+          <line class="arch-line" x1="174" y1="185" x2="214" y2="126"></line>
+
+          <rect class="arch-box-accent" x="214" y="64" width="164" height="98" rx="6"></rect>
+          <text class="arch-title" x="296" y="90" text-anchor="middle">Unified Binary View</text>
+          <text class="arch-mono" x="296" y="110" text-anchor="middle">TargetArch</text>
+          <text class="arch-mono" x="296" y="128" text-anchor="middle">Vec&lt;ExecSection&gt;</text>
+          <text class="arch-mono" x="296" y="146" text-anchor="middle">Vec&lt;SymbolSpan&gt;</text>
+
+          <line class="arch-line" x1="378" y1="100" x2="418" y2="41"></line>
+          <line class="arch-line" x1="378" y1="113" x2="418" y2="113"></line>
+          <line class="arch-line" x1="378" y1="126" x2="418" y2="185"></line>
+
+          <rect class="arch-box" x="418" y="14" width="152" height="54" rx="6"></rect>
+          <text class="arch-title" x="494" y="36" text-anchor="middle">x86-64 Decoder</text>
+          <text class="arch-sub" x="494" y="54" text-anchor="middle">44 features, 9 profiles</text>
+
+          <rect class="arch-box" x="418" y="86" width="152" height="54" rx="6"></rect>
+          <text class="arch-title" x="494" y="108" text-anchor="middle">AArch64 Decoder</text>
+          <text class="arch-sub" x="494" y="126" text-anchor="middle">17 features, 6 profiles</text>
+
+          <rect class="arch-box" x="418" y="158" width="152" height="54" rx="6"></rect>
+          <text class="arch-title" x="494" y="180" text-anchor="middle">RISC-V 64 Decoder</text>
+          <text class="arch-sub" x="494" y="198" text-anchor="middle">12 features, 4 profiles</text>
+
+          <line class="arch-line" x1="570" y1="41" x2="606" y2="100"></line>
+          <line class="arch-line" x1="570" y1="113" x2="606" y2="113"></line>
+          <line class="arch-line" x1="570" y1="185" x2="606" y2="126"></line>
+
+          <rect class="arch-box" x="606" y="64" width="144" height="98" rx="6"></rect>
+          <text class="arch-title" x="678" y="90" text-anchor="middle">audit_binary()</text>
+          <text class="arch-sub" x="678" y="110" text-anchor="middle">Symbol resync &amp; rules</text>
+          <text class="arch-sub" x="678" y="128" text-anchor="middle">diff / explain / check</text>
+          <text class="arch-sub" x="678" y="146" text-anchor="middle">SARIF / HTML / JSON</text>
+        </svg>
+        <figcaption>
+          Container loaders normalize ELF64, Mach-O/Fat, and PE32+ inputs into one borrowed <code>ExecSection</code> + <code>SymbolSpan</code> view so scanning, symbol attribution, policy allowlisting, and report emitters stay format-agnostic.
+        </figcaption>
+      </figure>
+
+      <h2>1. Three OS binary containers, one normalized executable view</h2>
+      <p>
+        Every binary parser in <code>isa-audit</code> (<code>ElfBinary::parse</code> in <code>src/elf.rs</code>, <code>parse_macho64</code> in <code>src/macho.rs</code>, and <code>parse_pe32plus</code> in <code>src/pe.rs</code>) returns the exact same borrowed container view: a <code>TargetArch</code> tag, a list of executable slices (<code>ExecSection&lt;'a&gt;</code> carrying section index, name, virtual address, file offset, and borrowed <code>&amp;'a [u8]</code>), and a sorted <code>Vec&lt;SymbolSpan&gt;</code>. Nothing inside <code>audit_binary()</code> in <code>src/analyzer.rs</code> knows whether bytes came from an ELF <code>.text</code> section, a Mach-O <code>__TEXT,__text</code> slice inside a Universal binary, or a PE32+ DLL.
+      </p>
+      <p>
+        Each container format brings its own real-world quirks during directory walks and parsing:
+      </p>
+      <ul>
+        <li>In <code>src/elf.rs</code>, Linux ELF64 binaries extract <code>SHT_PROGBITS</code> sections marked <code>SHF_EXECINSTR</code> (falling back to executable <code>PT_LOAD</code> segments when section headers are stripped) and harvest <code>STT_FUNC</code> and <code>STT_GNU_IFUNC</code> symbols, including extended section indices via <code>SHN_XINDEX</code>. For files at or above 1 MiB, <code>try_load_selective_elf</code> skips non-executable <code>.rodata</code> and <code>.eh_frame</code> entirely.</li>
+        <li>In <code>src/macho.rs</code>, standalone 64-bit little-endian Mach-O files (<code>MH_MAGIC_64</code>) unpack executable <code>LC_SEGMENT_64</code> sections and <code>LC_SYMTAB</code> spans. Universal/Fat containers (<code>FAT_MAGIC = 0xCAFEBABE</code>, <code>FAT_MAGIC_64 = 0xCAFEBABF</code>) emit labeled per-slice reports (<code>path(x86_64)</code>, <code>path(arm64)</code>) and shift finding offsets by the slice offset. Because Java <code>.class</code> files also begin with <code>0xCAFEBABE</code>, both <code>sniff_macho_or_fat_file()</code> and <code>FatBinary::parse()</code> reject false positives by validating <code>1 &lt;= nfat_arch &lt;= MAX_FAT_ARCHES</code>, checking table bounds and alignment against file length, verifying <code>cpu_type_to_arch(cputype)</code>, and probing every slice's inner magic for <code>MH_MAGIC_64</code> or Unix archive <code>!&lt;arch&gt;\n</code>.</li>
+        <li>In <code>src/pe.rs</code>, Windows PE32+ (<code>AMD64 = 0x8664</code>, <code>ARM64 = 0xAA64</code>) loaders skip non-PE DOS <code>MZ</code> files cleanly, select sections marked <code>IMAGE_SCN_MEM_EXECUTE | IMAGE_SCN_CNT_CODE</code>, and clamp each section's decoded span to <code>raw_size.min(virtual_size)</code> so zero-padded file-alignment slack at the end of <code>.text</code> is never decoded as bogus instructions. Symbol attribution merges Export Directory entries (priority 0, skipping forwarder RVAs inside the export directory range) with optional COFF symbol tables and <code>/offset</code> long section names.</li>
+      </ul>
+
+      <h2>2. Decoding variable-length RISC-V 64 alongside x86-64 and AArch64</h2>
+      <p>
+        With x86-64 (1 to 15 bytes, legacy/REX/VEX/EVEX) and AArch64 (fixed 4-byte little-endian words over <code>chunks_exact(4)</code>), adding RISC-V 64 (<code>EM_RISCV = 243</code>) introduced a third decoding geometry: mixed 16-bit compressed instructions (<code>RVC</code> and <code>Zcb</code>), standard 32-bit instructions, and 48/64-bit reserved encoding lengths defined by Unprivileged ISA Spec Section 1.5.
+      </p>
+      <p>
+        In <code>src/decoder_riscv64.rs</code>, instruction length comes directly from the low bits of byte 0: <code>(b0 &amp; 0x03) != 0x03</code> advances 2 bytes into <code>classify_rvc16()</code>, <code>(b0 &amp; 0x1F) != 0x1F</code> advances 4 bytes, <code>(b0 &amp; 0x3F) == 0x1F</code> advances 6 bytes, <code>(b0 &amp; 0x7F) == 0x3F</code> advances 8 bytes, and <code>0x7F</code> steps 2 bytes to preserve compressed alignment without panicking on embedded data.
+      </p>
+      <p>
+        For 32-bit instructions, a compile-time 128-entry lookup table over the 7-bit major opcode (<code>RV32_OPCODE_HAS_EXT: [bool; 128]</code>) skips 116 of 128 opcodes straight to <code>IsaFeature::RiscvBase</code> without reading the upper three bytes. Only 12 major opcodes enter <code>classify_rv32()</code>, and an exhaustive 65,536-halfword test guarantees the 16-bit fast prefilter never drops a <code>Zcb</code> instruction.
+      </p>
+      <p>
+        The trickiest encoding boundary sits on <code>LOAD-FP</code> (<code>0x07</code>) and <code>STORE-FP</code> (<code>0x27</code>), where scalar floating-point, half-precision <code>Zfh</code>, and RVV 1.0 vector memory instructions share the same major opcodes and separate solely on the 3-bit <code>width</code> (<code>funct3</code>) field:
+      </p>
+      <pre tabindex="0" role="region" aria-label="RISC-V 64 LOAD-FP and STORE-FP width dispatch in src/decoder_riscv64.rs"><code>// LOAD-FP (0x07) and STORE-FP (0x27):
+//   width 001         -&gt; Zfh (flh / fsh)
+//   width 010/011/100 -&gt; baseline scalar flw/fld/flq and fsw/fsd/fsq
+//   width 000/101/110/111 -&gt; RVV 1.0 vector loads/stores (vle*/vse*)
+0x07 =&gt; match funct3 {
+    1 =&gt; rv_insn(4, IsaFeature::RiscvZfh, "flh"),
+    0 | 5 | 6 | 7 =&gt; rv_insn(4, IsaFeature::RiscvV, "vload"),
+    _ =&gt; rv_insn(4, IsaFeature::RiscvBase, "fload"),
+},
+0x27 =&gt; match funct3 {
+    1 =&gt; rv_insn(4, IsaFeature::RiscvZfh, "fsh"),
+    0 | 5 | 6 | 7 =&gt; rv_insn(4, IsaFeature::RiscvV, "vstore"),
+    _ =&gt; rv_insn(4, IsaFeature::RiscvBase, "fstore"),
+},</code></pre>
+      <p>
+        Similarly, on <code>OP-FP</code> (<code>0x53</code>), half-precision <code>Zfh</code> must match both <code>fmt == 2</code> (binary16 arithmetic) and cross-precision conversions like <code>fcvt.s.h</code> and <code>fcvt.d.h</code> (<code>funct5 == 0x08 &amp;&amp; rs2 == 2</code>) whose destination format is single or double. Rather than trusting hand-assembled bitfields, all 154 test vectors in <code>tests/decoder_riscv64.rs</code> were generated and cross-checked directly against LLVM 23 (<code>llvm-mc --triple=riscv64 --show-encoding</code>) across all 12 RISC-V 64 feature classes (<code>rv64-base</code>, <code>rv-zba</code>, <code>rv-zbb</code>, <code>rv-zbc</code>, <code>rv-zbs</code>, <code>rv-zfh</code>, <code>rv-v</code>, <code>rv-zknd</code>, <code>rv-zkne</code>, <code>rv-zknh</code>, <code>rv-zicond</code>, <code>rv-zcb</code>) and 4 RVA profiles (<code>rv64gc</code>, <code>rva20u64</code>, <code>rva22u64</code>, <code>rva23u64</code>).
+      </p>
+
+      <h2>3. Two real bugs caught by fuzzing and cross-OS CI</h2>
+      <p>
+        Expanding parser coverage exposed two defects that clean synthetic fixtures never triggered. The first came from adding the 2,400-case mutated <code>EM_RISCV</code> ELF64 parser fuzzer (<code>fuzz_riscv64_elf64_parser_2400_mutated_inputs</code>), which generated a binary whose <code>sh_entsize</code> sat close to <code>usize::MAX</code>. Inside <code>parse_symtab_into()</code> in <code>src/elf.rs</code>, iteration 0 started at <code>pos = 0</code> and advanced via <code>pos.checked_add(step)</code> to <code>Some(usize::MAX - 10)</code> without overflowing. On iteration 1, the loop condition <code>while pos + ELF64_SYM_SIZE &lt;= sym_bytes.len()</code> added <code>24</code> to <code>usize::MAX - 10</code>, panicking in debug builds and risking silent wraparound in release builds. Replacing the guard with <code>while let Some(end) = pos.checked_add(ELF64_SYM_SIZE)</code> closed the overflow permanently.
+      </p>
+      <p>
+        The second surfaced on Windows CI in <code>tests/workflow_features.rs</code>. To verify HTML report XSS escaping end to end, an integration test created a fixture file on disk named <code>app_&amp;&lt;1&gt;.elf</code>. Linux ext4 and macOS APFS accepted it without complaint, while Windows CI failed immediately with <code>InvalidFilename</code> (OS error 123) because NTFS forbids <code>&lt;</code>, <code>&gt;</code>, <code>"</code>, <code>|</code>, <code>?</code>, <code>*</code>, and <code>:</code> in filenames. Splitting the test kept portable special characters (<code>app_&amp;'1.elf</code>) on disk while injecting hostile <code>&lt;script&gt;alert("x&amp;'y")&lt;/script&gt;</code> payloads into embedded ELF symbol names and JSON baseline <code>"path"</code> fields, verifying identical HTML escaping across all three OS runners.
+      </p>
+
+      <h2>4. Coverage, feature matrix, and verification totals</h2>
+      <p>
+        A compile-time assertion (<code>assert!(IsaFeature::COUNT &lt;= 128)</code> in <code>src/analyzer.rs</code>) keeps feature bitsets compact across all three architectures. Current repository totals at commit <code>bc7f4a1</code>:
+      </p>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="isa-audit architecture, container, and verification coverage">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Architecture</th>
+              <th scope="col">OS Containers</th>
+              <th scope="col">Features</th>
+              <th scope="col">Profiles</th>
+              <th scope="col">Ground Truth &amp; Fuzz Corpus</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>x86-64</code></td>
+              <td>ELF64, Mach-O/Fat, PE32+, <code>ar</code></td>
+              <td>44</td>
+              <td>9 (<code>v1..v4</code>, <code>avx-no-fma</code>, <code>icelake</code>, <code>zen4/5</code>, <code>spr</code>)</td>
+              <td>Live <code>g++ -O2</code> kernels + 60,000 decoder fuzz cases</td>
+            </tr>
+            <tr>
+              <td><code>AArch64</code></td>
+              <td>ELF64, Mach-O/Fat, PE32+, <code>ar</code></td>
+              <td>17</td>
+              <td>6 (<code>armv8.0-a</code> to <code>neoverse-v2</code> / <code>graviton4</code>)</td>
+              <td><code>llvm-mc</code> vectors + 60,000 decoder fuzz cases</td>
+            </tr>
+            <tr>
+              <td><code>RISC-V 64</code></td>
+              <td>ELF64, <code>ar</code></td>
+              <td>12</td>
+              <td>4 (<code>rv64gc</code>, <code>rva20u64</code>, <code>rva22u64</code>, <code>rva23u64</code>)</td>
+              <td>154 LLVM 23 <code>llvm-mc</code> vectors + 60,000 decoder fuzz cases</td>
+            </tr>
+            <tr>
+              <td><strong>Total</strong></td>
+              <td>3 OS formats + archives + JSON/TOML</td>
+              <td><strong>73</strong></td>
+              <td><strong>19</strong></td>
+              <td><strong>131 tests</strong>, <strong>193,200 fuzz cases</strong> (180k decoders + 13.2k parsers)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Limitations</h2>
+      <ul>
+        <li>RISC-V 64 currently targets little-endian ELF64 (<code>EM_RISCV = 243</code>) and <code>ar</code> archives; 32-bit <code>RV32</code> and big-endian binaries are out of scope.</li>
+        <li>Static decoding cannot prove whether runtime CPUID, <code>getauxval(AT_HWCAP)</code>, or <code>riscv_hwprobe</code> guards surround an instruction; runtime-dispatched functions should be scoped explicitly with <code>--allow-symbol 'GLOB=FEAT,...'</code>.</li>
+        <li>Packed or encrypted binaries (such as UPX-compressed executables) conceal their real instruction stream until unpacked at runtime.</li>
+      </ul>
+    </main>
+
+    <footer class="site-footer">
+      <div class="footer-row">
+        <a href="../index.html">Back to home</a>
+        <div class="footer-actions">
+          <a href="isa-audit.html">Original isa-audit write-up</a>
+          <a href="dogfooding-oa-three-rust-tools.html">Dogfooding oa</a>
+          <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit on GitHub</a>
+        </div>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

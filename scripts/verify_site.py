@@ -71,6 +71,7 @@ REQUIRED_FILES: tuple[str, ...] = (
     "case-studies/computer-use-architecture.html",
     "case-studies/bincompat-elf-abi-gate.html",
     "case-studies/dogfooding-oa-three-rust-tools.html",
+    "case-studies/multi-os-multi-arch-isa-audit.html",
 )
 
 
