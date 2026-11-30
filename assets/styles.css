@@ -72,6 +72,7 @@ body {
 
 a[href],
 button:not(:disabled),
+select:not(:disabled),
 summary,
 label[for] {
   cursor: pointer;
@@ -98,6 +99,7 @@ a:hover {
 a:focus-visible,
 button:focus-visible,
 input:focus-visible,
+select:focus-visible,
 .table-scroll:focus-visible,
 .article pre:focus-visible {
   outline: 2px solid var(--link);
@@ -378,7 +380,15 @@ code {
   color: var(--ink-muted);
 }
 
-.hex-field {
+.decoder-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(215px, 250px);
+  gap: 10px 12px;
+  align-items: end;
+}
+
+.hex-field,
+.policy-select {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -388,6 +398,10 @@ code {
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 0.9rem;
+}
+
+.policy-select {
+  font-size: 0.84rem;
 }
 
 .decoder-status {
@@ -626,6 +640,10 @@ code {
 
   .decoder-box {
     padding: 16px;
+  }
+
+  .decoder-controls {
+    grid-template-columns: 1fr;
   }
 
   .decoder-result {

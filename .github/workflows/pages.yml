@@ -25,6 +25,8 @@ jobs:
           python-version: "3.12"
       - name: Verify HTML, links, feeds, metadata, and copy rules
         run: python3 scripts/verify_site.py
+      - name: Run x86-64 decoder unit tests
+        run: node tests/test_decoder_demo.mjs
 
   build:
     needs: verify
