@@ -100,7 +100,7 @@
         Passing <code>--heap-track</code> to <code>oa profile</code> or <code>oa compare</code> compiles a small C <code>LD_PRELOAD</code> interposer on demand, tracks live bytes across <code>malloc</code>, <code>calloc</code>, <code>realloc</code>, and <code>free</code>, records the exact allocation call stacks sitting live at the peak high-water mark, and resolves addresses to project <code>file:line</code> via <code>addr2line</code>.
       </p>
       <p>
-        Running <code>oa compare --git main --check-output --heap-track</code> on <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> immediately exposed why <code>bat --style=plain</code> allocated over 1 MiB of live heap just to stream a file: eager compilation of 129 builtin <code>globset</code> regex DFAs on every startup and eager theme deserialization even when syntax highlighting was disabled. Replacing the 129 regex DFAs with compile-time <code>FastMatcher</code> and ASCII prefilters, lazily initializing themes with <code>OnceCell</code>, recycling line buffers, and buffering owned stdout writes (flushing per input file so I/O cycle detection stays intact) dropped plain/piped runtime from 11.49 ms to 3.90 ms (2.97x) and peak-live heap from 1,042.0 KiB to 117.7 KiB (-88.7%, with -94.3% total heap churn).
+        Running <code>oa compare --git main --check-output --heap-track</code> on <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> immediately exposed why short <code>bat</code> invocations allocated over 1 MiB of live heap on startup: eager compilation of 129 builtin <code>globset</code> regex DFAs on every run and eager theme deserialization even when syntax highlighting was disabled. Replacing the 129 regex DFAs with compile-time <code>FastMatcher</code> and ASCII prefilters and lazily initializing themes with <code>OnceCell</code> cut <code>--list-languages</code> runtime from 4.65 ms to 2.86 ms (1.62x, -36.8% peak-live heap, -60.1% heap churn) and single-file highlighted runs from 4.99 ms to 3.51 ms (1.43x, -36.7% peak-live heap). When a maintainer asked to remove stdout buffering over interactive stdin concerns (<code>#3101</code>), re-running <code>oa compare</code> caught an immediate <code>--list-languages</code> regression where listing globs still forced all 129 regexes to compile, letting us fix it with raw pattern strings before updating the PR.
       </p>
 
       <h2>3. Real upstream PRs and what the guardrails rejected</h2>
@@ -150,10 +150,10 @@
             </tr>
             <tr>
               <td><a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a></td>
-              <td>Open (CI green)</td>
-              <td>11.49 -&gt; 3.90 ms (2.97x plain), 1.70x full</td>
-              <td>-88.7% / -37.0% peak-live heap</td>
-              <td>503/503 cargo tests + 5-mode SHA-256</td>
+              <td>Open (reviewed &amp; scoped)</td>
+              <td>4.65 -&gt; 2.86 ms (1.62x list), 1.43x small file</td>
+              <td>-36.8% peak-live heap, -60.1% churn</td>
+              <td>Full cargo test suite + SHA-256</td>
             </tr>
             <tr>
               <td><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a></td>
