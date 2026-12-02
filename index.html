@@ -458,10 +458,10 @@
           <li>
             <div class="note-row">
               <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154 &amp; #4165: zero-copy preprocessor, compile-time syntax matchers, and lazy theme loading</a></h3>
-              <span class="note-date">Merged / Open Nov 2026</span>
+              <span class="note-date">Merged Nov &ndash; Dec 2026</span>
             </div>
             <p>
-              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> with an ASCII printer fast path (<a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">#4154</a>, merged for <code>v0.26.0</code>: 1.80x wrapped output, 1.32x <code>--show-all</code>). Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">#4165</a> replaces eager compilation of 129 builtin regex DFAs with build-time fast matchers/prefilters and lazy integrated theme loading (after removing stdout buffering per maintainer review for interactive stdin): 1.62x <code>--list-languages</code> (-36.8% peak-live heap, -60.1% heap churn) and 1.43x single small file (-36.7% peak-live heap).
+              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> with an ASCII printer fast path (<a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">#4154</a>, merged for <code>v0.26.0</code>: 1.80x wrapped output, 1.32x <code>--show-all</code>). Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">#4165</a> (merged Dec 2026) replaces eager compilation of 129 builtin regex DFAs with build-time fast matchers/prefilters and lazy integrated theme loading (after removing stdout buffering per maintainer review for interactive stdin): 1.62x <code>--list-languages</code> (-36.8% peak-live heap, -60.1% heap churn) and 1.43x single small file (-36.7% peak-live heap).
             </p>
           </li>
           <li>
