@@ -1101,6 +1101,26 @@ code {
   color: var(--ink-muted);
 }
 
+.more-notes {
+  margin-top: 16px;
+  font-size: 0.92rem;
+}
+
+.more-notes summary {
+  cursor: pointer;
+  color: var(--ink-muted);
+  font-weight: 500;
+}
+
+.more-notes summary:hover {
+  color: var(--ink);
+}
+
+.more-notes .item-list {
+  margin-top: 12px;
+  gap: 8px;
+}
+
 /* ==========================================================================
    Long-Form Case Study Prose
    ========================================================================== */
