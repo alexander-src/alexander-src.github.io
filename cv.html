@@ -7,17 +7,17 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>CV | Alexander (alexander-src)</title>
-  <meta name="description" content="1-page technical CV for Alexander (alexander-src), Systems Software Engineer.">
+  <meta name="description" content="1-page technical CV for Alexander (alexander-src), Systems and Performance Engineer.">
   <link rel="canonical" href="https://alexander-src.github.io/cv.html">
   <meta property="og:title" content="CV | Alexander (alexander-src)">
-  <meta property="og:description" content="1-page technical CV for Alexander (alexander-src), Systems Software Engineer.">
+  <meta property="og:description" content="1-page technical CV for Alexander (alexander-src), Systems and Performance Engineer.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://alexander-src.github.io/cv.html">
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="manifest" href="/site.webmanifest">
   <script src="assets/theme-init.js?v=4"></script>
-  <script src="assets/profile.js?v=4" defer></script>
-  <script src="assets/main.js?v=4" defer></script>
+  <script src="assets/profile.js?v=5" defer></script>
+  <script src="assets/main.js?v=5" defer></script>
   <style>
     :root {
       --ink: #161513;
@@ -116,28 +116,28 @@
       max-width: 820px;
       margin: 28px auto 48px;
       background: var(--paper);
-      padding: 44px 52px;
+      padding: 42px 50px;
       border: 1px solid var(--rule);
       border-radius: 3px;
     }
 
     header.cv-header {
       border-bottom: 2px solid var(--ink);
-      padding-bottom: 12px;
-      margin-bottom: 16px;
+      padding-bottom: 11px;
+      margin-bottom: 15px;
     }
 
     .cv-name {
       margin: 0;
       font-family: var(--font-display);
-      font-size: 2rem;
+      font-size: 1.95rem;
       letter-spacing: -0.02em;
       line-height: 1.15;
     }
 
     .cv-role {
-      margin: 4px 0 8px;
-      font-size: 0.98rem;
+      margin: 3px 0 7px;
+      font-size: 0.96rem;
       font-weight: 600;
       color: var(--ink-2);
     }
@@ -153,18 +153,18 @@
       text-underline-offset: 2px;
     }
 
-    section.cv-section { margin-bottom: 16px; }
+    section.cv-section { margin-bottom: 15px; }
     section.cv-section:last-child { margin-bottom: 0; }
 
     .cv-section h2 {
-      margin: 0 0 8px;
+      margin: 0 0 7px;
       font-size: 0.78rem;
       font-family: var(--font-mono);
       letter-spacing: 0.06em;
       text-transform: uppercase;
       color: var(--accent);
       border-bottom: 1px solid var(--rule);
-      padding-bottom: 4px;
+      padding-bottom: 3px;
     }
 
     .cv-summary {
@@ -173,7 +173,7 @@
       font-size: 0.9rem;
     }
 
-    .entry { margin-bottom: 12px; }
+    .entry { margin-bottom: 10px; }
     .entry:last-child { margin-bottom: 0; }
 
     .entry-head {
@@ -186,7 +186,7 @@
 
     .entry-title {
       font-weight: 700;
-      font-size: 0.95rem;
+      font-size: 0.93rem;
       color: var(--ink);
     }
 
@@ -195,26 +195,31 @@
       font-size: 0.92em;
     }
 
-    .entry-meta {
-      font-family: var(--font-mono);
-      font-size: 0.78rem;
-      color: var(--muted);
+    .entry-title a {
+      color: var(--ink);
+      text-decoration: underline;
+      text-underline-offset: 2px;
     }
 
-    .entry-sub {
-      font-size: 0.84rem;
+    .entry-meta {
+      font-family: var(--font-mono);
+      font-size: 0.77rem;
       color: var(--muted);
-      margin-top: 2px;
     }
 
     .entry ul {
-      margin: 6px 0 0;
-      padding-left: 18px;
+      margin: 4px 0 0;
+      padding-left: 17px;
       color: var(--ink-2);
       font-size: 0.88rem;
     }
 
-    .entry li { margin-bottom: 3px; }
+    .entry li { margin-bottom: 2.5px; }
+
+    .entry li code {
+      font-family: var(--font-mono);
+      font-size: 0.9em;
+    }
 
     .skills-table {
       width: 100%;
@@ -224,13 +229,13 @@
 
     .skills-table th,
     .skills-table td {
-      padding: 3px 0;
+      padding: 2.5px 0;
       vertical-align: top;
       color: var(--ink-2);
     }
 
     .skills-table th[scope="row"] {
-      width: 170px;
+      width: 160px;
       font-weight: 700;
       text-align: left;
       color: var(--ink);
@@ -244,24 +249,24 @@
         border: none;
         border-radius: 0;
       }
-      .skills-table th[scope="row"] { width: 120px; }
+      .skills-table th[scope="row"] { width: 118px; }
     }
 
     @media print {
-      @page { size: letter; margin: 0.38in 0.45in; }
-      html { font-size: 12px; }
-      body { background: #ffffff; font-size: 9pt; line-height: 1.28; }
+      @page { margin: 0.44in 0.5in; }
+      html { font-size: 12.5px; }
+      body { background: #ffffff; font-size: 9.4pt; line-height: 1.33; }
       .toolbar, .skip-link { display: none !important; }
       .sheet { max-width: none; margin: 0; padding: 0; border: none; border-radius: 0; }
-      header.cv-header { padding-bottom: 7px; margin-bottom: 9px; }
-      .cv-name { font-size: 1.75rem; }
-      .cv-role { margin: 2px 0 4px; font-size: 0.9rem; }
-      section.cv-section { margin-bottom: 9px; }
+      header.cv-header { padding-bottom: 8px; margin-bottom: 10px; }
+      .cv-name { font-size: 1.8rem; }
+      .cv-role { margin: 2px 0 5px; font-size: 0.94rem; }
+      section.cv-section { margin-bottom: 10px; }
       .cv-section h2 { margin: 0 0 5px; padding-bottom: 2px; color: #161513; }
-      .entry { margin-bottom: 6px; }
+      .entry { margin-bottom: 7px; }
       .entry ul { margin: 3px 0 0; }
       .entry li { margin-bottom: 2px; }
-      .skills-table th, .skills-table td { padding: 1.5px 0; }
+      .skills-table th, .skills-table td { padding: 2px 0; }
       .cv-links a, .entry a { color: #161513; text-decoration: none; }
     }
   </style>
@@ -272,7 +277,7 @@
   <div class="toolbar">
     <div class="toolbar-left">
       <a href="index.html">Back to home</a>
-      <span>1-page printable CV</span>
+      <span>1-page printable CV (A4 &amp; US Letter)</span>
     </div>
     <button id="print-cv-btn" class="print-btn" type="button">Print or save as PDF</button>
   </div>
@@ -281,12 +286,12 @@
     <article class="sheet">
       <header class="cv-header">
         <h1 class="cv-name" data-profile-name>Alexander</h1>
-        <div class="cv-role" data-profile-role>Systems Software Engineer</div>
+        <div class="cv-role" data-profile-role>Systems &amp; Performance Engineer</div>
         <div class="cv-links">
-          <span data-profile-location>Open to remote and global roles</span>
-          &middot; <a href="https://alexander-src.github.io">alexander-src.github.io</a>
+          <span data-profile-location>United Kingdom (open to UK &amp; remote)</span>
+          &middot; <a href="mailto:alex.laros@proton.me">alex.laros@proton.me</a>
           &middot; <a href="https://github.com/alexander-src">github.com/alexander-src</a>
-          <span id="cv-email-slot"></span>
+          &middot; <a href="https://alexander-src.github.io">alexander-src.github.io</a>
           <span id="cv-linkedin-slot"></span>
         </div>
       </header>
@@ -294,26 +299,66 @@
       <section class="cv-section">
         <h2>Summary</h2>
         <p class="cv-summary">
-          Systems and performance engineer working in Rust, C++20, C, and Python. Builds zero-dependency Linux binary analysis tools, profiling and benchmarking harnesses, and equivalence-gated CPU/memory optimizations verified against GCC, GNU readelf, objdump, sanitizers, and differential fuzzing.
+          Systems and performance engineer working in Rust, C++20, C, and Python. Focused on static binary analysis, profiling harnesses, and equivalence-gated CPU and memory optimizations verified against compilers, sanitizers, and differential fuzzing.
         </p>
       </section>
 
       <section class="cv-section">
-        <h2>Technical Skills</h2>
-        <table class="skills-table">
-          <tr>
-            <th scope="row">Languages</th>
-            <td>Rust, C++20, C, Python 3, TypeScript, JavaScript, HLSL, Bash</td>
-          </tr>
-          <tr>
-            <th scope="row">Systems &amp; Binaries</th>
-            <td>x86-64 ISA (SSE, AVX/AVX2, FMA3, BMI, SHA-NI, VAES, AVX-512, CET), AArch64 (NEON, LSE, SVE/SVE2, BTI, PAC), RISC-V 64 (RVC, Zba/Zbb/Zbc/Zbs, V, Zkn), ELF64, Mach-O, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, GNU readelf, objdump, D3D12/DXIL, RDNA 2, CMake</td>
-          </tr>
-          <tr>
-            <th scope="row">Testing &amp; CI</th>
-            <td>Git, GitHub Actions (Linux/macOS/Windows CI), SARIF 2.1.0, interleaved A/B benchmarking, differential fuzzing, truncation fuzzing</td>
-          </tr>
-        </table>
+        <h2>Open-Source Contributions</h2>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><a href="https://github.com/sharkdp/bat"><code>sharkdp/bat</code></a> (Merged PRs <a href="https://github.com/sharkdp/bat/pull/4154">#4154</a>, <a href="https://github.com/sharkdp/bat/pull/4165">#4165</a>)</div>
+            <div class="entry-meta">Rust &middot; Nov - Dec 2026</div>
+          </div>
+          <ul>
+            <li>Eliminated per-line allocations in the preprocessor and added an ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>; shipped in <code>v0.26.0</code>).</li>
+            <li>Replaced eager compilation of 129 syntax regexes with build-time matchers and lazy theme loading (1.62x language listing, -37% peak heap, 1.43x small files).</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><a href="https://github.com/Delgan/loguru"><code>Delgan/loguru</code></a> (Merged PR <a href="https://github.com/Delgan/loguru/pull/1557">#1557</a>)</div>
+            <div class="entry-meta">Python &middot; Nov 2026</div>
+          </div>
+          <ul>
+            <li>Landed 4 individually benchmarked commits cutting per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (22/22 CI checks).</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><a href="https://github.com/boykopovar/AnyPS5/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged"><code>boykopovar/AnyPS5</code></a> (15 merged PRs + active relinker passes <a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>)</div>
+            <div class="entry-meta">C++20, Python &middot; Nov - Dec 2026</div>
+          </div>
+          <ul>
+            <li>Delivered 2x to 13x speedups across 15 repository C++ audit and CI tools, verified SHA-256 identical across up to 240k fuzz inputs.</li>
+            <li>Rewrote C++20 relinker passes: streaming AMD64 matcher (3.26x to 5.03x faster, -67% Peak RSS) and <code>consteval</code> LUT decoder (1.43x to 1.70x across 472k vectors).</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><a href="https://github.com/R0Y00/Xbox2Windows/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged"><code>R0Y00/Xbox2Windows</code></a> (17 merged PRs)</div>
+            <div class="entry-meta">C++17, D3D12, HLSL, Python &middot; Nov 2026</div>
+          </div>
+          <ul>
+            <li>Built desktop <code>d3d12_xs.dll</code> root-signature shim and in-place <code>dxil.dll</code> container re-signing with live WARP and GPU compute dispatch checks.</li>
+            <li>Lowered 63 RDNA 2 (<code>gfx1013</code>) shader forms to pure 32-bit SM 6.0 HLSL, verified against LLVM controls and D3D12 readback.</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title">Active Upstream Performance PRs</div>
+            <div class="entry-meta">Rust, C &middot; Nov 2026</div>
+          </div>
+          <ul>
+            <li><a href="https://github.com/bootandy/dust/pull/664"><code>bootandy/dust #664</code></a>: Streaming top-k directory walk cutting Peak RSS 57% to 73% and speeding traversal 1.56x to 2.33x on 205k files.</li>
+            <li><a href="https://github.com/jqlang/jq/pull/3768"><code>jqlang/jq #3768</code></a>: Open-addressed hash set for <code>binop_minus</code> array subtraction, 25x to 124x faster on large inputs under ASan/LSan/UBSan.</li>
+          </ul>
+        </div>
       </section>
 
       <section class="cv-section">
@@ -321,92 +366,82 @@
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>oa</code>: Cross-language profiler, A/B benchmark harness &amp; MCP optimization loop</div>
-            <div class="entry-meta">Rust (v0.17.0, MSRV 1.75) &middot; github.com/alexander-src/oa</div>
+            <div class="entry-title"><a href="https://github.com/alexander-src/oa"><code>oa</code></a>: Cross-language profiler and equivalence-gated A/B benchmark harness</div>
+            <div class="entry-meta">Rust &middot; github.com/alexander-src/oa</div>
           </div>
           <ul>
-            <li>Built a cross-language performance CLI and 20-tool <code>oa mcp</code> server (193 tests) combining Linux <code>perf</code>/<code>--heap-track</code> profiling, streaming <code>oa profile-diff</code> (4.16x wall, -93.4% peak live heap, -98.7% churn), offline <code>oa snapshot-diff</code> and <code>snapshot-info --sort-by</code>, interleaved A/B and 3+ candidate matrix benchmarking, declarative <code>oa suite</code> (<code>oa.toml</code>, <code>OA005</code>, <code>--summary</code>, <code>--fail-fast</code>, <code>--list</code>), strict RFC 4180 CSV, XML 1.0 JUnit, SARIF 2.1.0, and self-dogfooded 2.12x HTML / -49.2% Peak RSS gains.</li>
-            <li>Validated against real upstream repositories across Rust, C, C++20, and Python, backing merged and active PRs in <code>sharkdp/bat</code> (1.80x), <code>Delgan/loguru</code> (4 commits merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decode).</li>
+            <li>Combines Linux <code>perf</code> and heap profiling, <code>ABBA</code> interleaved timing with 95% bootstrap CIs, Peak RSS caps, and SHA-256 output locks.</li>
+            <li>Used to profile and verify upstream CPU and memory pull requests across Rust, C, C++20, and Python repositories.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>isa-audit</code>: 3-OS, 3-arch binary ISA feature auditor and CI gate</div>
-            <div class="entry-meta">Rust (Zero deps, v0.12.0) &middot; github.com/alexander-src/isa-audit</div>
+            <div class="entry-title"><a href="https://github.com/alexander-src/isa-audit"><code>isa-audit</code></a>: Multi-architecture static ISA disassembler and CI gate</div>
+            <div class="entry-meta">Rust (zero-dep) &middot; github.com/alexander-src/isa-audit</div>
           </div>
           <ul>
-            <li>Built a zero-dependency, <code>#![forbid(unsafe_code)]</code> 3-OS parser (Linux ELF64, macOS Mach-O/Universal Fat, Windows PE32+, and COFF64 <code>.obj</code>/<code>.lib</code> static archives with <code>--member</code>/<code>--exclude-member</code> filtering) and 3-arch decoder (x86-64, AArch64, RISC-V 64) covering 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code> and single-pass <code>isa-audit matrix</code>; <code>oa</code>-verified 8.72x scan / -41.1% RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s) and 2.21x single-core / 1.82x multi-core RISC-V 64 (8,289 MiB/s).</li>
-            <li>Verified by 172 tests, live <code>g++ -O2</code> kernels, 154 <code>llvm-mc</code> vectors, and a 195.9k-case fuzz suite; ships offline <code>isa-audit baseline-diff</code> CI drift gating, RFC 4180 CSV and fleet-wide <code>--summary</code> on <code>scan</code>/<code>check</code>, multi-arch <code>bench</code>, <code>--top-symbols</code>, XML 1.0 JUnit + <code>junit-file</code>, HTML, SARIF 2.1.0, and 6-target releases.</li>
+            <li>Decodes x86-64, AArch64, and RISC-V 64 binaries across ELF64, Mach-O/Fat, PE32+, and archives in zero-unsafe Rust.</li>
+            <li>Reaches 3,389 MiB/s on 148 MiB <code>libLLVM.so</code>, cross-checked against live <code>g++</code> output, <code>llvm-mc</code> vectors, and a 195k-case fuzz suite.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>bincompat</code> &amp; <code>convto</code>: Zero-dependency Rust Linux binary and CLI utilities</div>
-            <div class="entry-meta">Rust (Zero deps, v0.10.0) &middot; github.com/alexander-src</div>
+            <div class="entry-title"><a href="https://github.com/alexander-src/bincompat"><code>bincompat</code></a>: Static ELF64 ABI and hardening scanner</div>
+            <div class="entry-meta">Rust (zero-dep) &middot; github.com/alexander-src/bincompat</div>
           </div>
           <ul>
-            <li><code>bincompat</code> (169 tests): <code>oa</code>-verified 4.21x batch ELF scan (-44.7% RSS), 3.47x text / 8.96x filtered <code>exports</code>, and <code>TreeParseCache</code> closures (4.66x <code>matrix --tree</code>, 4.51x <code>check --tree</code> across 833 ELFs); ships stripped <code>PT_DYNAMIC</code> fallback, LLD/mold <code>Elf64_Verdaux</code> support, unified <code>check --exports-baseline</code> (26 rules, 15 targets), Graphviz <code>tree --format dot</code>, fleet <code>--summary</code>, strict RFC 4180 CSV, JUnit, and SARIF 2.1.0.</li>
-            <li><code>convto</code> (MSRV 1.80, ~1.4 MB, 212 tests): <code>oa</code>-verified 642.26x XML <code>fmt</code>, 62.14x <code>json-&gt;toml</code>, and 2.12x CSV / 1.90x JSONL streaming <code>stats</code> (-63.4% / -67.4% RSS); ships 9 pure-Rust structured formats + stdin, <code>redact</code> secret/PII redaction, transactional RFC 6902 <code>patch</code>, <code>flatten</code>/<code>unflatten</code>, Draft 2020-12 <code>schema</code>/<code>validate</code>, <code>query --group-by</code>, semantic <code>diff</code>, and binary header <code>info</code> probes.</li>
+            <li>Audits Linux <code>GLIBC</code>/<code>GLIBCXX</code> floors, <code>PIE</code>/<code>RELRO</code>/<code>NX</code>/CET/BTI/PAC hardening, <code>DT_VERDEF</code> DSO export diffs, and CycloneDX 1.5 SBOMs.</li>
+            <li>Handles section-stripped binaries via <code>PT_DYNAMIC</code> fallback and caches transitive <code>DT_NEEDED</code> dependency closures across system ELFs.</li>
           </ul>
         </div>
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><code>computer-use</code>: Cross-platform native desktop automation MCP server</div>
-            <div class="entry-meta">Python / C (v2.15.0) &middot; github.com/alexander-src/computer-use</div>
+            <div class="entry-title"><a href="https://github.com/alexander-src/convto"><code>convto</code></a> &amp; <a href="https://github.com/alexander-src/computer-use"><code>computer-use</code></a>: Format CLI and desktop automation</div>
+            <div class="entry-meta">Rust, Python, C &middot; github.com/alexander-src</div>
           </div>
           <ul>
-            <li>Built a standalone stdio MCP server for Linux (Wayland/X11), Windows, and macOS (243 tests under <code>python3 -W error</code>) with 4.5 ms capture + JPEG, 8-connected <code>changed_regions</code>, 120Hz cyan AI cursor, 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> and <code>occurrence</code>/<code>near</code> anchors, <code>wait_any</code>/<code>assert_text</code>/<code>assert_window</code>/<code>assert_clipboard</code>/<code>assert_gone</code>, <code>--trace-timeline</code> HTML/ASCII waterfalls, <code>--merge-traces</code>, <code>--export-steps</code>, <code>--filter-trace</code>, <code>--validate-steps</code>, and <code>--audit-summary</code>.</li>
+            <li><code>convto</code>: Zero-dependency safe Rust converter, JSON Schema validator, and binary header inspector across 9 structured formats.</li>
+            <li><code>computer-use</code>: Cross-platform desktop automation MCP server (Linux Wayland/X11, Windows, macOS) with 4.5 ms capture, accessibility trees, and local OCR.</li>
           </ul>
         </div>
       </section>
 
       <section class="cv-section">
-        <h2>Open-Source Contributions</h2>
-        <div class="entry">
-          <div class="entry-head">
-            <div class="entry-title">Upstream Systems &amp; Performance PRs: <code>sharkdp/bat</code> (<a href="https://github.com/sharkdp/bat/pull/4154">#4154</a> &amp; <a href="https://github.com/sharkdp/bat/pull/4165">#4165</a> merged), <code>Delgan/loguru</code> (<a href="https://github.com/Delgan/loguru/pull/1557">#1557</a> merged), <code>bootandy/dust</code> (<a href="https://github.com/bootandy/dust/pull/664">#664</a>), <code>jqlang/jq</code> (<a href="https://github.com/jqlang/jq/pull/3768">#3768</a>)</div>
-            <div class="entry-meta">Rust, C, Python &middot; Nov &ndash; Dec 2026</div>
-          </div>
-          <ul>
-            <li><code>sharkdp/bat #4154</code> (merged for <code>v0.26.0</code>) and <code>#4165</code> (merged Dec 2026): zero-copy <code>Cow&lt;'_, str&gt;</code> preprocessing and ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>), plus compile-time syntax matchers/prefilters and lazy integrated theme loading (1.62x <code>--list-languages</code>, -36.8% peak-live heap, -60.1% churn; 1.43x single small file). <code>Delgan/loguru #1557</code> (merged): 4 benchmarked commits across <code>aware_now</code>, <code>_log</code>, and datetime formatters (22/22 CI checks).</li>
-            <li>Active upstream performance PRs: <code>bootandy/dust #664</code> (-56.6% to -72.6% Peak RSS, 1.56x to 2.33x faster across 205k files, 90/90 tests) and <code>jqlang/jq #3768</code> (open-addressed hash set for <code>binop_minus</code>, 25.3x to 124.4x faster, 9/9 suites ASan/LSan/UBSan clean).</li>
-          </ul>
-        </div>
-        <div class="entry">
-          <div class="entry-head">
-            <div class="entry-title"><code>R0Y00/Xbox2Windows</code>: D3D12.X Runtime, DXIL Signing, RDNA 2 Lowering &amp; PE Tooling (17 merged PRs: <a href="https://github.com/R0Y00/Xbox2Windows/pull/840">#840</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/306">#306</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/308">#308</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/310">#310</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/227">#227</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/235">#235</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/231">#231</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/192">#192</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/131">#131</a>)</div>
-            <div class="entry-meta">C++17, D3D12, DXIL, RDNA 2, Python &middot; Nov 2026</div>
-          </div>
-          <ul>
-            <li>Built desktop <code>d3d12_xs.dll</code> (<a href="https://github.com/R0Y00/Xbox2Windows/pull/351">#351</a>) resolving pre-executable root-signature imports, added in-place <code>dxil.dll</code> container re-signing plus WARP/hardware <code>CreateComputePipelineState</code> and dispatch readback checks (<a href="https://github.com/R0Y00/Xbox2Windows/pull/346">#346</a>, <a href="https://github.com/R0Y00/Xbox2Windows/pull/521">#521</a>), and extended <code>compute_store_aot.py</code> to multi-store compute kernels (<a href="https://github.com/R0Y00/Xbox2Windows/pull/539">#539</a>).</li>
-            <li>Lowered 63 gfx1013 RDNA 2 shader forms in <code>tools/pixel_aot.py</code> (including 24-bit integer multiplies in pure 32-bit HLSL in <a href="https://github.com/R0Y00/Xbox2Windows/pull/542">#542</a>, VOP3 float-to-integer conversions in <a href="https://github.com/R0Y00/Xbox2Windows/pull/540">#540</a>, and SSA-proven floor/round-up conversions in <a href="https://github.com/R0Y00/Xbox2Windows/pull/838">#838</a>), eliminating 723 falsely unsupported instructions (<a href="https://github.com/R0Y00/Xbox2Windows/pull/538">#538</a>).</li>
-          </ul>
-        </div>
-        <div class="entry">
-          <div class="entry-head">
-            <div class="entry-title"><code>boykopovar/AnyPS5</code>: Relinker Codegen &amp; CI Static-Analysis Optimizations (13 merged PRs + approved <a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>)</div>
-            <div class="entry-meta">C++20, Python &middot; Nov 2026</div>
-          </div>
-          <ul>
-            <li>Delivered 2.0x to 13x speedups across thirteen merged repository-wide C++ audit and CI tools (<code>env_reference.py</code> 50.56s to 3.92s, <code>check_conventions.py</code> 7.67x, <code>guest_pointer_audit.py</code> 7.0x, <code>nid_names.py</code> 6.11x, <code>debt_fold.py</code> 5.66x, <code>shader_scan.py</code> 5.20x, <code>export_gap.py</code> 4.67x), each verified byte-identical by SHA-256 and 25,000 to 240,000 differential fuzz checks.</li>
-            <li>Rewrote C++20 relinker passes: streaming <code>Amd64OnlyInstructionMatcher</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/28125">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS -67.0%) and <code>consteval</code> LUT single-pass <code>X64InstructionDecoder</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/28223">#28223</a>: 1.43x to 1.70x over ~9M insns, 472k-vector differential oracle).</li>
-          </ul>
-        </div>
+        <h2>Technical Skills</h2>
+        <table class="skills-table">
+          <tr>
+            <th scope="row">Languages</th>
+            <td>Rust, C++20, C, Python 3, HLSL, Bash, JavaScript</td>
+          </tr>
+          <tr>
+            <th scope="row">Systems &amp; Binaries</th>
+            <td>x86-64 / AArch64 / RISC-V 64 ISA, ELF64, Mach-O, PE32+, Linux <code>perf</code>, GCC/Clang, ASan/LSan/UBSan, <code>readelf</code>/<code>objdump</code>, D3D12/DXIL, CMake</td>
+          </tr>
+          <tr>
+            <th scope="row">Verification &amp; CI</th>
+            <td>Interleaved A/B benchmarking, differential and truncation fuzzing, GitHub Actions (Linux/macOS/Windows), Homebrew packaging</td>
+          </tr>
+        </table>
       </section>
 
+      <!--
+      Private Education section (uncomment and fill in before exporting a PDF for applications):
       <section class="cv-section">
-        <h2>Verification &amp; Packaging</h2>
+        <h2>Education</h2>
         <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title">Degree Title, University Name</div>
+            <div class="entry-meta">City, UK &middot; Start - Expected Graduation</div>
+          </div>
           <ul>
-            <li>Cross-check binary parsers and instruction decoders against live <code>g++</code> output, GNU <code>readelf</code>, and <code>objdump</code> rather than relying only on synthetic fixtures.</li>
-            <li>Enforce <code>cargo fmt --check</code>, <code>clippy -D warnings</code>, byte-by-byte truncation fuzzing, and Linux/macOS/Windows CI on every commit.</li>
-            <li>Publish Homebrew formulas for <code>oa</code>, <code>isa-audit</code>, <code>bincompat</code>, and <code>convto</code> via <a href="https://github.com/alexander-src/homebrew-tap">github.com/alexander-src/homebrew-tap</a> (4-arch prebuilt binaries and bundled <code>man(1)</code> manpages via <code>brew install alexander-src/tap/...</code>).</li>
+            <li>Relevant modules or dissertation topic.</li>
           </ul>
         </div>
       </section>
+      -->
     </article>
   </main>
 </body>

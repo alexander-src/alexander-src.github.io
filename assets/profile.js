@@ -5,9 +5,9 @@
 window.PORTFOLIO_PROFILE = {
   displayName: "Alexander",
   handle: "alexander-src",
-  roleTitle: "Systems Software Engineer",
-  location: "Open to remote and global roles",
-  availability: "Available for software engineering and systems roles",
+  roleTitle: "Systems & Performance Engineer",
+  location: "United Kingdom (open to UK & remote)",
+  availability: "Open to systems and performance engineering roles (UK & remote)",
   email: "alex.laros@proton.me",
   githubUrl: "https://github.com/alexander-src",
   portfolioUrl: "https://alexander-src.github.io",
@@ -18,6 +18,13 @@ window.PORTFOLIO_PROFILE = {
    * Each entry requires: repo, prNumber, title, url, impact.
    */
   mergedPullRequests: [
+    {
+      repo: "sharkdp/bat",
+      prNumber: 4165,
+      title: "perf: compile-time syntax matchers and lazy integrated theme loading",
+      url: "https://github.com/sharkdp/bat/pull/4165",
+      impact: "Replaced eager compilation of 129 builtin syntax regexes with build-time fast matchers/prefilters and lazy integrated theme loading; 1.62x on --list-languages (-36.8% peak-live heap, -60.1% churn) and 1.43x on single small files."
+    },
     {
       repo: "sharkdp/bat",
       prNumber: 4154,

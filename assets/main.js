@@ -82,7 +82,7 @@
     });
 
     const cvEmailSlot = document.getElementById("cv-email-slot");
-    if (cvEmailSlot && p.email) {
+    if (cvEmailSlot && p.email && !cvEmailSlot.textContent.trim()) {
       cvEmailSlot.innerHTML =
         ' &middot; <a href="mailto:' + encodeURI(p.email) + '">' + escapeHtml(p.email) + "</a>";
     }

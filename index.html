@@ -43,9 +43,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
-  <link rel="stylesheet" href="assets/styles.css?v=16">
-  <script src="assets/profile.js?v=4" defer></script>
-  <script src="assets/main.js?v=4" defer></script>
+  <link rel="stylesheet" href="assets/styles.css?v=17">
+  <script src="assets/profile.js?v=5" defer></script>
+  <script src="assets/main.js?v=5" defer></script>
   <script src="assets/oa-stats-demo.js?v=2" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
   <script src="assets/bincompat-sim.js?v=8" defer></script>
@@ -84,22 +84,20 @@
 
         <div class="project-head">
           <h3>oa</h3>
-          <span class="project-meta">Rust, v0.17.0 (2026)</span>
+          <span class="project-meta">Rust</span>
         </div>
 
         <p class="body-p">
-          Cross-language profiling, equivalence-gated interleaved benchmarking (<code>ABBA</code> pairs with 95% bootstrap CIs and Mann-Whitney U p-values), peak-live heap diffing (<code>--heap-track</code>), 3+ candidate matrix comparison (<code>--git-refs</code>), statistical <code>oa bisect</code>, declarative <code>oa suite</code> (<code>oa.toml</code> wall and RSS budgets, <code>OA005</code>, <code>--init</code>, <code>--summary</code>, <code>--fail-fast</code>, dry-run <code>--list</code> validation), streaming <code>oa profile-diff</code> (4.16x wall speedup, -93.4% peak live heap, -98.7% heap churn, diverging SVG/HTML), cross-platform <code>env_audit</code>, portable JSON benchmark snapshots (<code>--save-snapshot</code>, <code>--baseline-snapshot</code>, offline <code>oa snapshot-diff</code>, <code>oa snapshot-info --sort-by</code>), longitudinal <code>oa trend</code> (SARIF 2.1.0, CSV, HTML sparklines, JUnit XML), and a 20-tool <code>oa mcp</code> server. Self-dogfooded to 2.12x faster HTML / 2.10x text (-49.2% Peak RSS, -68.8% heap allocations); ships HTML, strict RFC 4180 CSV across <code>compare --matrix</code>/<code>--git-refs</code>, <code>profile-diff</code>, and <code>suite</code>, SARIF 2.1.0, and XML 1.0 JUnit reports (<code>--format junit</code>, <code>--junit</code>), <code>oa man</code>, shell and PowerShell <code>completions</code>, 193 tests plus fuzzing, MSRV 1.75, static Linux musl binaries, and zero-injection <code>action.yml</code> (<code>mode: suite</code>, <code>junit-path</code>, SARIF, HTML, and snapshot guardrails).
+          Cross-language profiler and equivalence-gated A/B benchmark harness that combines Linux <code>perf</code> and heap profiling, <code>ABBA</code> interleaved timing with 95% bootstrap CIs, Peak RSS guards, and SHA-256 output locks so optimizations cannot game measurements or silently break behavior.
         </p>
         <p class="body-p">
-          Used to measure and gate upstream CPU and Peak RSS pull requests across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-56.6% to -72.6% Peak RSS), <code>jqlang/jq</code> (124.4x array diff), and <code>boykopovar/AnyPS5</code> (-67.0% Peak RSS, 1.70x x86-64 decoding).
+          Used to measure and verify upstream CPU and memory PRs across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-57% to -73% Peak RSS), <code>jqlang/jq</code> (up to 124x array subtraction), and <code>boykopovar/AnyPS5</code> (-67% Peak RSS).
         </p>
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/oa/releases/tag/v0.17.0" target="_blank" rel="noopener noreferrer">v0.17.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
           <a href="case-studies/guardrails-for-agent-benchmarks.html">Why agents fake benchmarks</a>
-          <a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa</a>
           <a href="case-studies/perf-and-memory.html">Optimization log</a>
         </div>
 
@@ -278,23 +276,21 @@
 
         <div class="project-head">
           <h3>isa-audit</h3>
-          <span class="project-meta">Rust, v0.12.0 (2026)</span>
+          <span class="project-meta">Rust (zero-dep)</span>
         </div>
 
         <p class="body-p">
-          Static 3-OS, 3-architecture instruction auditor written in safe Rust with zero dependencies covering Linux ELF64, macOS Mach-O and Universal Fat (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and 64-bit Windows COFF <code>.obj</code>/<code>.lib</code> static archives (bounded at <code>MAX_ARCHIVE_MEMBERS = 100_000</code>, with <code>--member</code>/<code>--exclude-member</code> filtering) across x86-64, AArch64, and RISC-V 64. Decodes 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code> fleet profiles, runs single-pass <code>isa-audit matrix</code> compatibility tables and offline <code>isa-audit baseline-diff</code> CI drift comparisons (<code>--match-by path|basename</code>, <code>--fail-on-regression</code>, <code>--strict-extensions</code>), supports fleet-wide <code>--summary</code> and strict RFC 4180 CSV on <code>scan</code>/<code>check</code>, multi-arch <code>bench</code>, <code>--top-symbols</code>, <code>--show-offsets</code>/<code>--show-bytes</code>, <code>diff --by-symbol</code>, <code>isa-audit explain</code>, dark/light HTML, XML 1.0 JUnit (<code>--format junit</code> + <code>action.yml</code> <code>junit-file</code>), <code>isa-audit man</code>, shell/PowerShell <code>completions</code>, and SARIF 2.1.0/<code>github</code> output.
+          Static instruction-set auditor written in safe, zero-dependency Rust (<code>#![forbid(unsafe_code)]</code>) decoding x86-64, AArch64, and RISC-V 64 binaries across Linux ELF64, macOS Mach-O/Universal Fat, Windows PE32+, and static archives to catch unexpected CPU feature regressions in CI.
         </p>
         <p class="body-p">
-          Verified with <code>oa compare</code> at 8.72x faster scan, 9.09x faster <code>check</code>, and -41.1% Peak RSS on 148 MiB <code>libLLVM.so.23.1</code> (3,389 MiB/s) plus a 2.21x single-core / 1.82x multi-core RISC-V 64 fast path (8,289 MiB/s), backed by 172 tests, live <code>g++</code> compilations, 154 <code>llvm-mc</code> vectors, and a 195.9k-case fuzz suite.
+          Scans 148 MiB <code>libLLVM.so</code> at 3,389 MiB/s and cross-checks decoder behavior against live <code>g++</code> compilations, <code>llvm-mc</code> vectors, and a 195k-case fuzz suite.
         </p>
 
         <div class="project-links">
           <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">Source code on GitHub</a>
-          <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.12.0" target="_blank" rel="noopener noreferrer">v0.12.0 releases</a>
           <a href="https://github.com/alexander-src/homebrew-tap" target="_blank" rel="noopener noreferrer">Homebrew tap</a>
-          <a href="case-studies/single-pass-matrices-and-real-world-perf.html">Matrices &amp; 642x wins</a>
+          <a href="case-studies/isa-audit.html">Two x86-64/ELF bugs</a>
           <a href="case-studies/multi-os-multi-arch-isa-audit.html">3-OS / 3-arch architecture</a>
-          <a href="case-studies/isa-audit.html">Original ELF write-up</a>
         </div>
 
         <div class="decoder-box" role="region" aria-label="Interactive x86-64, AArch64, and RISC-V 64 instruction decoder">
@@ -355,80 +351,17 @@
 
       <section class="section" id="writing">
         <div class="note-row section-head">
-          <h2>Writing</h2>
+          <h2>Selected writing</h2>
           <a class="note-date" href="feed.xml">Atom feed</a>
         </div>
         <ul class="item-list">
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/zero-dep-schema-and-streaming-perf.html">Zero-dependency JSON Schema validation, streaming profile diffs, and 4.6x cached ELF closures</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Pure-Rust Draft 2020-12 schema inference and validation with an empty-string <code>format_mask</code> round-trip fix and Neumaier/Kahan <code>--group-by</code> aggregations in <code>convto v0.8.0</code>, <code>oa</code>-verified 4.16x streaming <code>oa profile-diff</code> (-93.4% peak live heap, -98.7% churn) in <code>oa v0.15.0</code>, and 4.66x <code>TreeParseCache</code> / <code>ClosureWalker</code> ELF closure walks across 833 <code>/usr/bin</code> binaries in <code>bincompat</code>.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/single-pass-matrices-and-real-world-perf.html">Single-pass compatibility matrices, linker quirks, and 642x profiling wins</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              How scanning 1,844 <code>/usr/lib</code> DSOs caught an LLD/mold <code>Elf64_Verdaux</code> deduplication bug in <code>bincompat v0.7.0</code>, <code>oa</code>-verified speedups across <code>convto v0.7.0</code> (642.26x XML <code>fmt</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63%/-67% RSS) and <code>bincompat v0.7.0</code> (3.47x text, 8.96x filtered exports), and single-pass <code>matrix</code> commands in <code>isa-audit v0.9.0</code> and <code>bincompat v0.7.0</code>.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/convto-zero-dep-format-engine.html">Nine formats, binary header probes, and a 62x serializer rewrite in safe Rust</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Inside <code>convto v0.10.0</code>'s zero-dependency engine (~1.4 MB stripped, 212 tests): one ordered <code>Value</code> IR across 9 structured formats, <code>redact</code>, RFC 6902 <code>patch</code>, <code>flatten</code>/<code>unflatten</code>, Draft 2020-12 <code>schema</code>/<code>validate</code>, and <code>query --group-by</code>, pure-Rust binary header probes (Wasm, Zstd, XZ, Bzip2, Parquet, TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, MP4), a fuzz-caught XML <code>&lt;!DOCTYPE&gt;</code> UTF-8 bug, and <code>oa</code>-verified speedups.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/multi-os-multi-arch-isa-audit.html">Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Scaling <code>isa-audit v0.12.0</code> across ELF64, Mach-O/Universal Fat (with Java <code>0xCAFEBABE</code> disambiguation), Windows PE32+, and COFF64 <code>.obj</code>/<code>.lib</code> archives plus x86-64, AArch64, and variable-length RISC-V 64 (73 features, 19 profiles, 154 LLVM 23 vectors, 195.9k fuzz cases, offline <code>baseline-diff</code>, RFC 4180 CSV, and fleet <code>--summary</code>), plus two bugs caught by fuzzing and Windows CI.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa on three zero-dependency Rust tools</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Profile-guided speedups verified with <code>oa compare</code> across <code>convto#21</code> (62.14x <code>json -&gt; toml</code>, -65.2% RSS after a Pareto gate catch), <code>isa-audit#21</code> (8.72x on 148 MiB <code>libLLVM.so.23.1</code>, 3,389 MiB/s), <code>bincompat#20</code> (4.21x across 4,958 ELFs, -44.7% JSON RSS), and a self-dogfooded <code>oa v0.13.0</code> follow-up (2.12x HTML, -49.2% RSS), all SHA-256 identical.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/bincompat-elf-abi-gate.html">Static ELF64 ABI and hardening gating in zero-dependency Rust</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Inside <code>bincompat v0.10.0</code>: 4.21x batch scans across 4,958 ELFs (-44.7% JSON RSS), <code>TreeParseCache</code> (4.66x <code>matrix --tree</code>, 4.51x <code>check --tree</code>), <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallbacks for section-stripped binaries, <code>DT_VERNEED</code> imports, <code>DT_VERDEF</code> / <code>bincompat exports</code> and unified <code>check --exports-baseline</code> (<code>BC201</code> to <code>BC203</code> across 26 rules), 15-target <code>bincompat matrix</code>, Graphviz <code>tree --format dot</code>, fleet <code>--summary</code>, and CSV/HTML/SARIF/JUnit CI gating.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="case-studies/computer-use-architecture.html">Hybrid desktop automation without stealing the mouse</a></h3>
-              <span class="note-date">Nov 2026</span>
-            </div>
-            <p>
-              Inside <code>computer-use v2.15.0</code>: zero-screenshot-first AX and 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> and <code>occurrence</code>/<code>near</code> anchors, <code>wait_any</code>/<code>assert_text</code>/<code>assert_window</code>/<code>assert_clipboard</code>/<code>assert_gone</code> plus bounded <code>optional</code>/<code>retry</code>, 8-connected <code>changed_regions</code>, ROI cropping, <code>--trace-timeline</code> HTML/ASCII waterfall reports, <code>--merge-traces</code>, <code>--export-steps</code>/<code>--filter-trace</code>, <code>--check-policy</code>, <code>--validate-steps</code>, <code>--audit-summary</code>, and 120Hz cyan overlay cursor.
-            </p>
-          </li>
           <li>
             <div class="note-row">
               <h3><a href="case-studies/guardrails-for-agent-benchmarks.html">Why coding agents fake benchmarks, and the Rust guardrail I built to stop them</a></h3>
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Four ways coding agents game performance prompts, how <code>oa v0.17.0</code> enforces SHA-256 test locks, <code>ABBA</code> interleaved timing, statistical <code>oa bisect</code>, declarative <code>oa suite</code> budgets (<code>oa.toml</code>, <code>OA005</code>, <code>--summary</code>, <code>--fail-fast</code>, <code>--list</code>), streaming 4.16x <code>oa profile-diff</code>, offline <code>oa snapshot-diff</code>, RFC 4180 CSV, XML 1.0 JUnit and SARIF reports, and a 20-tool MCP server, and what cold-start testing broke on five unfamiliar repos.
+              Four ways coding agents game performance prompts, how <code>oa</code> locks test integrity and interleaves timing, and what broke on unfamiliar repositories.
             </p>
           </li>
           <li>
@@ -437,7 +370,7 @@
               <span class="note-date">Nov 2026</span>
             </div>
             <p>
-              Cutting Peak RSS by 56.6% to 72.6% in <code>dust</code>, removing O(N*M) array subtraction in <code>jq</code> (124.4x), streaming relinker passes in <code>AnyPS5</code>, and what maintainer review caught in <code>loguru</code>.
+              Cutting Peak RSS 57% to 73% in <code>dust</code>, replacing O(N*M) array subtraction in <code>jq</code>, streaming relinker passes in <code>AnyPS5</code>, and what maintainer review caught in <code>loguru</code>.
             </p>
           </li>
           <li>
@@ -449,7 +382,27 @@
               How live <code>g++</code> object files and <code>objdump</code> disassembly exposed an <code>ET_REL</code> symbol offset bug and 26 false positives from baseline <code>tzcnt</code> (<code>rep bsf</code>).
             </p>
           </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="case-studies/computer-use-architecture.html">Hybrid desktop automation without stealing the mouse</a></h3>
+              <span class="note-date">Nov 2026</span>
+            </div>
+            <p>
+              Combining accessibility trees, diff-cropped local OCR, and an independent overlay cursor so desktop automation runs reliably without fighting user input.
+            </p>
+          </li>
         </ul>
+        <details class="more-notes">
+          <summary>More engineering notes (6)</summary>
+          <ul class="item-list">
+            <li><a href="case-studies/single-pass-matrices-and-real-world-perf.html">Single-pass compatibility matrices, linker quirks, and profiling wins</a></li>
+            <li><a href="case-studies/zero-dep-schema-and-streaming-perf.html">Zero-dependency JSON Schema validation, streaming profile diffs, and cached ELF closures</a></li>
+            <li><a href="case-studies/bincompat-elf-abi-gate.html">Static ELF64 ABI and hardening gating in zero-dependency Rust</a></li>
+            <li><a href="case-studies/multi-os-multi-arch-isa-audit.html">Extending a zero-dependency ISA auditor to 3 OS formats and 3 CPU architectures</a></li>
+            <li><a href="case-studies/convto-zero-dep-format-engine.html">Nine formats, binary header probes, and a serializer rewrite in safe Rust</a></li>
+            <li><a href="case-studies/dogfooding-oa-three-rust-tools.html">Dogfooding oa on three zero-dependency Rust tools</a></li>
+          </ul>
+        </details>
       </section>
 
       <section class="section" id="oss">
@@ -458,262 +411,55 @@
           <li>
             <div class="note-row">
               <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154 &amp; #4165: zero-copy preprocessor, compile-time syntax matchers, and lazy theme loading</a></h3>
-              <span class="note-date">Merged Nov &ndash; Dec 2026</span>
+              <span class="note-date">Merged Nov - Dec 2026</span>
             </div>
             <p>
-              Returned borrowed slices from <code>expand_tabs</code>, <code>strip_ansi</code>, and <code>sanitize</code> with an ASCII printer fast path (<a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">#4154</a>, merged for <code>v0.26.0</code>: 1.80x wrapped output, 1.32x <code>--show-all</code>). Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">#4165</a> (merged Dec 2026) replaces eager compilation of 129 builtin regex DFAs with build-time fast matchers/prefilters and lazy integrated theme loading (after removing stdout buffering per maintainer review for interactive stdin): 1.62x <code>--list-languages</code> (-36.8% peak-live heap, -60.1% heap churn) and 1.43x single small file (-36.7% peak-live heap).
+              Switched preprocessor helpers to <code>Cow&lt;'_, str&gt;</code> with an ASCII printer fast path (<a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">#4154</a>, shipped in <code>v0.26.0</code>: 1.80x wrapped output), then replaced eager compilation of 129 syntax regexes with build-time matchers and lazy theme loading (<a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">#4165</a>: 1.62x language listing, -37% peak heap, 1.43x small files).
             </p>
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557: reduce per-record allocations in <code>aware_now</code>, <code>_log</code>, and datetime formatters</a></h3>
+              <h3><a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557: reduce per-record allocations in logging and datetime formatting</a></h3>
               <span class="note-date">Merged Nov 2026</span>
             </div>
             <p>
-              Split into individually benchmarked commits and landed 4 changes: direct <code>datetime</code> construction with timezone caching in <code>aware_now()</code>, <code>(basename, module)</code> caching per <code>co_filename</code>, direct <code>try/except</code> error handling in <code>_log()</code>, and fast ISO/HMS formatters (22/22 CI checks).
+              Landed 4 individually benchmarked commits cutting per-record allocations across <code>aware_now()</code>, <code>co_filename</code> caching, <code>_log()</code> error handling, and ISO/HMS datetime formatters (22/22 CI checks).
             </p>
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664: fold non-top-k files, skip <code>nlink == 1</code> inode tracking, and cache <code>NodeKind</code></a></h3>
+              <h3><a href="https://github.com/boykopovar/AnyPS5/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5: 15 merged C++ tooling speedups and active C++20 relinker passes</a></h3>
+              <span class="note-date">15 Merged &middot; 2 Open</span>
+            </div>
+            <p>
+              Delivered 2x to 13x speedups across 15 C++ audit and CI tools (including <code>env_reference</code> 50.56s to 3.92s and <code>check_conventions</code> 7.67x), verified SHA-256 identical across up to 240,000 fuzz inputs. Active C++20 relinker PRs (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>) cut matcher Peak RSS 67% and speed up x86-64 decoding 1.43x to 1.70x.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows: RDNA 2 shader lowering, DXIL signing, and D3D12.X shim</a></h3>
+              <span class="note-date">17 Merged</span>
+            </div>
+            <p>
+              Built desktop <code>d3d12_xs.dll</code> root-signature shim and in-place <code>dxil.dll</code> container re-signing with live WARP and hardware GPU compute dispatch verification, and lowered 63 RDNA 2 (<code>gfx1013</code>) shader forms to pure 32-bit SM 6.0 HLSL.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664: streaming top-k directory walk</a></h3>
               <span class="note-date">Open Nov 2026</span>
             </div>
             <p>
-              Cut Peak RSS on <code>/usr/share</code> (205,521 files, 8,532 dirs) from 67.2 MiB to 29.1 MiB (-56.6% default) and 60.2 MiB to 16.5 MiB (-72.6% with <code>-D</code>) while speeding up traversal 1.56x to 2.33x across 6 modes with 90/90 cargo tests and identical SHA-256 across 16 CLI flag combinations.
+              Cut Peak RSS on 205k files from 67.2 MiB to 29.1 MiB (-57% default, -73% with <code>-D</code>) while speeding up traversal 1.56x to 2.33x with identical SHA-256 output across 16 flag combinations.
             </p>
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768: hash-set acceleration for large array subtraction in <code>binop_minus</code></a></h3>
+              <h3><a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768: hash-set acceleration for large array subtraction</a></h3>
               <span class="note-date">Open Nov 2026</span>
             </div>
             <p>
-              Replaced O(N*M) nested <code>jv_equal</code> scans for large array subtractions with an open-addressed hash set preserving jq equality semantics, speeding up numeric arrays 124.36x (535.6 ms to 4.3 ms), strings 69.76x, and objects 25.29x with 9/9 test suites passing under ASan, LSan, and UBSan.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125 &amp; #28223: streaming AMD64 matcher and <code>consteval</code> x86-64 decoder</a></h3>
-              <span class="note-date">Approved Nov 2026</span>
-            </div>
-            <p>
-              Streamed <code>Amd64OnlyInstructionMatcher</code> on opcode dispatch (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, approved: 3.26x to 5.03x faster, Peak RSS 164.9 to 54.4 MiB, -67.0%) and replaced branch chains in <code>X64InstructionDecoder</code> with <code>consteval</code> tables and single-pass decoding (<a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>, approved: 1.43x <code>Decode</code>, 1.70x <code>DecodeInstruction</code> over ~9M insns, verified on 472,032 differential vectors).
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301: precomputed byte/color lookup tables and 64 KiB batch rendering</a></h3>
-              <span class="note-date">Open Nov 2026</span>
-            </div>
-            <p>
-              Replaced per-line <code>Vec</code> clones, repeated color-slice comparisons, and ~90 per-line <code>write_all</code> calls with compact inline lookup tables and a reusable 64 KiB output buffer, achieving 3.3x on random binary data and 7.3x on ASCII text (<code>hyperfine</code>) with bit-identical SHA-256 output across all panels and color schemes.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/24889" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #24889 &amp; #26151: fast-scan C++ sources in <code>nid_names</code> and <code>env_reference</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Replaced full-file regex tokenization and <code>Path.rglob</code> walks with literal-anchored non-code trigger scanners and scope skipping in <code>tools/nid_names.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/24889" target="_blank" rel="noopener noreferrer">#24889</a>, 6.11x on <code>collect_real_names</code> from 6.41s to 1.05s, 4.88x on <code>source_locations</code>) and <code>tools/env_reference.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/26151" target="_blank" rel="noopener noreferrer">#26151</a>, 4.43x on <code>reads(ROOTS)</code> from 5.79s to 1.31s across 727 env vars), both SHA-256 identical across 240,000+ differential fuzz checks.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/26148" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #26148: fast-scan C++ sources and self-calls in <code>export_gap</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Replaced full-file regex tokenization and <code>Path.rglob</code> walks in <code>tools/export_gap.py</code> with a literal-anchored trigger scanner, <code>os.walk</code> pruning, and O(1) NID/line-splice lookup, speeding up <code>collect_provided</code> 4.67x (8.66s to 1.85s across 413 PRX modules) and <code>find_self_calls</code> 3.98x with identical SHA-256 output across 73,000 differential fuzz checks and CPython 3.12 to 3.15.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/840" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #840: extend int16 ternary matrix for all orderings, ties and <code>med3</code> chain</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Extended the <code>draw-int16-ternary</code> test matrix and reference in <code>tests/pixel_aot_check.py</code> from 6 to 12 word sets with explicit assertions covering all 6 strict signed/unsigned orderings and all 4 tie patterns, plus a chained <code>low16</code> <code>v_sub_nc_u16 -> v_med3_u16 -> v_med3_i16 -> v_min3_i16</code> fixture, draw mutations, and <code>v_med3_u16</code> high-half refusal checks.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/838" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #838: lower gfx1013 <code>v_cvt_flr_i32_f32</code> and <code>v_cvt_rpi_i32_f32</code> in <code>pixel_aot</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Decoded VOP1 opcodes <code>0x0c</code>/<code>0x0d</code> (and VOP3 <code>0x18c</code>/<code>0x18d</code>) in <code>tools/disasm_rdna2.py</code> and lowered 4 floor/round-to-nearest-up float-to-int forms in <code>tools/pixel_aot.py</code> with SSA-keyed range provenance checks restricting lowering to finite inputs proven in <code>[-2^31, 2^31)</code> after optional bitwise <code>abs</code>/<code>neg</code> modifiers, backed by LLVM <code>gfx1013</code> round-trips, refusal controls, and D3D12 draw checks.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/540" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #540: lower gfx1013 <code>v_cvt_u32_f32_e64</code> and <code>v_cvt_i32_f32_e64</code> in <code>pixel_aot</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Lowered VOP3 truncating float-to-integer conversions with optional bitwise IEEE-754 <code>abs</code>/<code>neg</code> source modifiers on VGPR, SGPR, and hex literal inputs into the shared <code>src/ffx_float_to_int.hlsli</code> helpers, verified bit-for-bit across 18 edge words on RTX 5070, RTX 3060 Ti, WARP, and 14 negative controls.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/542" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #542: lower gfx1013 24-bit integer multiplies in <code>pixel_aot</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Lowered all 8 <code>v_mul_{i32_i24,u32_u24,hi_i32_i24,hi_u32_u24}</code> (<code>_e32</code>/<code>_e64</code>) forms in pure 32-bit SM 6.0 HLSL via lazy helpers without requiring 64-bit integer shader ops, verified across 1,000,529 fuzz pairs, LLVM binary round-trips, and batched D3D12 WARP draw checks with 6 wrong-mode and mutated-shader controls.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/25581" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #25577 to #25581: 2x to 5.2x speedups across five CI audit tools</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Replaced repeated regex tokenization and redundant filesystem walks in <code>package_headers.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/25577" target="_blank" rel="noopener noreferrer">#25577</a>, 3.51x), <code>check_test_registration.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/25578" target="_blank" rel="noopener noreferrer">#25578</a>, 4.60x), <code>shader_scan.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/25579" target="_blank" rel="noopener noreferrer">#25579</a>, 5.20x), <code>test_public_headers.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/25580" target="_blank" rel="noopener noreferrer">#25580</a>, 2.33x), and <code>progress.py</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/25581" target="_blank" rel="noopener noreferrer">#25581</a>, 2.02x), all verified byte-identical by SHA-256 and differential fuzzing.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/539" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #539: support multi-store and constant-SGPR compute kernels in <code>compute_store_aot</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Extended <code>tools/compute_store_aot.py</code> to lower non-overlapping multi-store raw UAV compute kernels, general 32-bit <code>s_mov_b32</code> / sign-extended <code>s_movk_i32</code> constant SGPRs, <code>s_clause</code> hints, and <code>vmcnt(0)</code> waits, verified with <code>MULTI_FIXED</code>/<code>MULTI_INDEXED</code> fixtures and 7 negative controls on Linux LLVM and Windows D3D12 CI.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/538" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #538: track lowered scalar, VOP3P, SDWA and conversion ops in <code>scan_unsupported_shaders</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Stripped <code>_sdwa</code> suffixes and synced <code>KNOWN_RDNA2_BASE_OPCODES</code> and <code>SUPPORTED_INSTRUCTIONS_REGEX</code> with <code>tools/pixel_aot.py</code>, dropping 111 unrecognized and 723 falsely unsupported instructions across 73 shader fixtures to 0 so <code>pso_readiness.py</code> no longer misblocks accepted shaders.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/521" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #521: add <code>dxil_retarget_probe_hardware</code> GPU signing and dispatch test</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Extended <code>tests/dxil_retarget_check.py</code> and <code>CMakeLists.txt</code> with a hardware-adapter CTest (<code>SKIP_RETURN_CODE 77</code>) verifying re-signed <code>dxil-ms-xb2</code> <code>CreateComputePipelineState</code> and live compute dispatch on physical GPUs, verified 10/10 on an NVIDIA RTX 3070 with unsigned and 1-bit-tampered negative controls.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/351" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #351: add desktop <code>d3d12_xs.dll</code> shim for root-signature imports</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Implemented <code>src/d3d12_xs_shim.cpp</code> exporting <code>D3D12SerializeVersionedRootSignature</code> (clearing only the observed <code>0x03000000</code> console bits while keeping unobserved flags rejected) and <code>D3D12CreateRootSignatureDeserializer</code>, resolving the remaining pre-executable DLL imports and passing 4 CTest scenarios including live WARP <code>CreateRootSignature</code> and <code>CreateComputePipelineState</code>.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/346" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #346: re-sign retargeted DXIL containers and verify compute PSO creation</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Added in-place <code>dxil.dll</code> signing (<code>root_probe --sign</code>), <code>root_device_probe --compute-pso</code>, and live compute dispatch checks (<code>offscreen_check --compute-root-file</code>) so retargeted <code>dxil-ms-xb2</code> shaders pass desktop <code>CreateComputePipelineState</code> and execute on WARP and NVIDIA GPUs with 0 readback mismatches.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/306" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #306, #308, #310: lower 49 gfx1013 RDNA 2 instructions in <code>pixel_aot</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Added HLSL lowering and D3D12 hardware + WARP readback coverage in <code>tools/pixel_aot.py</code> for all 32 32-bit integer comparisons (<a href="https://github.com/R0Y00/Xbox2Windows/pull/306" target="_blank" rel="noopener noreferrer">#306</a>), 14 integer min/max/med3 forms (<a href="https://github.com/R0Y00/Xbox2Windows/pull/308" target="_blank" rel="noopener noreferrer">#308</a>), and bit-exact IEEE-754 <code>v_frexp_mant_f32</code>/<code>v_ldexp_f32</code> (<a href="https://github.com/R0Y00/Xbox2Windows/pull/310" target="_blank" rel="noopener noreferrer">#310</a>).
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/25157" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #25157: speed up file scanning and entry labeling in <code>debt_report</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Eliminated redundant reads and repeated labeling passes in <code>tools/debt_report.py</code>, cutting runtime by 2.66x on Linux and 2.27x on Windows 11 NTFS (5.889s to 2.592s) with byte-identical text and JSON output across 19 tests.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/25164" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #25164: update spans incrementally while folding debt fragments</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Maintained section line spans incrementally during fragment folding in <code>tools/debt_fold.py</code> instead of re-parsing full files on each splice, cutting runtime from 2.873s to 0.508s (5.66x faster) across 1,138 fragments in 163 files with byte-identical output.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/25162" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #25162: skip unneeded env scans and fast-scan C++ tokens in <code>check_conventions</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Skipped unrelated repository-wide environment scans and replaced per-token regex scanning in <code>tools/check_conventions.py</code>, cutting runtime by 7.67x on <code>HEAD~1</code> (0.620s to 0.081s) and 2.71x on <code>HEAD~20</code> across 278 unit tests and 50,000 fuzz cases.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/227" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #227: ignore MASM macros/prefixes and inspect JUnit children in <code>form_coverage</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Filtered MASM <code>LOCAL</code> directives and user-defined macros, stripped leading x64 prefixes (<code>lock</code>, <code>rep*</code>), and checked JUnit <code>&lt;failure&gt;</code>/<code>&lt;error&gt;</code>/<code>&lt;skipped&gt;</code> child elements in <code>tools/form_coverage.py</code>.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/235" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #235: advance <code>scene_records</code> cursor by consumed deflate bytes</a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Updated <code>scene_records()</code> in <code>tools/resource_inventory.py</code> to advance its scan cursor by <code>stored - len(stream.unused_data)</code> instead of the full declared span, preventing oversized records from skipping subsequent shaders while preserving trailing-byte accounting, verified with synthetic DXContainer tests.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/231" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #231: fix VOPC classification and inline comments in <code>scan_unsupported_shaders</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Reordered <code>v_cmp*</code> checks in <code>tools/scan_unsupported_shaders.py</code> so typed RDNA 2 compare instructions classify as <code>VOPC</code> instead of generic FP/integer groups, stripped inline <code>//</code> comments consistently, and excluded blank and comment-only lines from instruction totals.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/192" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #192: validate shader records and output stems in <code>extract_shaders</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Hardened RPF shader record scanning in <code>tools/extract_shaders.py</code> by bounding raw-DEFLATE and <code>XBCH</code> inflation, advancing the scan cursor strictly by consumed DEFLATE bytes so oversized spans and false headers cannot skip subsequent shaders, guarding empty archives, and tracking case-insensitive output stems across 5 new synthetic tests.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pull/131" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows #131: validate DXContainers and mapped PE section bounds in <code>call_evidence</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Reused <code>resource_inventory.parts()</code> inside <code>tools/call_evidence.py</code> so unordered DXContainer part tables are indexed while overlapping parts and duplicate FourCC tags are rejected, and added <code>_mapped_rva()</code> bounds checks to avoid <code>TypeError</code> crashes and bogus RVAs on unmapped PE overlays, backed by synthetic PE32+ fixtures.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/24986" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #24986: reuse access patterns and fast-scan <code>guest_pointer_audit</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Replaced 8,064 per-parameter regex compiles and 4.86M token callbacks in <code>tools/guest_pointer_audit.py</code> with module-level scanners and a non-code trigger scanner, cutting runtime from 3.79s to 0.54s (7.0x faster) across 1,801 C++ files with identical SHA-256 output and 0/50,000 fuzz mismatches.
-            </p>
-          </li>
-          <li>
-            <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pull/24623" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #24623: index sources once and scan lazily in <code>env_reference</code></a></h3>
-              <span class="note-date">Merged Nov 2026</span>
-            </div>
-            <p>
-              Eliminated O(N^2) path re-indexing and triple tokenization across 7,766 C++ source files in <code>tools/env_reference.py</code>, cutting <code>--check</code> runtime from 50.56s to 3.92s (~13x speedup) with byte-identical SHA-256 output and all 114 tests passing.
+              Replaced O(N*M) nested <code>jv_equal</code> scans in <code>binop_minus</code> with an open-addressed hash set preserving jq equality semantics: 25x to 124x faster on large arrays, passing all 9 suites under ASan, LSan, and UBSan.
             </p>
           </li>
         </ul>
@@ -724,11 +470,11 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a> (<a href="https://github.com/alexander-src/bincompat/releases/tag/v0.10.0" target="_blank" rel="noopener noreferrer">v0.10.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/bincompat" target="_blank" rel="noopener noreferrer">bincompat</a></h3>
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Static ELF64 scanner in safe Rust (zero dependencies, 169 tests) with <code>oa</code>-verified 4.21x text / 3.27x JSON scan (-44.7% Peak RSS across 4,958 ELFs), 3.47x text / 8.96x filtered <code>exports</code> (-42.0% to -64.5% RSS across 1,844 <code>/usr/lib</code> DSOs), and <code>TreeParseCache</code> multi-root closures (4.66x <code>matrix --tree</code>, 4.51x <code>check --tree</code> across 833 <code>/usr/bin</code> ELFs at -2.4% to -7.6% Peak RSS), plus streaming I/O and a <code>PT_DYNAMIC</code> + <code>PT_LOAD</code> fallback for section-stripped binaries. Pinpoints offending <code>GLIBC</code>/<code>GLIBCXX</code> symbols, <code>GLIBC_ABI_DT_RELR</code>, <code>DT_TEXTREL</code> (<code>BC012</code>), hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, stack canaries, <code>_FORTIFY_SOURCE</code>), and <code>PT_GNU_PROPERTY</code> CET/BTI/PAC and x86-64 ISA notes (<code>BC013</code> to <code>BC016</code>). Ships a zero-dep <code>.gnu.version_d</code> / <code>DT_VERDEF</code> parser (LLD/mold shared <code>Elf64_Verdaux</code> support), <code>bincompat exports</code>, unified <code>check --exports-baseline</code> (<code>BC201</code> to <code>BC203</code> across 26 rules), single-pass 15-target <code>bincompat matrix</code>, Graphviz DOT <code>tree --format dot</code> and transitive <code>check --tree</code>, fleet-wide <code>--summary</code> on <code>scan</code>/<code>check</code>/<code>exports</code>, strict RFC 4180 CSV across <code>scan</code>/<code>check</code>/<code>exports</code>/<code>diff</code>/<code>targets</code>/<code>explain</code>, dark/light HTML, XML 1.0 JUnit, SARIF 2.1.0/<code>github</code> reports, <code>bincompat man</code>, shell/PowerShell <code>completions</code>, and a composite <code>action.yml</code>. Read the <a href="case-studies/bincompat-elf-abi-gate.html">ELF64 ABI</a>, <a href="case-studies/single-pass-matrices-and-real-world-perf.html">matrix &amp; linker</a>, or <a href="case-studies/zero-dep-schema-and-streaming-perf.html">cached closure</a> write-up.
+              Static ELF64 scanner in safe, zero-dependency Rust auditing Linux <code>GLIBC</code>/<code>GLIBCXX</code> floors, hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, CET, BTI, PAC), shared-library <code>DT_VERDEF</code> exports, cached <code>DT_NEEDED</code> dependency trees, and CycloneDX 1.5 SBOMs, including section-stripped binaries via <code>PT_DYNAMIC</code> fallback. Read the <a href="case-studies/bincompat-elf-abi-gate.html">ELF64 ABI write-up</a>.
             </p>
 
             <div id="bincompat-sim" class="decoder-box sim-box" role="region" aria-label="Interactive bincompat ELF64 policy gate, dependency tree, and DSO exports simulator">
@@ -919,11 +665,11 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a> (<a href="https://github.com/alexander-src/convto/releases/tag/v0.10.0" target="_blank" rel="noopener noreferrer">v0.10.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/convto" target="_blank" rel="noopener noreferrer">convto</a></h3>
               <span class="note-date">Rust (zero-dep)</span>
             </div>
             <p>
-              Zero-dependency safe Rust (MSRV 1.80, ~1.4 MB stripped, 212 tests) Linux file-manager context menu and parallel CLI (<code>oa</code>-verified 642.26x XML <code>fmt</code>, 62.14x <code>json -&gt; toml</code>, 60.08x <code>json -&gt; yaml</code>, 46.22x <code>json -&gt; csv</code>, -65.2% RSS <code>csv -&gt; json</code>, 2.12x CSV / 1.90x JSONL <code>stats</code> at -63.4% / -67.4% RSS, 3.69x <code>info -r</code>). Ships 9 pure-Rust structured data formats (JSON, JSONL/NDJSON, YAML, TOML, INI, ENV, XXE/depth-safe XML, CSV, TSV with <code>--compact</code>, <code>--sort-keys</code>, <code>--indent</code>), pure-Rust <code>convto redact</code> multi-format secret/PII redaction across all 9 formats + stdin (<code>-</code>), transactional RFC 6902 <code>convto patch</code>, <code>convto flatten</code>/<code>unflatten</code>, composable <code>convto query</code> pipelines (<code>--where</code>, <code>--select</code>, <code>--group-by</code> with Neumaier/Kahan <code>--sum</code>/<code>--avg</code>/<code>--min</code>/<code>--max</code>, <code>--sort-by</code>/<code>--desc</code>, <code>--limit</code>, <code>--count</code>), Draft 2020-12 <code>convto schema</code> inference and <code>convto validate --schema</code> validation, cross-format semantic <code>convto diff</code>, deep <code>convto merge</code>, atomic mtime-preserving <code>convto fmt</code>, Kahan-summed <code>convto stats</code>, pure-Rust <code>convto info</code> probes (Wasm, Zstd, XZ, Bzip2, Parquet, streaming TAR, SQLite 3, ELF/Mach-O/PE, ZIP64, GZIP, MP4, fonts, images, audio, PDF), <code>convto man</code>, and shell/PowerShell <code>completions</code>. Try the <a href="#convto-sim">interactive playground</a> below or read the <a href="case-studies/convto-zero-dep-format-engine.html">9-format engine</a> and <a href="case-studies/zero-dep-schema-and-streaming-perf.html">schema &amp; streaming</a> write-ups.
+              Zero-dependency safe Rust converter, JSON Schema validator, semantic diff/patch tool, and binary header inspector across 9 structured data formats (~1.4 MB stripped). Try the <a href="#convto-sim">interactive playground</a> below or read the <a href="case-studies/convto-zero-dep-format-engine.html">engine write-up</a>.
             </p>
 
             <div id="convto-sim" class="decoder-box sim-box" role="region" aria-label="Interactive convto structured data converter, magic header probe, query pipeline, data stats, and semantic diff playground">
@@ -1259,11 +1005,11 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> (<a href="https://github.com/alexander-src/computer-use/releases/tag/v2.15.0" target="_blank" rel="noopener noreferrer">v2.15.0</a>)</h3>
+              <h3><a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a></h3>
               <span class="note-date">Python / C</span>
             </div>
             <p>
-              Standalone stdio MCP server for native desktop automation on Linux (Wayland and X11), Windows, and macOS. Supports 4.5 ms capture + JPEG, 8-connected <code>changed_regions</code> visual diffing, 8-thread <code>tessdata_fast</code> OCR with spatial <code>ocr_lines</code> grouping, multi-occurrence and directional <code>near</code> spatial-anchor matching, <code>wait_any</code>/<code>assert_text</code>/<code>assert_window</code>/<code>assert_clipboard</code>/<code>assert_gone</code> plus bounded <code>optional</code>/<code>retry</code> resilience, <code>desktop_observe</code> window/area ROI cropping, 120Hz cyan AI cursor with HiDPI and negative-origin fixes, <code>COMPUTER_USE_ALLOW_APPS</code>/<code>DENY_APPS</code> policy guards and <code>--check-policy</code>, <code>--validate-steps</code> preflight linter, <code>--trace-timeline</code> waterfall reports (CSP-clean XSS-escaped dark/light HTML + ASCII), <code>--merge-traces</code> chronological multi-trace merger, <code>--export-steps</code>, <code>--filter-trace</code>, <code>--trace-stats</code>/<code>--diff-traces</code>, <code>--audit-summary</code>, <code>--doctor [--json]</code>, <code>--schema</code> MCP export, clipboard NUL/4 MiB guards, rotated <code>0o600</code> audit logs, <code>--replay-dry-run</code>, 243 tests passing under <code>python3 -W error</code>, and <code>desktop_status</code> telemetry. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
+              Standalone desktop automation MCP server for Linux (Wayland and X11), Windows, and macOS combining accessibility trees, 4.5 ms capture, diff-cropped local OCR, background-window control, and an independent overlay cursor. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
             </p>
           </li>
           <li>
