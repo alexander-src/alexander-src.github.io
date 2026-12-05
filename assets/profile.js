@@ -8,7 +8,7 @@ window.PORTFOLIO_PROFILE = {
   roleTitle: "Systems & Performance Engineer",
   location: "United Kingdom (open to UK & remote)",
   availability: "Open to systems and performance engineering roles (UK & remote)",
-  email: "alex.laros@proton.me",
+  email: "alexandersrc@proton.me",
   githubUrl: "https://github.com/alexander-src",
   portfolioUrl: "https://alexander-src.github.io",
   linkedinUrl: "",
