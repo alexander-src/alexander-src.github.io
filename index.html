@@ -44,7 +44,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:wght@500;600&display=swap">
   <link rel="stylesheet" href="assets/styles.css?v=17">
-  <script src="assets/profile.js?v=5" defer></script>
+  <script src="assets/profile.js?v=6" defer></script>
   <script src="assets/main.js?v=5" defer></script>
   <script src="assets/oa-stats-demo.js?v=2" defer></script>
   <script src="assets/decoder-demo.js?v=7" defer></script>
@@ -91,7 +91,7 @@
           Cross-language profiler and equivalence-gated A/B benchmark harness that combines Linux <code>perf</code> and heap profiling, <code>ABBA</code> interleaved timing with 95% bootstrap CIs, Peak RSS guards, and SHA-256 output locks so optimizations cannot game measurements or silently break behavior.
         </p>
         <p class="body-p">
-          Used to measure and verify upstream CPU and memory PRs across <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-57% to -73% Peak RSS), <code>jqlang/jq</code> (up to 124x array subtraction), and <code>boykopovar/AnyPS5</code> (-67% Peak RSS).
+          Used to measure and verify upstream CPU and memory PRs across <code>psf/black</code> (merged), <code>sharkdp/bat</code> (merged), <code>Delgan/loguru</code> (merged), <code>bootandy/dust</code> (-57% to -73% Peak RSS), <code>jqlang/jq</code> (up to 124x array subtraction), and <code>boykopovar/AnyPS5</code> (-67% Peak RSS).
         </p>
 
         <div class="project-links">
@@ -410,6 +410,15 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
+              <h3><a href="https://github.com/psf/black/pull/5754" target="_blank" rel="noopener noreferrer">psf/black #5754: precompile parser DFA tables and reduce hot-path allocations</a></h3>
+              <span class="note-date">Merged Dec 2026</span>
+            </div>
+            <p>
+              Pre-compiled the <code>blib2to3</code> DFA tables for each state, moved the checks for empty or <code>#</code>-free prefixes before the <code>lru_cache</code> hash calculation, and used an explicit stack instead of recursing over the parse tree. This gave 1.23x speedup and 5.1% reduction in Peak RSS for <code>black.format_str</code>, and 1.19x speedup and 8.6% reduction in Peak RSS for <code>lib2to3_parse</code>. All results had the same SHA-256 as before, for all 4 modules tested.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
               <h3><a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154 &amp; #4165: zero-copy preprocessor, compile-time syntax matchers, and lazy theme loading</a></h3>
               <span class="note-date">Merged Nov - Dec 2026</span>
             </div>
@@ -437,7 +446,7 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/R0Y00/Xbox2Windows/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged" target="_blank" rel="noopener noreferrer">R0Y00/Xbox2Windows: RDNA 2 shader lowering, DXIL signing, and D3D12.X shim</a></h3>
+              <h3>R0Y00/Xbox2Windows: RDNA 2 shader lowering, DXIL signing, and D3D12.X shim</h3>
               <span class="note-date">17 Merged</span>
             </div>
             <p>
