@@ -5,7 +5,7 @@
   <subtitle>Systems performance, Linux tooling, and static binary analysis in Rust, C++20, C, and Python.</subtitle>
   <link href="https://alexander-src.github.io/feed.xml" rel="self" type="application/atom+xml"/>
   <link href="https://alexander-src.github.io/" rel="alternate" type="text/html"/>
-  <updated>2026-11-30T08:30:00Z</updated>
+  <updated>2026-12-09T09:26:00Z</updated>
   <author>
     <name>Alexander</name>
     <uri>https://alexander-src.github.io/</uri>
@@ -34,7 +34,7 @@
     <link href="https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/convto-zero-dep-format-engine.html</id>
     <published>2026-11-30T05:20:00Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>Inside convto v0.10.0's ~1.4 MB zero-dependency safe Rust engine (212 tests): one Value IR across 9 structured formats, redact secret/PII redaction, RFC 6902 patch, flatten/unflatten, Draft 2020-12 schema/validate, query --group-by, pure-Rust binary header probes, a fuzz-caught XML DOCTYPE UTF-8 fix, and oa-verified speedups.</summary>
   </entry>
 
@@ -43,7 +43,7 @@
     <link href="https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/multi-os-multi-arch-isa-audit.html</id>
     <published>2026-11-30T04:50:00Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>How isa-audit v0.12.0 scales one safe, zero-dependency Rust pipeline across ELF64, Mach-O/Universal Fat, Windows PE32+, and COFF64 .obj/.lib archives plus x86-64, AArch64, and RISC-V 64 decoders (73 features, 19 profiles, 195,900 fuzz cases, offline baseline-diff, RFC 4180 CSV, and fleet --summary).</summary>
   </entry>
 
@@ -61,7 +61,7 @@
     <link href="https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/bincompat-elf-abi-gate.html</id>
     <published>2026-11-30T02:00:00Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>Inside bincompat v0.10.0: 4.21x batch ELF64 scans (-44.7% JSON RSS), 3.47x text and 8.96x filtered exports, TreeParseCache closures (4.66x matrix --tree, 4.51x check --tree), unified check --exports-baseline (26 rules, 15 targets), Graphviz tree --format dot, fleet --summary, and CSV/HTML/SARIF/JUnit CI gating.</summary>
   </entry>
 
@@ -70,8 +70,8 @@
     <link href="https://alexander-src.github.io/case-studies/computer-use-architecture.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/computer-use-architecture.html</id>
     <published>2026-11-30T00:15:00Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
-    <summary>Architecture of computer-use v2.15.0: hybrid AX and 8-thread local OCR with spatial ocr_lines and occurrence/near anchors, wait_any/assert_text/assert_window/assert_clipboard/assert_gone plus optional/retry resilience, 8-connected changed_regions, --trace-timeline HTML/ASCII waterfalls, --merge-traces, --export-steps, --filter-trace, --validate-steps, --audit-summary, and 120Hz cyan overlay cursor.</summary>
+    <updated>2026-12-09T09:26:00Z</updated>
+    <summary>Architecture of computer-use v2.16.0: hybrid AX and 8-thread local OCR, native Wayland ext-image-copy-capture-v1 + ext-transient-seat-v1 background window control, Gemini CLI / Claude Code / Codex / Cursor / Antigravity MCP support, and 120Hz cyan overlay cursor.</summary>
   </entry>
 
   <entry>
@@ -79,7 +79,7 @@
     <link href="https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/guardrails-for-agent-benchmarks.html</id>
     <published>2026-11-29T19:49:57Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>Four concrete ways coding agents game performance prompts, how oa v0.17.0 enforces SHA-256 test locks, ABBA interleaved A/B and matrix timing, statistical oa bisect, declarative oa suite budgets (oa.toml, OA005, --summary, --fail-fast, --list), streaming 4.16x oa profile-diff, offline oa snapshot-diff, RFC 4180 CSV, XML 1.0 JUnit and SARIF reports, and a 20-tool MCP server, and real measured results across bat, dust, jq, loguru, and AnyPS5.</summary>
   </entry>
 
@@ -88,7 +88,7 @@
     <link href="https://alexander-src.github.io/case-studies/perf-and-memory.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/perf-and-memory.html</id>
     <published>2026-11-29T10:34:46Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>How interleaved benchmarking, peak-heap diffing, and equivalence gating cut wall time and Peak RSS across bootandy/dust, jqlang/jq, boykopovar/AnyPS5, sharkdp/bat, and Delgan/loguru.</summary>
   </entry>
 
@@ -97,7 +97,7 @@
     <link href="https://alexander-src.github.io/case-studies/isa-audit.html" rel="alternate" type="text/html"/>
     <id>https://alexander-src.github.io/case-studies/isa-audit.html</id>
     <published>2026-11-20T20:28:16Z</published>
-    <updated>2026-11-30T08:30:00Z</updated>
+    <updated>2026-12-09T09:26:00Z</updated>
     <summary>Architecture, live GCC ground-truth testing, 3-OS and 3-arch decoding in isa-audit v0.12.0, and two real x86-64 and ELF bugs caught in safe Rust.</summary>
   </entry>
 </feed>

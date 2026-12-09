@@ -65,10 +65,10 @@
       </p>
 
       <p>
-        Shipping fast, zero-dependency CLI tools runs into the same tension across unrelated domains: naive implementations either allocate per-record heap objects that blow up peak resident memory, or cache full parsed graphs in RAM until batch jobs stall on allocator overhead. The fix in each case is splitting what must live in memory from what can stream or drop immediately, then proving both output equivalence and memory bounds mechanically.
+        A common problem when shipping fast, zero-dependency CLI tools is memory lifetime. At one extreme, allocating per-record heap objects drives up Peak RSS; at the other, holding entire parsed graphs in RAM stalls batch runs on allocator overhead. Separating what must stay in memory from what can stream or drop early, then proving output parity and memory bounds mechanically, solves both.
       </p>
       <p>
-        Across three safe-Rust (<code>#![forbid(unsafe_code)]</code>) repositories, that pattern guided three distinct pieces of work: pure-Rust Draft 2020-12 JSON Schema validation and <code>--group-by</code> aggregations in <code>convto v0.8.0</code>, a streaming <code>oa profile-diff</code> rewrite in <code>oa v0.15.0</code> that cut peak live heap by 93.4%, and a canonical-path <code>TreeParseCache</code> plus zero-clone <code>ClosureWalker</code> in <code>bincompat</code> that sped up multi-root ELF closure walks across 833 <code>/usr/bin</code> binaries by 4.66x while lowering Peak RSS.
+        Across three safe-Rust (<code>#![forbid(unsafe_code)]</code>) repos, that same constraint guided three changes: pure-Rust Draft 2020-12 JSON Schema validation and <code>--group-by</code> reductions in <code>convto v0.8.0</code>, a streaming <code>oa profile-diff</code> rewrite in <code>oa v0.15.0</code> cutting peak live heap by 93.4%, and a canonical-path <code>TreeParseCache</code> plus zero-clone <code>ClosureWalker</code> in <code>bincompat</code> speeding up multi-root ELF closure walks across 833 <code>/usr/bin</code> binaries by 4.66x while lowering Peak RSS.
       </p>
 
       <figure class="article-figure arch-figure">
@@ -113,13 +113,13 @@
 
       <h2>1. Draft 2020-12 JSON Schema validation and the <code>format_mask</code> round-trip bug</h2>
       <p>
-        In <a href="https://github.com/alexander-src/convto/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">convto v0.8.0</a> (~1.3 MB stripped binary, zero external crates, 196 tests), adding <code>convto validate --schema &lt;FILE&gt;</code> (<a href="https://github.com/alexander-src/convto/pull/33" target="_blank" rel="noopener noreferrer">convto#33</a>) paired schema inference (<code>convto schema</code>) with full pure-Rust Draft 2020-12 validation across all nine structured formats (<code>JSON</code>, <code>JSONL</code>, <code>YAML</code>, <code>TOML</code>, <code>INI</code>, <code>ENV</code>, <code>XML</code>, <code>CSV</code>, <code>TSV</code>) plus stdin (<code>-</code>). Schema documents themselves can be JSON, YAML, or TOML and run through upfront structural pre-validation (returning exit code <code>2</code> on malformed schemas) with a 128-level nesting guard (<code>MAX_SCHEMA_DEPTH = 128</code>).
+        In <a href="https://github.com/alexander-src/convto/releases/tag/v0.8.0" target="_blank" rel="noopener noreferrer">convto v0.8.0</a> (~1.3 MB stripped, zero crates, 196 tests), adding <code>convto validate --schema &lt;FILE&gt;</code> (<a href="https://github.com/alexander-src/convto/pull/33" target="_blank" rel="noopener noreferrer">convto#33</a>) paired schema inference (<code>convto schema</code>) with pure-Rust Draft 2020-12 validation across all nine formats (<code>JSON</code>, <code>JSONL</code>, <code>YAML</code>, <code>TOML</code>, <code>INI</code>, <code>ENV</code>, <code>XML</code>, <code>CSV</code>, <code>TSV</code>) and stdin (<code>-</code>). Schemas themselves can be JSON, YAML, or TOML, are pre-validated upfront (exit code <code>2</code> on invalid schemas), and enforce <code>MAX_SCHEMA_DEPTH = 128</code>.
       </p>
       <p>
-        The validator enforces <code>type</code> (distinguishing <code>integer</code> and <code>number</code>), <code>required</code>, <code>properties</code>, <code>additionalProperties</code> (boolean or subschema), <code>items</code>, <code>enum</code>, <code>const</code> (with numeric <code>1 == 1.0</code> and order-independent object equality), numeric bounds (<code>minimum</code>, <code>maximum</code>, <code>exclusiveMinimum</code>, <code>exclusiveMaximum</code>, <code>multipleOf</code>), Unicode-scalar <code>minLength</code>/<code>maxLength</code>, string <code>format</code> hints (<code>date-time</code>, <code>date</code>, <code>uuid</code>, <code>uri</code>, <code>email</code>, <code>ipv4</code>), array and object cardinality rules, and boolean combinators (<code>allOf</code>, <code>anyOf</code>, <code>oneOf</code>, <code>not</code>), reporting canonical violation paths such as <code>$.users[2].email</code> and <code>$["weird.key"]</code> in text or structured <code>--json</code> output.
+        The validator checks <code>type</code> (distinguishing <code>integer</code> and <code>number</code>), <code>required</code>, <code>properties</code>, <code>additionalProperties</code> (boolean or subschema), <code>items</code>, <code>enum</code>, <code>const</code> (<code>1 == 1.0</code> and order-independent object equality), numeric bounds (<code>minimum</code>, <code>maximum</code>, <code>exclusiveMinimum</code>, <code>exclusiveMaximum</code>, <code>multipleOf</code>), Unicode-scalar <code>minLength</code>/<code>maxLength</code>, string <code>format</code> hints (<code>date-time</code>, <code>date</code>, <code>uuid</code>, <code>uri</code>, <code>email</code>, <code>ipv4</code>), array and object cardinality rules, and combinators (<code>allOf</code>, <code>anyOf</code>, <code>oneOf</code>, <code>not</code>), reporting paths like <code>$.users[2].email</code> and <code>$["weird.key"]</code> in text or <code>--json</code>.
       </p>
       <p>
-        Wiring <code>convto schema --strict</code> directly into <code>convto validate --schema</code> as a round-trip test caught a real inference defect immediately. Inside <code>src/schema.rs</code>, <code>SchemaNode::observe_string()</code> originally skipped format classification whenever a string was empty (<code>""</code>). If a dataset contained valid email addresses on rows 1 through 99 and an empty string on row 100, the inferred schema still emitted <code>"format": "email"</code> and then rejected row 100 during strict validation. Clearing <code>self.format_mask = 0</code> on empty strings fixed the invariant permanently:
+        Feeding <code>convto schema --strict</code> directly into <code>convto validate --schema</code> as a round-trip check caught a bug right away. In <code>src/schema.rs</code>, <code>SchemaNode::observe_string()</code> updated format bits for non-empty strings but left <code>format_mask</code> untouched on empty strings (<code>""</code>). Ninety-nine emails followed by one empty string still emitted <code>"format": "email"</code> and then failed validating row 100. Clearing <code>self.format_mask = 0</code> on empty strings fixed the invariant:
       </p>
       <pre tabindex="0" role="region" aria-label="Clearing format_mask on empty strings in convto/src/schema.rs"><code>fn observe_string(&amp;mut self, s: &amp;str) {
     self.saw_str = true;
@@ -133,21 +133,21 @@
     }
 }</code></pre>
       <p>
-        In the same release (<a href="https://github.com/alexander-src/convto/pull/34" target="_blank" rel="noopener noreferrer">convto#34</a>), <code>convto query --group-by &lt;FIELD&gt;</code> added deterministic first-seen row grouping across JSON, JSONL, YAML, CSV, TSV, and stdin with optional <code>--sum</code>, <code>--avg</code>, <code>--min</code>, and <code>--max</code> reductions plus <code>--format csv|tsv</code> output. Integer columns accumulate with checked <code>i64</code> arithmetic so whole-number sums never lose precision, while floating-point and mixed sums use Neumaier/Kahan compensated summation before downstream <code>--sort-by</code>, <code>--desc</code>, <code>--offset</code>, and <code>--limit</code> stages run.
+        Also in <code>v0.8.0</code> (<a href="https://github.com/alexander-src/convto/pull/34" target="_blank" rel="noopener noreferrer">convto#34</a>), <code>convto query --group-by &lt;FIELD&gt;</code> added deterministic first-seen grouping across JSON, JSONL, YAML, CSV, TSV, and stdin with <code>--sum</code>, <code>--avg</code>, <code>--min</code>, and <code>--max</code> reductions plus <code>--format csv|tsv</code> output. Integer sums use checked <code>i64</code> arithmetic so whole numbers keep exact precision, while float and mixed sums use Neumaier/Kahan compensated summation ahead of <code>--sort-by</code>, <code>--desc</code>, <code>--offset</code>, and <code>--limit</code>.
       </p>
 
       <h2>2. Self-dogfooding streaming <code>oa profile-diff</code> to -93.4% peak live heap</h2>
       <p>
-        In <a href="https://github.com/alexander-src/oa/releases/tag/v0.15.0" target="_blank" rel="noopener noreferrer">oa v0.15.0</a> (<a href="https://github.com/alexander-src/oa/pull/39" target="_blank" rel="noopener noreferrer">oa#39</a>), I pointed <code>oa compare --heap-track</code> at <code>oa profile-diff</code> using a synthetic pair of 60,000-line, 360,000-frame folded-stack files (two 8.9 MB profiles). The original implementation read every line into an owned <code>String</code>, split stacks into <code>Vec&lt;String&gt;</code>, and built a fresh <code>HashSet&lt;String&gt;</code> on every line just to deduplicate recursive frames so inclusive percentages could never exceed 100%. That single call path churned 87.0 MiB of temporary heap allocations and held 9.6 MiB live to diff 17.8 MB of text.
+        In <a href="https://github.com/alexander-src/oa/releases/tag/v0.15.0" target="_blank" rel="noopener noreferrer">oa v0.15.0</a> (<a href="https://github.com/alexander-src/oa/pull/39" target="_blank" rel="noopener noreferrer">oa#39</a>), running <code>oa compare --heap-track</code> on <code>oa profile-diff</code> with two 60,000-line, 360,000-frame folded-stack files (8.9 MB each) showed every line allocating an owned <code>String</code>, splitting frames into a <code>Vec&lt;String&gt;</code>, and building a fresh <code>HashSet&lt;String&gt;</code> just to deduplicate recursive frames so inclusive percentages stayed at or below 100%. That churned 87.0 MiB of transient heap and held 9.6 MiB live to diff 17.8 MB of text.
       </p>
       <p>
-        Rewriting <code>src/profile_diff.rs</code> replaced those per-line allocations with four zero-unsafe changes:
+        Rewriting <code>src/profile_diff.rs</code> cleared those per-line allocations with four safe changes:
       </p>
       <ul>
-        <li>Streamed folded-stack input in 64 KiB chunks, parsing sample counts directly from ASCII bytes and storing frame boundaries as <code>(usize, usize)</code> byte offsets inside one reusable <code>self.frames</code> buffer.</li>
-        <li>Added an inline zero-allocation deduplication scan for stacks up to 24 frames (falling back to a cleared reusable hash set only for deeper stacks), eliminating 60,000 per-line hash-set allocations on typical call stacks.</li>
-        <li>Switched internal aggregation tables to a zero-unsafe <code>FxHasher</code> map with borrowed <code>&amp;str</code> lookups so existing symbols never allocate a key <code>String</code> on cache hits.</li>
-        <li>Diffed folded profiles directly without materializing intermediate JSON reports, merged sorted symbol maps in two-pointer linear order, and used <code>select_nth_unstable_by</code> for <code>O(N + K log K)</code> top-K selection.</li>
+        <li>Read input in 64 KiB chunks, parse sample counts straight from ASCII bytes, and record frame boundaries as <code>(usize, usize)</code> offsets in one reusable <code>self.frames</code> buffer.</li>
+        <li>For stacks up to 24 frames, scan inline for duplicates with zero heap allocation, falling back to one cleared reusable <code>HashSet</code> only on deeper stacks, removing 60,000 per-line hash-set allocations on typical profiles.</li>
+        <li>Aggregate in a zero-unsafe <code>FxHasher</code> map with borrowed <code>&amp;str</code> lookups so already-seen frame names never allocate a key <code>String</code>.</li>
+        <li>Diff folded profiles directly without intermediate JSON reports, merge sorted symbol maps in linear two-pointer order, and pick top-K with <code>select_nth_unstable_by</code> in <code>O(N + K log K)</code>.</li>
       </ul>
       <pre tabindex="0" role="region" aria-label="Inline stack deduplication over byte-offset slices in oa/src/profile_diff.rs"><code>if frame_count &lt;= 24 {
     let mut leaf_seen = false;
@@ -163,15 +163,15 @@
     }
 }</code></pre>
       <p>
-        Verified with <code>oa compare --pairs 9 --warmup 2 --check-output</code> (100% SHA-256 identical across HTML, JSON, and text), wall time dropped from 90.02 ms to 21.95 ms (<strong>4.16x</strong>, 95% CI <code>[4.08x, 4.20x]</code>, <code>p = 0.0004</code>), Peak RSS fell 13.3%, peak live heap dropped <strong>-93.4%</strong> (9,593.2 KiB to 634.4 KiB), and total heap churn fell <strong>-98.7%</strong> (87,039.2 KiB to 1,139.3 KiB).
+        All outputs (HTML, JSON, and plain text) stayed byte-for-byte identical under <code>oa compare --pairs 9 --warmup 2 --check-output</code>: runtime fell from 90.02 to 21.95 ms (<strong>4.16x</strong>, 95% CI <code>[4.08x, 4.20x]</code>, <code>p = 0.0004</code>), Peak RSS dropped 13.3%, peak live heap dropped <strong>-93.4%</strong> (9,593.2 to 634.4 KiB), and total heap churn dropped <strong>-98.7%</strong> (87,039.2 to 1,139.3 KiB).
       </p>
 
       <h2>3. Canonical-path <code>TreeParseCache</code> and zero-clone <code>ClosureWalker</code></h2>
       <p>
-        Evaluating transitive dependency closures across an entire directory tree (<code>bincompat matrix --tree /usr/bin</code> or <code>bincompat check --tree /usr/bin</code>) exposes massive overlap: 833 executables in <code>/usr/bin</code> repeatedly depend on the same core shared libraries (<code>libc.so.6</code>, <code>libm.so.6</code>, <code>libgcc_s.so.1</code>, <code>libstdc++.so.6</code>). Walking each executable independently re-ran <code>fs::canonicalize()</code>, directory probes, ELF architecture header checks, and full symbol-table parses on the same DSOs hundreds of times.
+        Running <code>bincompat matrix --tree /usr/bin</code> or <code>bincompat check --tree /usr/bin</code> exposes heavy dependency overlap: 833 executables share the same core libraries (<code>libc.so.6</code>, <code>libm.so.6</code>, <code>libgcc_s.so.1</code>, <code>libstdc++.so.6</code>). Walking each binary independently re-ran <code>fs::canonicalize()</code>, directory checks, architecture header probes, and full symbol parses on the same DSOs hundreds of times.
       </p>
       <p>
-        The obvious cache design (retaining every parsed <code>Arc&lt;BinaryAnalysis&gt;</code> for the whole run) speeds up CPU time while duplicating symbol metadata in resident memory. Instead, <code>bincompat/src/tree.rs</code> separates lightweight graph state inside <code>TreeParseCache</code> from full ELF analysis inside <code>ClosureWalker</code>:
+        Caching every parsed <code>Arc&lt;BinaryAnalysis&gt;</code> for the whole run speeds up CPU time at the expense of resident memory. Instead, <code>bincompat/src/tree.rs</code> keeps compact graph state in <code>TreeParseCache</code> and holds full ELF analysis only transiently in <code>ClosureWalker</code>:
       </p>
       <pre tabindex="0" role="region" aria-label="Layered TreeParseCache structure in bincompat/src/tree.rs"><code>pub struct TreeParseCache {
     analyses: HashMap&lt;(PathBuf, bool, bool), Arc&lt;BinaryAnalysis&gt;&gt;,
@@ -183,7 +183,7 @@
     misses: usize,
 }</code></pre>
       <p>
-        During multi-root closure walks (<code>check_dependency_trees_with_cache</code> and <code>collect_dependency_tree_analyses_with_cache</code>), <code>ClosureWalker</code> tracks an <code>emitted_keys: BTreeSet&lt;PathBuf&gt;</code> across roots, caches only tiny <code>CachedDeps</code> edge lists (<code>DT_NEEDED</code>, <code>DT_RPATH</code>, <code>DT_RUNPATH</code>) plus canonical path and architecture probes, and parses each unique shared library once via owned <code>BinaryAnalysis</code> moves with zero clones. In <code>bincompat matrix</code>, analyzed inputs are dropped right after <code>evaluate_matrix()</code> finishes and before report rendering begins, keeping Peak RSS below the uncached baseline.
+        During multi-root walks (<code>check_dependency_trees_with_cache</code> and <code>collect_dependency_tree_analyses_with_cache</code>), <code>ClosureWalker</code> tracks <code>emitted_keys: BTreeSet&lt;PathBuf&gt;</code> across roots, caches only tiny <code>CachedDeps</code> edges (<code>DT_NEEDED</code>, <code>DT_RPATH</code>, <code>DT_RUNPATH</code>) plus canonical path and arch probes, and parses each unique DSO once via owned <code>BinaryAnalysis</code> moves with zero cloning. In <code>bincompat matrix</code>, those analyses drop at the end of <code>evaluate_matrix()</code> before report rendering starts, leaving Peak RSS below the uncached run.
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="oa compare verified benchmarks for oa profile-diff and bincompat TreeParseCache">
@@ -225,7 +225,7 @@
         </table>
       </div>
       <p>
-        Every run produced identical stdout SHA-256 hashes between baseline and candidate binaries. To harden the cache and matrix renderers against hostile inputs, <code>tests/fuzz_verdef_and_matrix.rs</code> exercises 2,000 deterministic adversarial cases: 1,200 malformed <code>.gnu.version_d</code>, LLD/mold shared-<code>Verdaux</code>, and section-stripped <code>PT_DYNAMIC</code> binary mutations plus 800 hostile filename, SONAME, and symbol matrix renders checked for strict RFC 4180 CSV round-trip fidelity, RFC 8259 JSON validity, HTML XSS escaping, and exact cache vs uncached parity.
+        Every run produced identical stdout SHA-256 hashes between baseline and candidate. To test the cache and matrix renderers against adversarial inputs, <code>tests/fuzz_verdef_and_matrix.rs</code> exercises 2,000 cases: 1,200 malformed <code>.gnu.version_d</code>, LLD/mold shared-<code>Verdaux</code>, and section-stripped <code>PT_DYNAMIC</code> mutations, plus 800 hostile filename, SONAME, and symbol matrix renders checked for RFC 4180 CSV round-trip fidelity, RFC 8259 JSON validity, HTML XSS escaping, and exact cache vs uncached parity.
       </p>
 
       <h2>4. Reproduce locally</h2>
@@ -244,9 +244,9 @@ bincompat matrix /usr/bin --tree --format csv -o distro-matrix.csv</code></pre>
 
       <h2>Limitations</h2>
       <ul>
-        <li><code>convto validate --schema</code> implements core Draft 2020-12 structural, numeric, string-format, and combinator keywords without pulling in a regex engine or HTTP client; external <code>$ref</code> URI resolution and arbitrary ECMA-262 <code>pattern</code> regexes are intentionally out of scope.</li>
-        <li><code>oa profile-diff</code> inline deduplication handles stacks up to 24 frames with zero heap allocation; deeply recursive call stacks (&gt;24 frames) fall back cleanly to a reusable hash set rather than truncating frame attribution.</li>
-        <li><code>bincompat</code>'s <code>TreeParseCache</code> is scoped to a single CLI invocation and caches static ELF64 loader metadata only; dynamically opened <code>dlopen()</code> plugins still require runtime tracing.</li>
+        <li><code>convto validate --schema</code> covers core Draft 2020-12 structural, numeric, string-format, and combinator keywords without adding a regex engine or HTTP client; remote <code>$ref</code> fetching and arbitrary ECMA-262 <code>pattern</code> regexes are out of scope.</li>
+        <li><code>oa profile-diff</code> deduplicates stacks up to 24 frames inline with zero heap allocation; deeper call stacks fall back to one reusable hash set rather than truncating attribution.</li>
+        <li><code>TreeParseCache</code> lives for one CLI invocation and caches static ELF64 metadata only; plugins loaded via <code>dlopen()</code> still need runtime tracing.</li>
       </ul>
     </main>
 

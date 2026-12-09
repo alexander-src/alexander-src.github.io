@@ -65,45 +65,45 @@
       </p>
 
       <p>
-        When compiling portable Linux releases or writing binary relinkers and instruction-lowering passes (such as lowering FMA3 or AVX2 down to baseline AVX), a single unlowered instruction in a rarely executed branch raises <code>SIGILL</code> on older CPUs. Standard unit tests only catch code paths that actually run.
+        When building portable Linux releases or writing binary relinkers and instruction-lowering passes (such as lowering FMA3 or AVX2 down to baseline AVX), missing just one instruction, perhaps only reached through an obscure branch, is enough to trigger <code>SIGILL</code> on older CPUs. Standard unit tests only catch paths that actually execute.
       </p>
       <p>
-        To verify binaries statically in CI, I built <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a>: a zero-dependency, <code>#![forbid(unsafe_code)]</code> Rust tool covering Linux ELF64, macOS Mach-O/Universal Fat (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and COFF64 <code>.obj</code>/<code>.lib</code> static archives across x86-64, AArch64, and RISC-V 64. It resynchronizes on <code>STT_FUNC</code> symbol boundaries, decodes 73 features across 19 built-in profiles plus custom TOML <code>[profiles.&lt;name&gt;]</code>, runs single-pass <code>isa-audit matrix</code> tables, records sample offsets and raw bytes (<code>--show-offsets</code>/<code>--show-bytes</code>), diffs builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), ships <code>isa-audit explain</code>, dark/light HTML reports, XML 1.0 JUnit, <code>isa-audit man</code>, shell and PowerShell completions, and a composite <code>action.yml</code>, and emits Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 reports.
+        So I wrote <a href="https://github.com/alexander-src/isa-audit" target="_blank" rel="noopener noreferrer">isa-audit</a> to check binaries statically in CI. There are no external dependencies and no unsafe code (<code>#![forbid(unsafe_code)]</code>). Supported formats are Linux ELF64, macOS Mach-O and Universal Fat binaries (<code>x86_64</code>/<code>arm64</code>), Windows PE32+ (<code>AMD64</code>/<code>ARM64</code>), and COFF64 <code>.obj</code>/<code>.lib</code> static archives across x86-64, AArch64, and RISC-V 64. Symbols (<code>STT_FUNC</code>) are used to resynchronize decoding. There are 19 built-in profiles covering 73 features, and custom ones can be added in TOML (<code>[profiles.&lt;name&gt;]</code>). It runs single-pass <code>isa-audit matrix</code> tables, shows sample offsets and raw instruction bytes (<code>--show-offsets</code>/<code>--show-bytes</code>), diffs other builds and RFC 8259 JSON baselines (<code>diff --by-symbol</code>, <code>diff -r</code>), and ships <code>isa-audit explain</code>, dark/light HTML reports, XML 1.0 JUnit, <code>isa-audit man</code>, shell and PowerShell completions, a composite <code>action.yml</code>, and Text, JSON, Markdown, or GitHub Code Scanning SARIF 2.1.0 output.
       </p>
 
       <h2>Design constraints set before writing code</h2>
       <ul>
-        <li>Zero external crates in <code>Cargo.toml</code> so offline builds stay under a second and the stripped binary stays small (427 KB).</li>
-        <li><code>#![forbid(unsafe_code)]</code> across the entire crate with checked arithmetic and slice bounds on every ELF header and section offset.</li>
-        <li>Exit code <code>0</code> on pass, <code>1</code> on forbidden ISA instruction, and <code>2</code> on I/O or malformed ELF input.</li>
-        <li>Integration tests that compile real C++ kernels with <code>g++ -O2</code> across six different <code>-m*</code> flag combinations instead of relying only on hand-crafted byte arrays.</li>
+        <li>No external crates in <code>Cargo.toml</code>: very fast offline builds (under 1 second) and a small stripped binary (427 KB).</li>
+        <li><code>#![forbid(unsafe_code)]</code> across the entire crate, with checked arithmetic and slice bounds on every ELF header and section offset.</li>
+        <li>Return <code>0</code> if OK, <code>1</code> on any disallowed instruction, and <code>2</code> on I/O errors or malformed files.</li>
+        <li>Real C++ kernels compiled with <code>g++ -O2</code> across six <code>-m*</code> flag combinations instead of relying only on hand-crafted byte arrays.</li>
       </ul>
 
       <h2>Bug 1: Symbol attribution dropped on relocatable object files</h2>
       <p>
-        The initial ELF64 symbol loader ignored entries where <code>st_value == 0</code> to filter out undefined external imports. Every synthetic linked <code>ET_EXEC</code> test passed because <code>.text</code> started at virtual address <code>0x401000</code>.
+        I was skipping all symbols with <code>st_value == 0</code>, assuming they must be undefined external imports. Every synthetic linked <code>ET_EXEC</code> test passed because <code>.text</code> started at <code>0x401000</code>.
       </p>
       <p>
-        As soon as the GCC ground-truth test compiled a real object file (<code>g++ -c -O2 -mavx -mfma -o kernel.o</code>), attribution for <code>fma3_kernel</code> silently returned <code>None</code>. In <code>ET_REL</code> object files, the first function in <code>.text</code> legitimately lives at offset <code>0x0</code>, and multiple executable sections can share offset <code>0x0</code>.
+        As soon as the GCC ground-truth test compiled a real object file (<code>g++ -c -O2 -mavx -mfma -o kernel.o</code>), no instructions were attributed to <code>fma3_kernel</code>. In an <code>ET_REL</code> object file, the first function in <code>.text</code> starts at offset <code>0x0</code>, and multiple executable sections can share offset <code>0x0</code>.
       </p>
       <p>
-        <strong>Fix:</strong> Replaced the heuristic with proper ELF semantics (<code>st_shndx != SHN_UNDEF</code>) and scoped symbol lookups by <code>(section_index, vaddr)</code> so symbols in separate relocatable sections never collide.
+        <strong>Fix:</strong> Use <code>st_shndx != SHN_UNDEF</code> and scope symbol lookups by <code>(section_index, vaddr)</code> so symbols in separate relocatable sections never collide.
       </p>
 
       <h2>Bug 2: 26 false positives from baseline <code>tzcnt</code></h2>
       <p>
-        Following standard opcode tables, the decoder initially mapped <code>F3 0F BC</code> (<code>tzcnt</code>) to BMI1. Auditing <code>isa-audit</code>'s own release binary caught the flaw immediately: it claimed a baseline <code>x86-64-v1</code> Rust binary required <code>x86-64-v3</code> because of 26 BMI1 instructions. Inspecting address <code>0x36574</code> in <code>objdump -d</code> showed why:
+        <code>tzcnt</code> (<code>F3 0F BC</code>) was initially assigned to BMI1 following standard x86 opcode tables. Running <code>isa-audit</code> on its own release binary caught the flaw right away: it claimed a baseline <code>x86-64-v1</code> Rust binary required <code>x86-64-v3</code> because of 26 BMI1 instructions. Looking up address <code>0x36574</code> with <code>objdump -d</code> made the problem clear:
       </p>
       <pre tabindex="0" role="region" aria-label="objdump disassembly of baseline tzcnt"><code>36570: 85 c0          test   %eax,%eax
 36572: 74 0e          je     36582
 36574: f3 0f bc c0    tzcnt  %eax,%eax   ; executes as rep bsf on pre-BMI1 CPUs</code></pre>
       <p>
-        On pre-BMI1 x86-64 CPUs, <code>F3 0F BC</code> executes as <code>rep bsf</code> without raising <code>#UD</code> or <code>SIGILL</code> and returns the same result for non-zero inputs. Rust and LLVM intentionally emit it behind a zero check in baseline builds. Reclassifying <code>F3 0F BC</code> as baseline eliminated all 26 false positives while preserving strict detection for faulting VEX-encoded BMI1 instructions (<code>andn</code>, <code>blsr</code>, <code>blsmsk</code>, <code>blsi</code>, <code>bextr</code>).
+        <code>F3 0F BC</code> is valid on all x86-64 processors (executing as <code>rep bsf</code> without raising <code>#UD</code> or <code>SIGILL</code>), giving the same answer for non-zero inputs, which rustc and LLVM intentionally emit behind a zero check in baseline builds. Reclassifying <code>F3 0F BC</code> as baseline cleared all 26 false positives, while faulting VEX-encoded BMI1 instructions (<code>andn</code>, <code>blsr</code>, <code>blsmsk</code>, <code>blsi</code>, <code>bextr</code>) continue to be caught.
       </p>
 
       <h2>Measured benchmarks</h2>
       <p>
-        Single-threaded release build measured over 100 iterations on Linux x86-64:
+        Single-threaded release build, measured over 100 iterations on Linux x86-64:
       </p>
       <div class="table-scroll" tabindex="0" role="region" aria-label="isa-audit single-threaded decode benchmarks">
         <table class="data-table">
@@ -143,7 +143,7 @@
       </div>
 
       <p>
-        Every commit runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, 151 unit and integration tests, a 195.9k-case fuzz suite (including byte-by-byte ELF truncation fuzzing), six GCC ground-truth kernels, 154 <code>llvm-mc</code> vectors, and cross-platform CLI integration tests across Ubuntu, macOS, and Windows in GitHub Actions.
+        On each push, CI runs <code>cargo fmt --check</code>, <code>cargo clippy --all-targets -- -D warnings</code>, 151 unit and integration tests, a 195.9k-case fuzz suite (including byte-by-byte ELF truncations), six GCC ground-truth C++ kernels, 154 <code>llvm-mc</code> vectors, and CLI integration tests across Ubuntu, macOS, and Windows.
       </p>
     </main>
 

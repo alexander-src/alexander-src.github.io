@@ -65,10 +65,10 @@
       </p>
 
       <p>
-        Synthetic unit tests keep parsers honest on small fixtures, yet production inputs expose two failure modes that small tests hide. First, real toolchains emit valid binary layouts that contradict textbook assumptions. Second, quadratic bookkeeping and repeated parse passes stay invisible on ten-line files and blow up as soon as a tool faces 42,000 XML elements, 80,000 CSV rows, or 1,844 shared libraries in <code>/usr/lib</code>.
+        Unit tests keep parsers honest on small fixtures, yet real-world data exposes at least two problems small tests hide. Real compilers and linkers emit valid layouts that contradict textbook assumptions, and quadratic loops or repeated parse passes stay invisible on ten-line files until a tool hits 42,000 XML elements, 80,000 CSV rows, or all 1,844 DSOs under <code>/usr/lib</code>.
       </p>
       <p>
-        While shipping single-pass compatibility matrices and running <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> benchmarks across three zero-dependency Rust tools, profiling real corpora surfaced a genuine LLD and mold <code>DT_VERDEF</code> bug, removed a 642x quadratic XML parser cliff, cut peak memory by up to 67.4% in streaming statistics, and replaced N-pass CI shell loops with single-pass compatibility matrices. Every speedup below was verified with <code>oa compare --pairs 9 --warmup 2 --check-output --metric pareto</code> and bit-for-bit identical output SHA-256 hashes.
+        While building single-pass compatibility matrices and running <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> across three zero-dependency Rust tools, profiling real corpora surfaced a genuine LLD and mold <code>DT_VERDEF</code> bug, removed a 642x quadratic XML parser cliff, cut peak memory by up to 67.4% in streaming stats, and replaced N-pass CI shell loops with single-pass matrices. Every speedup below ran under <code>oa compare --pairs 9 --warmup 2 --check-output --metric pareto</code> with identical output SHA-256 hashes.
       </p>
 
       <figure class="article-figure arch-figure">
@@ -120,13 +120,13 @@
 
       <h2>1. Profiling 1,844 real DSOs caught an LLD and mold <code>DT_VERDEF</code> bug</h2>
       <p>
-        Before benchmarking <code>bincompat exports</code>, I pointed it at every ELF64 shared library under <code>/usr/lib</code> on an Arch Linux workstation: 1,844 real production DSOs compiled with GCC, Clang, GNU ld, LLD, and mold. Our unit tests, 1,600+ fuzz inputs, and GNU <code>nm</code>/<code>readelf</code> parity checks on <code>libc.so.6</code>, <code>libm.so.6</code>, <code>libz.so.1</code>, and <code>libstdc++.so.6</code> had all passed.
+        Before benchmarking <code>bincompat exports</code>, I ran it across all 1,844 ELF64 shared libraries under <code>/usr/lib</code> on an Arch Linux machine (compiled with GCC, Clang, GNU ld, LLD, and mold). Our unit tests, 1,600+ fuzz inputs, and GNU <code>nm</code>/<code>readelf</code> checks on <code>libc.so.6</code>, <code>libm.so.6</code>, <code>libz.so.1</code>, and <code>libstdc++.so.6</code> had all passed.
       </p>
       <p>
-        On the full <code>/usr/lib</code> corpus, three libraries immediately tripped <code>BincompatError::CorruptVerdef</code> with a cycle diagnostic at byte offset 40 inside <code>.gnu.version_d</code>: <code>libgallium-26.2.5-arch3.1.so</code>, <code>libjansson.so.4.15.1</code>, and <code>libjson-glib-1.0.so.0.1000.8</code>. None of those libraries was corrupt. Inspecting their <code>SHT_GNU_VERDEF</code> tables showed why: GNU ld emits a fresh <code>Elf64_Verdaux</code> chain for each <code>Elf64_Verdef</code> entry, whereas LLD and mold deduplicate identical parent <code>Elf64_Verdaux</code> records across separate <code>Elf64_Verdef</code> entries to save bytes.
+        On the full <code>/usr/lib</code> set, three libraries immediately tripped <code>BincompatError::CorruptVerdef</code> reporting a cycle at byte offset 40 in <code>.gnu.version_d</code>: <code>libgallium-26.2.5-arch3.1.so</code>, <code>libjansson.so.4.15.1</code>, and <code>libjson-glib-1.0.so.0.1000.8</code>. None of them was actually corrupt. GNU ld writes a fresh <code>Elf64_Verdaux</code> chain for each <code>Elf64_Verdef</code> entry, whereas LLD and mold share identical parent <code>Elf64_Verdaux</code> records across separate <code>Elf64_Verdef</code> entries to save bytes.
       </p>
       <p>
-        In <code>bincompat/src/elf.rs</code>, both <code>parse_verdef_from_source()</code> (used for section-stripped <code>PT_DYNAMIC</code> binaries) and <code>parse_verdef_section()</code> had allocated one table-wide <code>visited_aux: SmallVisited</code> set outside the <code>Verdef</code> loop. The second version entry pointing into a shared <code>Verdaux</code> tail looked like a cycle even though each individual entry's parent chain remained acyclic. Moving <code>visited_aux</code> inside each <code>Verdef</code> iteration in <a href="https://github.com/alexander-src/bincompat/pull/28" target="_blank" rel="noopener noreferrer">bincompat#28</a> fixed all three system libraries while keeping genuine intra-entry cycle rejection intact:
+        In <code>bincompat/src/elf.rs</code>, both <code>parse_verdef_from_source()</code> (for section-stripped <code>PT_DYNAMIC</code> files) and <code>parse_verdef_section()</code> allocated a single table-wide <code>visited_aux: SmallVisited</code> outside the <code>Verdef</code> loop, making any second entry pointing into a shared <code>Verdaux</code> tail look cyclic. Moving <code>visited_aux</code> inside each <code>Verdef</code> iteration in <a href="https://github.com/alexander-src/bincompat/pull/28" target="_blank" rel="noopener noreferrer">bincompat#28</a> fixed all three DSOs while keeping genuine intra-entry cycle checks intact:
       </p>
       <pre tabindex="0" role="region" aria-label="Per-Verdef visited_aux scoping in bincompat/src/elf.rs"><code>let mut visited_verdef = SmallVisited::new();
 let mut vd_rel = 0u64;
@@ -144,15 +144,15 @@ for vd_idx in 0..verdef_num {
             return Err(BincompatError::CorruptVerdef { /* ... */ });
         }</code></pre>
       <p>
-        Regression tests in <code>tests/exports_and_verdef.rs</code> now construct both sectioned and section-stripped ELF64 binaries with shared <code>Elf64_Verdaux</code> offsets alongside true cyclic chains so the parser cannot regress on either path.
+        Regression tests in <code>tests/exports_and_verdef.rs</code> build sectioned and section-stripped ELF64 binaries containing both shared <code>Elf64_Verdaux</code> records and true cyclic chains so neither path can regress.
       </p>
 
       <h2>2. Eliminating a 642x quadratic XML parser cliff and cutting stats RSS by 67%</h2>
       <p>
-        In <a href="https://github.com/alexander-src/convto/pull/31" target="_blank" rel="noopener noreferrer">convto#31</a> (shipped in <a href="https://github.com/alexander-src/convto/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">convto v0.7.0</a>), profiling a 1.5 MB XML fixture with 42,000 elements immediately turned up a single line dominating wall time: <code>convto fmt --stdout</code> took 14,815.50 ms. Inside <code>src/data.rs</code>, <code>XmlParser::parse_element()</code> computed <code>let open_line = self.line_at(self.pos);</code> at the top of every opening tag so error messages could cite the element's starting line.
+        In <a href="https://github.com/alexander-src/convto/pull/31" target="_blank" rel="noopener noreferrer">convto#31</a> (shipped in <a href="https://github.com/alexander-src/convto/releases/tag/v0.7.0" target="_blank" rel="noopener noreferrer">convto v0.7.0</a>), profiling a 1.5 MB XML file with 42,000 elements showed <code>convto fmt --stdout</code> spending almost all of its 14,815.50 ms inside one line: <code>XmlParser::parse_element()</code> in <code>src/data.rs</code> called <code>self.line_at(self.pos)</code> at the top of every opening tag just to report a line number on error.
       </p>
       <p>
-        Because <code>line_at(pos)</code> scanned the prefix <code>&amp;self.bytes[..pos]</code> counting newline bytes on every element, parsing 42,000 elements turned linear work into an <code>O(N^2)</code> sweep over roughly 30 billion bytes. Deferring line calculation strictly to error paths removed the quadratic cliff completely. While touching <code>XmlParser</code>, I also replaced owned <code>String</code> tag, attribute, and child keys with borrowed <code>&amp;'a str</code> slices, switched duplicate-attribute and repeated-child maps to lazy <code>Option&lt;HashSet&gt;</code> / <code>Option&lt;HashMap&gt;</code> promotion at 16 entries, added ASCII byte fast paths for XML identifiers, and added an element-only fast path in <code>write_xml_element()</code>:
+        Because <code>line_at(pos)</code> counted newline bytes across <code>&amp;self.bytes[..pos]</code> on every element, 42,000 tags turned into an <code>O(N^2)</code> scan over roughly 30 GB. Moving that line lookup strictly into error paths removed the cliff. While editing <code>XmlParser</code>, I also switched tag, attribute, and child keys to borrowed <code>&amp;'a str</code> instead of owned <code>String</code>, promoted duplicate-attribute and repeated-child maps lazily to <code>Option&lt;HashSet&gt;</code> / <code>Option&lt;HashMap&gt;</code> at 16 entries, added ASCII name fast paths, and added an element-only fast path in <code>write_xml_element()</code>:
       </p>
       <pre tabindex="0" role="region" aria-label="Lazy line calculation and borrowed keys in convto/src/data.rs"><code>fn parse_element(&amp;mut self) -&gt; Result&lt;(&amp;'a str, Value), String&gt; {
     let open_pos = self.pos;
@@ -168,20 +168,20 @@ for vd_idx in 0..verdef_num {
     let mut attrs: Vec&lt;(&amp;'a str, Value)&gt; = Vec::new();
     let mut seen_attrs: Option&lt;HashSet&lt;&amp;'a str&gt;&gt; = None;</code></pre>
       <p>
-        Wall time on the 42,000-element XML workload dropped from 14,815.50 ms to 23.05 ms (<strong>642.26x</strong> faster, 95% CI <code>[624.18x, 689.09x]</code>, <code>p = 0.0004</code>) with identical SHA-256 output.
+        Wall time for the 42,000-element XML workload dropped from 14,815.50 ms to 23.05 ms (<strong>642.26x</strong> faster, 95% CI <code>[624.18x, 689.09x]</code>, <code>p = 0.0004</code>), with identical SHA-256 output.
       </p>
       <p>
-        In the same PR, profiling <code>convto stats --json</code> on 80,000 CSV rows (4.9 MB) and 60,000 JSONL records (8.8 MB) pointed to two different costs: materializing the entire parsed AST in memory before summarizing, and calling <code>format!()</code> on every cell to insert into one string <code>HashSet</code> for distinct-value counts. Replacing that generic set in <code>src/stats.rs</code> with typed zero-allocation buckets (a <code>u8</code> bitmask for booleans, <code>HashSet&lt;i64&gt;</code> for integers, <code>HashSet&lt;u64&gt;</code> for float bits, and <code>HashSet&lt;String&gt;</code> only for strings) plus direct streaming readers (<code>for_each_delimited_row</code> and <code>for_each_jsonl_value</code>) doubled throughput while cutting peak RSS by 63.4% on CSV and 67.4% on JSONL.
+        In the same PR, profiling <code>convto stats --json</code> on 80,000 CSV rows (4.9 MB) and 60,000 JSONL records (8.8 MB) pointed to two costs: building the entire parsed AST before summarizing, and calling <code>format!()</code> on every value to insert into one string <code>HashSet</code> for distinct counts. Switching <code>src/stats.rs</code> to typed zero-allocation buckets (a <code>u8</code> bitmask for booleans, <code>HashSet&lt;i64&gt;</code> for ints, <code>HashSet&lt;u64&gt;</code> for float bits, and <code>HashSet&lt;String&gt;</code> only for strings) alongside direct streaming readers (<code>for_each_delimited_row</code> and <code>for_each_jsonl_value</code>) roughly doubled throughput while cutting peak RSS by 63.4% on CSV and 67.4% on JSONL.
       </p>
 
       <h2>3. Batch <code>bincompat exports</code> across 1,844 shared libraries</h2>
       <p>
-        After fixing the LLD/mold <code>DT_VERDEF</code> parser bug, profiling <code>bincompat exports -r /usr/lib</code> across all 1,844 DSOs (190.9 MB of text output, 205.4 MB of JSON output) exposed three bottlenecks in <code>src/elf.rs</code> and <code>src/exports.rs</code>:
+        After fixing the LLD/mold <code>DT_VERDEF</code> bug, profiling <code>bincompat exports -r /usr/lib</code> across all 1,844 libraries (190.9 MB text, 205.4 MB JSON) showed three bottlenecks in <code>src/elf.rs</code> and <code>src/exports.rs</code>:
       </p>
       <ul>
-        <li><code>exports</code> called the full ELF analyzer, parsing <code>DT_VERNEED</code> imports, <code>PT_GNU_PROPERTY</code> notes, and stack-canary checks that the exports renderer threw away. Adding <code>InternalAnalyzeConfig</code> lets export-only runs parse only SONAME, <code>.dynsym</code>, <code>.gnu.version</code>, and <code>.gnu.version_d</code>.</li>
-        <li>Rendering allocated a new <code>qualified_name()</code> <code>String</code> per symbol to measure column width and write lines, and escaped JSON strings character by character. Adding a zero-allocation <code>qualified_name_len()</code> helper, direct buffer writes, a 256-entry JSON escape lookup table, and compiled ASCII wildcard matching for <code>--filter</code> removed the per-symbol allocation churn.</li>
-        <li>Collecting all 1,844 <code>BinaryAnalysis</code> structs in memory before formatting kept peak RSS high. Formatting each library into worker-local chunks and dropping <code>BinaryAnalysis</code> immediately cut peak memory by 23.9% to 64.5%.</li>
+        <li><code>exports</code> ran the full analyzer, parsing <code>DT_VERNEED</code> imports, <code>PT_GNU_PROPERTY</code> notes, and stack-canary checks that export output never uses. Adding <code>InternalAnalyzeConfig</code> limits export runs to SONAME, <code>.dynsym</code>, <code>.gnu.version</code>, and <code>.gnu.version_d</code>.</li>
+        <li>Rendering allocated a fresh <code>qualified_name()</code> <code>String</code> per symbol to measure widths and print lines, and escaped JSON strings character by character. Adding a zero-allocation <code>qualified_name_len()</code> helper, direct buffer writes, a 256-entry JSON escape LUT, and compiled ASCII wildcard matching for <code>--filter</code> cleared the churn.</li>
+        <li>Holding all 1,844 <code>BinaryAnalysis</code> structs in memory before formatting kept peak RSS high. Rendering into worker-local chunks and dropping each <code>BinaryAnalysis</code> right away cut peak RSS by 23.9% to 64.5%.</li>
       </ul>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="oa compare verified Round 6 benchmarks across convto and bincompat">
@@ -241,18 +241,18 @@ for vd_idx in 0..verdef_num {
         </table>
       </div>
       <p>
-        All seven rows ran <code>oa compare --pairs 9 --warmup 2 --check-output --metric pareto</code> with bit-for-bit identical stdout SHA-256 hashes between baseline and candidate binaries.
+        All seven cases ran under <code>oa compare --pairs 9 --warmup 2 --check-output --metric pareto</code> with identical stdout SHA-256 hashes between baseline and candidate.
       </p>
 
       <h2>4. Single-pass compatibility matrices and bounded static archives</h2>
       <p>
-        Release engineers rarely want a binary yes/no answer for one target alone. They want to know the oldest CPU profile or Linux distribution a build actually supports, and which exact instruction or symbol blocks the next older tier. Wrapping <code>isa-audit check</code> or <code>bincompat check</code> in a shell loop over 15 or 19 targets works, but it re-reads and re-decodes every executable byte N times.
+        Knowing whether a build passes one CPU or distro target alone is rarely enough; release engineers want to see the oldest tier a binary actually supports and which instruction or symbol blocks the next older one. Looping <code>isa-audit check</code> or <code>bincompat check</code> across 15 or 19 targets in shell works, but it reads and decodes every executable byte N times.
       </p>
       <p>
-        In <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">isa-audit v0.9.0</a> (<a href="https://github.com/alexander-src/isa-audit/pull/30" target="_blank" rel="noopener noreferrer">#30</a>, <a href="https://github.com/alexander-src/isa-audit/pull/31" target="_blank" rel="noopener noreferrer">#31</a>), I extended container loading to 64-bit Windows COFF <code>.obj</code> and MSVC/LLVM <code>.lib</code> static archives in <code>src/pe.rs</code> (covering <code>AMD64</code> <code>0x8664</code> and <code>ARM64</code> <code>0xAA64</code> while skipping short Windows import stubs starting with <code>0x0000 0xFFFF</code>) and added a hard DoS cap of <code>MAX_ARCHIVE_MEMBERS = 100_000</code> (<code>ArchiveError::TooManyMembers</code>) in <code>src/archive.rs</code> backed by 1,500 mutated archive and COFF64 fuzz inputs. On top of that single decode pass, <code>isa-audit matrix</code> (<code>src/matrix.rs</code>) evaluates every built-in profile for the binary's architecture plus custom <code>[profiles.&lt;name&gt;]</code> entries from <code>isa-audit.toml</code> and reports <code>minimum_profile</code>. Recording per-feature suppression counts in <code>src/analyzer.rs</code> during the single decode pass lets <code>--allow-symbol</code> and <code>--ignore-ifunc</code> flip affected profiles from <code>FAIL</code> to <code>PASS</code> with zero extra disassembly.
+        In <a href="https://github.com/alexander-src/isa-audit/releases/tag/v0.9.0" target="_blank" rel="noopener noreferrer">isa-audit v0.9.0</a> (<a href="https://github.com/alexander-src/isa-audit/pull/30" target="_blank" rel="noopener noreferrer">#30</a>, <a href="https://github.com/alexander-src/isa-audit/pull/31" target="_blank" rel="noopener noreferrer">#31</a>), I added 64-bit Windows COFF <code>.obj</code> and MSVC/LLVM <code>.lib</code> loading in <code>src/pe.rs</code> (<code>AMD64</code> <code>0x8664</code> and <code>ARM64</code> <code>0xAA64</code>, skipping <code>0x0000 0xFFFF</code> short import stubs) and a DoS cap of <code>MAX_ARCHIVE_MEMBERS = 100_000</code> (<code>ArchiveError::TooManyMembers</code>) in <code>src/archive.rs</code> tested with 1,500 mutated archive and COFF64 fuzz cases. From that single decode pass, <code>isa-audit matrix</code> (<code>src/matrix.rs</code>) evaluates every built-in profile for the architecture plus custom <code>[profiles.&lt;name&gt;]</code> entries from <code>isa-audit.toml</code> and prints <code>minimum_profile</code>. Tracking per-feature suppression counts in <code>src/analyzer.rs</code> lets <code>--allow-symbol</code> and <code>--ignore-ifunc</code> flip affected profiles to <code>PASS</code> with zero extra disassembly.
       </p>
       <p>
-        <code>bincompat matrix</code> (<code>src/matrix.rs</code> in <a href="https://github.com/alexander-src/bincompat/pull/28" target="_blank" rel="noopener noreferrer">bincompat#28</a>) follows the exact same separation. It parses each ELF64 file, recursive directory tree, or <code>--tree</code> transitive dependency closure once, evaluates all 15 built-in Linux distro baselines (14 glibc targets from <code>centos-7</code> to <code>ubuntu-26.04</code> plus <code>alpine</code>/musl) with full <code>--config</code>, <code>--allow-symbol</code>, <code>--ignore-weak-symbols</code>, and hardening flags, and emits <code>supported_targets</code>, <code>oldest_glibc_target</code>, and blocking <code>BC001</code> to <code>BC016</code> rule IDs across Text, JSON, Markdown, and self-contained dark/light HTML reports.
+        <code>bincompat matrix</code> (<code>src/matrix.rs</code> in <a href="https://github.com/alexander-src/bincompat/pull/28" target="_blank" rel="noopener noreferrer">bincompat#28</a>) uses the same split: parse each ELF64 binary, directory walk, or <code>--tree</code> closure once, apply all 15 built-in Linux distro baselines (14 glibc targets from <code>centos-7</code> to <code>ubuntu-26.04</code> plus <code>alpine</code>/musl) with full <code>--config</code>, <code>--allow-symbol</code>, <code>--ignore-weak-symbols</code>, and hardening options, and output <code>supported_targets</code>, <code>oldest_glibc_target</code>, and blocking <code>BC001</code> to <code>BC016</code> rule IDs as Text, JSON, Markdown, or self-contained dark/light HTML.
       </p>
 
       <h2>5. Reproduce locally</h2>
@@ -269,9 +269,9 @@ convto schema ./benchmarks.jsonl --strict</code></pre>
 
       <h2>Limitations</h2>
       <ul>
-        <li><code>isa-audit matrix</code> and <code>bincompat matrix</code> inspect static binary metadata and executable sections; runtime CPU dispatch behind function pointers or dynamic <code>dlopen()</code> libraries remains invisible to static analysis.</li>
-        <li>In <code>convto stats</code>, distinct-value tracking is capped at 100,000 unique values per column to keep streaming RSS bounded on multi-million-row inputs; overflow sets <code>unique_capped: true</code> explicitly instead of spilling to disk.</li>
-        <li>Single-pass <code>bincompat exports</code> filtering relies on exact symbol and ASCII glob matching rather than regex engines to preserve zero external crates and predictable linear matching time.</li>
+        <li><code>isa-audit matrix</code> and <code>bincompat matrix</code> only see static metadata and executable sections; runtime CPU dispatch behind function pointers or libraries loaded via <code>dlopen()</code> remain invisible.</li>
+        <li><code>convto stats</code> caps distinct-value tracking at 100,000 unique values per column so memory stays bounded on large inputs, setting <code>unique_capped: true</code> rather than spilling to temporary files.</li>
+        <li>Single-pass <code>bincompat exports</code> filtering uses exact names and ASCII globs rather than a regex engine to keep zero external crates and linear matching time.</li>
       </ul>
     </main>
 

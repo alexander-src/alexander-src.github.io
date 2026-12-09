@@ -65,47 +65,47 @@
       </p>
 
       <p>
-        Performance pull requests fail in two predictable ways: the author optimizes code that was never on the critical path, or the benchmark runs sequentially on a noisy machine and reports a speedup that disappears under thermal drift or breaks edge-case behavior.
+        Most performance PRs fall foul of one of two problems: optimizing code that is not on a hot path, or running sequential benchmarks on a noisy machine where speedups disappear under thermal drift or subtly break edge cases.
       </p>
       <p>
-        I built <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> to enforce a stricter loop across Rust, C, C++20, and Python repositories: profile CPU and live heap first, test every candidate edit in balanced interleaved A/B pairs (<code>ABBA</code>) with bootstrap 95% confidence intervals and Mann-Whitney U p-values, verify bit-identical SHA-256 stdout across option matrices, and run upstream unit tests plus sanitizers or differential fuzzing before keeping any change.
+        I wrote <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> to be stricter about all of those points across Rust, C, C++20, and Python repositories: profile CPU and live heap first, run candidate edits in balanced interleaved <code>ABBA</code> pairs with bootstrapped 95% CIs and Mann-Whitney U p-values, verify bit-identical SHA-256 stdout across option combinations, and run existing tests plus sanitizers or differential fuzzing before keeping any change.
       </p>
 
       <h2>1. Cutting Peak RSS by 56.6% to 72.6% in <code>bootandy/dust</code></h2>
       <p>
-        Walking <code>/usr/share</code> (205,521 files, 8,532 directories) in <a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a> took 42.5 ms and peaked at 67.2 MiB of resident memory. Profiling and heap inspection pointed to three allocations scaling linearly with total file count rather than output tree size:
+        Walking <code>/usr/share</code> (205,521 files, 8,532 directories) in <a href="https://github.com/bootandy/dust/pull/664" target="_blank" rel="noopener noreferrer">bootandy/dust #664</a> took 42.5 ms and peaked at 67.2 MiB RSS. Both CPU and heap profiles pointed to three structures scaling with total files visited rather than output size:
       </p>
       <ul>
-        <li><code>walk.rs</code> materialized a full <code>Node</code> with a heap-allocated <code>PathBuf</code> for every file in every directory even when <code>-D</code> (directories only) or default display limits could never render non-top-k leaf files.</li>
-        <li>Every file inserted its <code>(inode, device)</code> pair into a global deduplication set, even though single-link files (<code>nlink == 1</code>) cannot be hardlinks on Unix filesystems.</li>
-        <li>Repeated metadata checks re-inspected file types instead of caching a compact <code>NodeKind</code> flag during traversal.</li>
+        <li><code>walk.rs</code> allocated a full <code>Node</code> and heap <code>PathBuf</code> for every file visited, even when <code>-D</code> or display limits meant non-top-k leaf files would never be printed.</li>
+        <li>Every file inserted its <code>(inode, device)</code> pair into a deduplication set, even though single-link files (<code>nlink == 1</code>) cannot be hardlinks on Unix filesystems.</li>
+        <li>Repeated metadata checks re-inspected file types when a compact <code>NodeKind</code> flag could be cached during traversal.</li>
       </ul>
       <p>
-        Folding non-top-k files directly into parent byte counters, skipping inode tracking when <code>nlink == 1</code>, and caching <code>NodeKind</code> dropped Peak RSS from 67.2 MiB to 29.1 MiB (-56.6% default) and from 60.2 MiB to 16.5 MiB (-72.6% with <code>-D</code>), while cutting wall time by 1.56x (default), 2.10x (<code>-D</code>), and 2.33x (<code>-t</code>). All 90 cargo tests pass and stdout SHA-256 matches identically across 16 CLI flag combinations.
+        Folding non-top-k leaf sizes directly into parent byte totals, skipping inode tracking when <code>nlink == 1</code>, and storing <code>NodeKind</code> dropped Peak RSS from 67.2 MiB to 29.1 MiB (-56.6% default) and from 60.2 MiB to 16.5 MiB (-72.6% with <code>-D</code>), while running 1.56x faster (default), 2.10x (<code>-D</code>), and 2.33x (<code>-t</code>). Stdout SHA-256 stays identical across 16 flag combinations, and all 90 cargo tests pass.
       </p>
 
       <h2>2. Removing O(N*M) array subtraction in <code>jqlang/jq</code></h2>
       <p>
-        In <a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768</a>, profiling <code>$a - $b</code> on large JSON arrays showed almost all CPU time inside <code>binop_minus</code>'s nested loop calling <code>jv_equal</code> on every pair. Small arrays stay fast with linear scans, so replacing the general path unconditionally would regress tiny inputs.
+        In <a href="https://github.com/jqlang/jq/pull/3768" target="_blank" rel="noopener noreferrer">jqlang/jq #3768</a>, profiling <code>$a - $b</code> on large JSON arrays showed almost all CPU time inside successive <code>jv_equal</code> calls in the nested loop of <code>binop_minus</code>. Linear scans stay fast when either array is short, so replacing the general path unconditionally would regress tiny inputs.
       </p>
       <p>
-        Adding a gated open-addressed hash set over canonical <code>jv</code> hashes for larger subtractions preserved jq's exact JSON equality rules (including <code>-0.0 == 0.0</code>, NaN semantics, and <code>jv</code> reference counting) and sped up subtraction from 535.6 ms to 4.3 ms on numeric arrays (124.36x), 69.76x on strings, and 25.29x on objects, passing all 9 upstream test suites cleanly under ASan, LSan, and UBSan.
+        Adding a gated open-addressed hash table over canonical <code>jv</code> hashes for larger arrays preserved jq's exact JSON equality rules (including <code>-0.0 == 0.0</code>, NaN handling, and <code>jv</code> reference counting) and cut runtime from 535.6 ms to 4.3 ms on numeric arrays (124.36x), 69.76x on strings, and 25.29x on objects, passing all 9 test suites under ASan, LSan, and UBSan.
       </p>
 
       <h2>3. Streaming C++20 relinker passes and <code>consteval</code> x86-64 decoding</h2>
       <p>
-        In <a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125</a> (approved), the AMD64-only instruction matcher previously decoded an entire binary into an intermediate vector before matching patterns. Streaming directly over decoded instructions and dispatching on opcode cut Peak RSS by 67.0% (164.9 MiB to 54.4 MiB) and sped up scanning 3.26x to 5.03x.
+        In <a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125</a> (approved), the AMD64-only instruction matcher previously decoded the whole input into an intermediate vector before matching patterns. Streaming directly over decoded instructions and dispatching on opcode cut Peak RSS by 67.0% (164.9 to 54.4 MiB) and ran 3.26x to 5.03x faster.
       </p>
       <p>
-        In <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28223</a>, replacing repeated branch chains in <code>X64InstructionDecoder</code> with 256-entry <code>consteval</code> lookup tables and a single-pass <code>DecodeInstruction()</code> sped up decoding a 3.9 MiB <code>.text</code> section (~9M instructions) by 1.43x (<code>Decode</code>) and 1.70x (<code>DecodeInstruction</code>). A 472,032-vector differential oracle against <code>main</code> found zero metadata mismatches and surfaced a latent XOP map-9 (<code>0x8F .. 0xF7</code>) check bug on <code>main</code>. During review, guarding fast-path ModRM reads strictly behind <code>hasModRm</code> eliminated speculative reads past single-byte opcodes like <code>0x90</code>, and adding the XOP map-9 fixture verified that reverting the decoder fails <code>decoder_length_tests</code>.
+        In <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28223</a> (merged), replacing repeated branch chains in <code>X64InstructionDecoder</code> with 256-entry <code>consteval</code> lookup tables and a single-pass <code>DecodeInstruction()</code> sped up decoding a 3.9 MiB <code>.text</code> section (~9 million instructions) by 1.43x (<code>Decode</code>) and 1.70x (<code>DecodeInstruction</code>). A 472,032-vector differential oracle against <code>main</code> found zero metadata mismatches and surfaced a latent XOP map-9 (<code>0x8F .. 0xF7</code>) check bug on <code>main</code>. During review, guarding fast-path ModRM reads behind <code>hasModRm</code> stopped speculative reads past single-byte opcodes such as <code>0x90</code>, and adding the XOP map-9 fixture makes sure reverting the fix fails <code>decoder_length_tests</code>.
       </p>
 
       <h2>4. Precomputed tables and 64 KiB batch rendering in <code>sharkdp/hexyl</code></h2>
       <p>
-        In <a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301</a>, profiling 16 MiB of <code>/dev/urandom</code> with <code>--color=always</code> showed 85.5% of CPU cycles spent inside <code>Byte::color</code> + <code>LazyLock</code> (21.6%), <code>Printer::print_byte</code> (33.0%), and <code>Printer::print_char</code> (30.9%) performing repeated <code>Option&lt;&amp;[u8]&gt;</code> slice comparisons and per-byte <code>BufWriter::write_all</code> calls.
+        In <a href="https://github.com/sharkdp/hexyl/pull/301" target="_blank" rel="noopener noreferrer">sharkdp/hexyl #301</a>, with color enabled (<code>--color=always</code>), more than 85% of CPU time hex-dumping 16 MiB from <code>/dev/urandom</code> went to functions comparing <code>Option&lt;&amp;[u8]&gt;</code> slices to pick colors (<code>Byte::color</code> and <code>LazyLock</code> 21.6%, <code>Printer::print_byte</code> 33.0%, <code>Printer::print_char</code> 30.9%) and calling <code>BufWriter::write_all</code> byte by byte.
       </p>
       <p>
-        Replacing per-line <code>Vec</code> clones, repeated color-slice comparisons, and ~90 per-line <code>write_all</code> calls with compact inline lookup tables and a reusable 64 KiB output buffer cut CPU cycles by 68.8% (2.59B to 0.81B) and retired instructions by 76.4% (7.27B to 1.71B), speeding up random binary rendering 3.3x (519.1 ms to 157.2 ms) and ASCII text 7.3x with bit-identical SHA-256 output across all panels and color schemes.
+        Cutting per-line <code>Vec</code> clones and repeated color-slice comparisons in favor of compact inline lookup tables and a reusable 64 KiB output buffer dropped CPU cycles by 68.8% (2.59B to 0.81B) and retired instructions by 76.4% (7.27B to 1.71B). Random binary rendering sped up 3.3x (519.1 to 157.2 ms) and ASCII text 7.3x, with bit-identical SHA-256 output across all panels and color schemes.
       </p>
 
       <figure class="article-figure">
@@ -123,10 +123,10 @@
 
       <h2>5. What review caught and rejected</h2>
       <p>
-        Not every fast patch should land. In <a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a> (merged for <code>v0.26.0</code>), switching preprocessor transforms to <code>Cow&lt;'_, str&gt;</code> and adding a printable-ASCII printer fast path delivered 1.80x on wrapped output and 1.32x on <code>--show-all</code> with zero behavioral risk. Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> applied <code>--heap-track</code> to startup and originally combined compile-time <code>FastMatcher</code> / ASCII prefilters, lazy integrated theme deserialization, and 64 KiB stdout buffering. During review, a maintainer asked to remove stdout buffering because interactive stdin streaming must stay unbuffered (<code>#3101</code>). Re-measuring with <code>oa compare --heap-track</code> after reverting buffering caught a hidden regression in <code>--list-languages</code> (where reading glob patterns still forced all 129 regexes to compile); exposing raw static pattern strings fixed it, leaving the scoped PR at 1.62x on <code>--list-languages</code> (4.65 to 2.86 ms, -36.8% peak-live heap, -60.1% churn) and 1.43x on a single small file (4.99 to 3.51 ms, -36.7% peak-live heap).
+        Some patches are too risky to land all at once. <a href="https://github.com/sharkdp/bat/pull/4154" target="_blank" rel="noopener noreferrer">sharkdp/bat #4154</a> (merged in <code>v0.26.0</code>) was a clean change to use <code>Cow&lt;'_, str&gt;</code> in preprocessor transforms plus a printable-ASCII printer fast path, giving 1.80x on wrapped output and 1.32x on <code>--show-all</code> with no behavioral risk. Follow-up <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> profiled startup with <code>--heap-track</code> and initially combined build-time <code>FastMatcher</code> / ASCII prefilters, lazy theme deserialization, and 64 KiB stdout buffering. During review, the maintainer asked to drop stdout buffering because interactive stdin streaming must stay unbuffered (<code>#3101</code>). Re-running <code>oa compare --heap-track</code> after reverting buffering caught a regression in <code>--list-languages</code> where reading globs still compiled all 129 regexes; returning raw static pattern strings fixed it, leaving the merged PR at 1.62x on <code>--list-languages</code> (4.65 to 2.86 ms, -36.8% peak-live heap, -60.1% churn) and 1.43x on a small file (4.99 to 3.51 ms, -36.7% peak-live heap).
       </p>
       <p>
-        In <a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557</a> (merged), the maintainer asked to split the branch into individually benchmarked commits. Four commits landed (direct <code>datetime</code> construction with timezone caching in <code>aware_now</code>, <code>co_filename</code> caching, removing a <code>@contextmanager</code> generator in <code>_log</code>, and ISO/HMS formatter fast paths), while the fifth commit replacing <code>_protected_lock()</code> with a custom context manager class was dropped. In CPython, an asynchronous exception such as <code>KeyboardInterrupt</code> arriving between lock acquisition and <code>__enter__</code> returning can skip <code>__exit__</code> on custom context managers and leave a lock held. Isolating each commit let the safe 4/5 ship with 22/22 green checks instead of holding up or risking the whole change.
+        For <a href="https://github.com/Delgan/loguru/pull/1557" target="_blank" rel="noopener noreferrer">Delgan/loguru #1557</a> (merged), I was asked to split the branch into individually benchmarked commits. Four of five landed (direct <code>datetime</code> construction with timezone caching in <code>aware_now</code>, <code>co_filename</code> caching, removing a <code>@contextmanager</code> generator in <code>_log</code>, and ISO/HMS formatter shortcuts), while the fifth commit replacing <code>_protected_lock()</code> with a custom context manager was dropped. If an asynchronous exception like <code>KeyboardInterrupt</code> arrives between lock acquisition and <code>__enter__</code> returning, CPython can skip <code>__exit__</code> on custom context managers and leave the lock held. Splitting commits let the safe 4/5 ship with 22/22 green checks.
       </p>
 
       <h2>Measured results summary</h2>
@@ -368,14 +368,14 @@
               <td>C++20</td>
               <td>109.66 -&gt; 63.87 ms (1.70x)</td>
               <td>-0.3% to +1.3%</td>
-              <td>Approved</td>
+              <td>Merged</td>
             </tr>
           </tbody>
         </table>
       </div>
 
       <p>
-        Full reproduction commands, profiler diff charts, and local showcases (including rejected dead ends and regression guards) are published in <a href="https://github.com/alexander-src/oa/blob/main/BENCHMARKS.md" target="_blank" rel="noopener noreferrer">oa/BENCHMARKS.md</a>.
+        Commands to reproduce these results, profiler diff charts, and local showcases (including dead ends and regressions blocked) are published in <a href="https://github.com/alexander-src/oa/blob/main/BENCHMARKS.md" target="_blank" rel="noopener noreferrer">oa/BENCHMARKS.md</a>.
       </p>
     </main>
 

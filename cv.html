@@ -299,7 +299,7 @@
       <section class="cv-section">
         <h2>Summary</h2>
         <p class="cv-summary">
-          Systems and performance engineer working in Rust, C++20, C, and Python. Focused on static binary analysis, profiling harnesses, and equivalence-gated CPU and memory optimizations verified against compilers, sanitizers, and differential fuzzing.
+          Systems and performance work in Rust, C++20, C, and Python. Mainly statically analyzing binaries, writing profilers, and making CPU and memory improvements gated on exact equivalence against compilers, sanitizers, and differential fuzz tests.
         </p>
       </section>
 
@@ -312,7 +312,7 @@
             <div class="entry-meta">Python &middot; Dec 2026</div>
           </div>
           <ul>
-            <li>Pre-compiled per-state <code>blib2to3</code> parser DFA tables, checked for empty or <code>#</code>-free prefixes ahead of <code>lru_cache</code> hashing, and switched parse-tree feature walks to an explicit stack (1.23x on <code>black.format_str</code>, -5.1% Peak RSS; 1.19x on <code>lib2to3_parse</code>, -8.6% Peak RSS).</li>
+            <li>Pre-compiled per-state <code>blib2to3</code> DFA tables; avoided <code>lru_cache</code>-hashing prefixes that are empty or have no <code>#</code>; and iterated over required parse-tree features using an explicit stack (1.23x faster <code>black.format_str</code>, 5.1% less Peak RSS; 1.19x <code>lib2to3_parse</code>, 8.6% less Peak RSS).</li>
           </ul>
         </div>
 
@@ -322,8 +322,8 @@
             <div class="entry-meta">Rust &middot; Nov - Dec 2026</div>
           </div>
           <ul>
-            <li>Eliminated per-line allocations in the preprocessor and added an ASCII printer fast path (1.80x wrapped output, 1.32x <code>--show-all</code>; shipped in <code>v0.26.0</code>).</li>
-            <li>Replaced eager compilation of 129 syntax regexes with build-time matchers and lazy theme loading (1.62x language listing, -37% peak heap, 1.43x small files).</li>
+            <li>Cut per-line allocations in the preprocessor and added an ASCII fast path when printing: 1.80x faster wrapped output and 1.32x faster with <code>--show-all</code> (included in <code>v0.26.0</code>).</li>
+            <li>Replaced startup compilation of 129 syntax regexes with build-time matchers and only load themes when required: 1.62x faster language listing, 37% lower peak heap, 1.43x faster on small files.</li>
           </ul>
         </div>
 
@@ -333,7 +333,7 @@
             <div class="entry-meta">Python &middot; Nov 2026</div>
           </div>
           <ul>
-            <li>Landed 4 individually benchmarked commits cutting per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (22/22 CI checks).</li>
+            <li>4 separate changes, each with its own benchmarks, cutting temporaries and per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (passes all 22 CI checks).</li>
           </ul>
         </div>
 
@@ -343,8 +343,8 @@
             <div class="entry-meta">C++20, Python &middot; Nov - Dec 2026</div>
           </div>
           <ul>
-            <li>Delivered 2x to 13x speedups across 15 repository C++ audit and CI tools, verified SHA-256 identical across up to 240k fuzz inputs.</li>
-            <li>Rewrote C++20 relinker passes: streaming AMD64 matcher (3.26x to 5.03x faster, -67% Peak RSS) and <code>consteval</code> LUT decoder (1.43x to 1.70x across 472k vectors).</li>
+            <li>Improvements across 15 C++ audit and CI programs giving 2x to 13x speedups, all producing identical SHA-256 sums on up to 240k fuzz-generated inputs.</li>
+            <li>Rewrote C++20 relinker passes: a streaming AMD64 instruction matcher (3.26x to 5.03x faster, 67% lower Peak RSS) and <code>consteval</code> lookup tables (1.43x to 1.70x faster decoding 472k test vectors).</li>
           </ul>
         </div>
 
@@ -354,8 +354,8 @@
             <div class="entry-meta">C++17, D3D12, HLSL, Python &middot; Nov 2026</div>
           </div>
           <ul>
-            <li>Built desktop <code>d3d12_xs.dll</code> root-signature shim and in-place <code>dxil.dll</code> container re-signing with live WARP and GPU compute dispatch checks.</li>
-            <li>Lowered 63 RDNA 2 (<code>gfx1013</code>) shader forms to pure 32-bit SM 6.0 HLSL, verified against LLVM controls and D3D12 readback.</li>
+            <li>Created desktop <code>d3d12_xs.dll</code> root-signature shim and in-place <code>dxil.dll</code> container re-signing, verified by running compute shaders on both WARP and native GPUs.</li>
+            <li>Converted 63 forms of RDNA 2 (<code>gfx1013</code>) shaders into 32-bit SM 6.0 HLSL, compared against LLVM controls and D3D12 readback.</li>
           </ul>
         </div>
 
@@ -365,8 +365,8 @@
             <div class="entry-meta">Rust, C &middot; Nov 2026</div>
           </div>
           <ul>
-            <li><a href="https://github.com/bootandy/dust/pull/664"><code>bootandy/dust #664</code></a>: Streaming top-k directory walk cutting Peak RSS 57% to 73% and speeding traversal 1.56x to 2.33x on 205k files.</li>
-            <li><a href="https://github.com/jqlang/jq/pull/3768"><code>jqlang/jq #3768</code></a>: Open-addressed hash set for <code>binop_minus</code> array subtraction, 25x to 124x faster on large inputs under ASan/LSan/UBSan.</li>
+            <li><a href="https://github.com/bootandy/dust/pull/664"><code>bootandy/dust #664</code></a>: Cut Peak RSS by 57% to 73% and run 1.56x to 2.33x faster walking 205k files to find the top-k entries.</li>
+            <li><a href="https://github.com/jqlang/jq/pull/3768"><code>jqlang/jq #3768</code></a>: Open-addressed hash set for <code>binop_minus</code> array subtraction, 25x to 124x faster on large arrays, passing ASan, LSan, and UBSan.</li>
           </ul>
         </div>
       </section>
@@ -380,8 +380,8 @@
             <div class="entry-meta">Rust &middot; github.com/alexander-src/oa</div>
           </div>
           <ul>
-            <li>Combines Linux <code>perf</code> and heap profiling, <code>ABBA</code> interleaved timing with 95% bootstrap CIs, Peak RSS caps, and SHA-256 output locks.</li>
-            <li>Used to profile and verify upstream CPU and memory pull requests across Rust, C, C++20, and Python repositories.</li>
+            <li>Combines Linux <code>perf</code> and heap profiling, <code>ABBA</code> repetitions with bootstrapped 95% confidence intervals, Peak RSS limits, and SHA-256 output comparison.</li>
+            <li>Used to profile and verify CPU and memory PRs across Rust, C, C++20, and Python repositories.</li>
           </ul>
         </div>
 
@@ -391,8 +391,8 @@
             <div class="entry-meta">Rust (zero-dep) &middot; github.com/alexander-src/isa-audit</div>
           </div>
           <ul>
-            <li>Decodes x86-64, AArch64, and RISC-V 64 binaries across ELF64, Mach-O/Fat, PE32+, and archives in zero-unsafe Rust.</li>
-            <li>Reaches 3,389 MiB/s on 148 MiB <code>libLLVM.so</code>, cross-checked against live <code>g++</code> output, <code>llvm-mc</code> vectors, and a 195k-case fuzz suite.</li>
+            <li>Reads and disassembles code sections for x86-64, AArch64, and RISC-V 64 across ELF64, Mach-O/Fat binaries, PE32+, and archives in safe Rust.</li>
+            <li>Scans 148 MiB <code>libLLVM.so</code> at up to 3,389 MiB/s, verified against live <code>g++</code> disassemblies, <code>llvm-mc</code> test vectors, and 195k+ random code snippets.</li>
           </ul>
         </div>
 
@@ -402,8 +402,8 @@
             <div class="entry-meta">Rust (zero-dep) &middot; github.com/alexander-src/bincompat</div>
           </div>
           <ul>
-            <li>Audits Linux <code>GLIBC</code>/<code>GLIBCXX</code> floors, <code>PIE</code>/<code>RELRO</code>/<code>NX</code>/CET/BTI/PAC hardening, <code>DT_VERDEF</code> DSO export diffs, and CycloneDX 1.5 SBOMs.</li>
-            <li>Handles section-stripped binaries via <code>PT_DYNAMIC</code> fallback and caches transitive <code>DT_NEEDED</code> dependency closures across system ELFs.</li>
+            <li>Finds minimum <code>GLIBC</code> and <code>GLIBCXX</code> symbols required, executable hardening flags (<code>PIE</code>, <code>RELRO</code>, <code>NX</code>, CET, BTI, PAC), exported <code>DT_VERDEF</code> changes between versions, and writes CycloneDX 1.5 SBOMs.</li>
+            <li>Processes section-stripped binaries via <code>PT_DYNAMIC</code> fallback and caches transitive <code>DT_NEEDED</code> closures across system DSOs.</li>
           </ul>
         </div>
 
@@ -413,8 +413,8 @@
             <div class="entry-meta">Rust, Python, C &middot; github.com/alexander-src</div>
           </div>
           <ul>
-            <li><code>convto</code>: Zero-dependency safe Rust converter, JSON Schema validator, and binary header inspector across 9 structured formats.</li>
-            <li><code>computer-use</code>: Cross-platform desktop automation MCP server (Linux Wayland/X11, Windows, macOS) for Gemini CLI, Claude Code, and Codex with 4.5 ms capture, native background window attach (Wayland transient-seat + <code>ext-image-copy-capture</code>, Windows <code>PrintWindow</code>, macOS <code>CGEventPostToPid</code>), accessibility diffs, and local OCR.</li>
+            <li><code>convto</code>: Safe Rust with zero external crates: converts across 9 structured data formats, validates against JSON Schemas, and reads binary file headers.</li>
+            <li><code>computer-use</code>: Local MCP server for Gemini CLI, Claude Code, and Codex on Linux (Wayland/X11), Windows, and macOS: ~4.5 ms capture, background window attach (Wayland transient-seat + <code>ext-image-copy-capture</code>, Windows <code>PrintWindow</code>, macOS <code>CGEventPostToPid</code>), accessibility tree diffs, and local OCR.</li>
           </ul>
         </div>
       </section>

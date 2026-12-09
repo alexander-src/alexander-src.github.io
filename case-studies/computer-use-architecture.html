@@ -7,11 +7,11 @@
   <meta name="theme-color" content="#fcfcfb">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <title>Hybrid desktop automation without stealing the mouse, Alexander (alexander-src)</title>
-  <meta name="description" content="Architecture of computer-use v2.15.0: hybrid AX and 8-thread local OCR with spatial ocr_lines and occurrence/near anchors, wait_any/assert_text/assert_window/assert_clipboard/assert_gone plus optional/retry resilience, 8-connected changed_regions, --trace-timeline HTML/ASCII waterfalls, --merge-traces, --export-steps, --filter-trace, --validate-steps, --audit-summary, and 120Hz cyan overlay cursor.">
+  <meta name="description" content="Architecture of computer-use v2.16.0: hybrid AX and 8-thread local OCR, native Wayland ext-image-copy-capture-v1 + ext-transient-seat-v1 background window control, Gemini CLI / Claude Code / Codex / Cursor / Antigravity MCP support, and 120Hz cyan overlay cursor.">
   <link rel="canonical" href="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <link rel="alternate" type="application/atom+xml" title="Alexander: Technical Write-Ups" href="/feed.xml">
   <meta property="og:title" content="Hybrid desktop automation without stealing the mouse">
-  <meta property="og:description" content="Architecture of computer-use v2.15.0: hybrid AX and 8-thread local OCR with spatial ocr_lines and occurrence/near anchors, wait_any/assert_text/assert_window/assert_clipboard/assert_gone plus optional/retry resilience, 8-connected changed_regions, --trace-timeline HTML/ASCII waterfalls, --merge-traces, --export-steps, --filter-trace, --validate-steps, --audit-summary, and 120Hz cyan overlay cursor.">
+  <meta property="og:description" content="Architecture of computer-use v2.16.0: hybrid AX and 8-thread local OCR, native Wayland ext-image-copy-capture-v1 + ext-transient-seat-v1 background window control, Gemini CLI / Claude Code / Codex / Cursor / Antigravity MCP support, and 120Hz cyan overlay cursor.">
   <meta property="og:type" content="article">
   <meta property="og:url" content="https://alexander-src.github.io/case-studies/computer-use-architecture.html">
   <script type="application/ld+json">
@@ -19,11 +19,11 @@
     "@context": "https://schema.org",
     "@type": "TechArticle",
     "headline": "Hybrid desktop automation without stealing the mouse",
-    "description": "Architecture of computer-use v2.15.0: hybrid AX and 8-thread local OCR with spatial ocr_lines and occurrence/near anchors, wait_any/assert_text/assert_window/assert_clipboard/assert_gone plus optional/retry resilience, 8-connected changed_regions, --trace-timeline HTML/ASCII waterfalls, --merge-traces, --export-steps, --filter-trace, --validate-steps, --audit-summary, and 120Hz cyan overlay cursor.",
+    "description": "Architecture of computer-use v2.16.0: hybrid AX and 8-thread local OCR, native Wayland ext-image-copy-capture-v1 + ext-transient-seat-v1 background window control, Gemini CLI / Claude Code / Codex / Cursor / Antigravity MCP support, and 120Hz cyan overlay cursor.",
     "url": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "mainEntityOfPage": "https://alexander-src.github.io/case-studies/computer-use-architecture.html",
     "datePublished": "2026-11-30",
-    "dateModified": "2026-11-30",
+    "dateModified": "2026-12-09",
     "author": {
       "@type": "Person",
       "name": "Alexander",
@@ -61,28 +61,28 @@
     <main id="main" class="article">
       <h1>Hybrid desktop automation without stealing the mouse</h1>
       <p class="article-meta">
-        November 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.15.0)</a>
+        December 2026 &middot; Engineering write-up for <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use (v2.16.0)</a>
       </p>
 
       <p>
-        Most desktop automation MCP servers repeat the same slow loop: take a full screenshot, base64-encode it, ship it to a vision model, click one coordinate, sleep 500 ms, and take another screenshot. While that loop runs, the user loses control of their physical mouse and waits through several cloud turns for a two-dialog task.
+        As far as I can tell, most existing MCP servers for desktop automation involve some variation of: screenshot the entire screen, convert to base64, send to the LLM, act on a single x,y position, wait 500 ms, screenshot again, repeat. During this time the user cannot move their real mouse, and can expect many round-trips to the cloud to complete something as simple as 2 dialog boxes.
       </p>
       <p>
-        <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> is a standalone stdio MCP server for Linux (Wayland and X11), Windows 10/11, and macOS built around two constraints: avoid image offloads whenever local accessibility trees or local OCR can resolve a target, and keep the user's physical mouse and foreground session usable while actions run.
+        <a href="https://github.com/alexander-src/computer-use" target="_blank" rel="noopener noreferrer">computer-use</a> is a self-contained stdio MCP server for Gemini CLI, Claude Code, Codex CLI, Cursor, and Antigravity on Linux (X11 or Wayland), Windows 10/11, and macOS. The goals are to minimize the number of times a screenshot needs to be sent to an LLM (using accessibility information, local OCR, and other means), and to allow uninterrupted use of the user's mouse and foreground apps.
       </p>
 
       <h2>1. Zero-screenshot-first hybrid observation</h2>
       <p>
-        Both <code>desktop_observe</code> and <code>desktop_act(observe="auto")</code> escalate through four layers in strict cost order so vision turns stay a last resort:
+        Both <code>desktop_observe</code> and <code>desktop_act(observe="auto")</code> attempt each of the following in turn:
       </p>
       <ol>
-        <li>Native accessibility trees run first: AT-SPI2 on Linux (calibrated for Wayland with a 4-second sparse-app cache), MTA <code>IUIAutomation</code> COM on Windows, and <code>AXUIElement</code> (0.35 s timeout) on macOS. Repeat turns return compact <code>AX_DIFF</code> deltas keyed by stable <code>[ref]</code> IDs.</li>
-        <li>When an application exposes an empty or sparse accessibility tree (Discord, Electron, Steam, Chromium, Spotify), <code>scripts/fast_ocr.py</code> runs 8-thread pre-warmed <code>libtesseract</code> (<code>tessdata_fast</code>, <code>PSM_SPARSE_TEXT</code>, <code>load_system_dawg=0</code>, blank-strip skipping, and 4x local dark/light/colored-button polarity normalization) and returns clickable <code>[x,y] "Label"</code> coordinates inline without sending an image to the LLM.</li>
-        <li>Compound steps in <code>desktop_act</code> (<code>wait_and_click</code>, <code>wait(text=...)</code>, and <code>wait(gone=...)</code>) capture a pre-click snapshot, diff against new frames so stale text on the prior screen cannot match, and OCR only the changed modal bounding box in 14 to 45 ms. For closing modals, <code>wait(gone=...)</code> locks onto the matched bounding box, polls pixel diff at 0.25 ms, and runs a 4.5 ms tiny-crop check once pixels change.</li>
-        <li>Only when OCR returns fewer than 5 words, or when the caller explicitly asks for <code>mode: "vision"</code>, does the server emit an <code>896px</code> AVX2 <code>libturbojpeg</code> JPEG (41 to 50 KB) with a <code>0..1000</code> coordinate grid.</li>
+        <li>Read relevant information from the accessibility API: AT-SPI2 for Linux (calibrated for Wayland, with a 4-second cache of known sparse apps), <code>IUIAutomation</code> for Windows via MTA COM, and <code>AXUIElement</code> for macOS (with a 0.35 second timeout). Subsequent observations are usually much shorter <code>AX_DIFF</code>s using stable <code>[ref]</code> IDs.</li>
+        <li>If the accessibility tree is empty or sparse (Discord, Electron, Steam, Chromium, Spotify), OCR the screen using <code>scripts/fast_ocr.py</code>. This uses 8 pre-initialized and warmed <code>libtesseract</code> threads with speed optimizations such as <code>tessdata_fast</code>, <code>PSM_SPARSE_TEXT</code>, <code>load_system_dawg=0</code>, skipping blank strips, and normalizing dark, light, and colored buttons across 4 polarity passes. It returns a list of <code>[x,y] "Label"</code> positions suitable for <code>desktop_act</code>, with no screenshot sent to the LLM.</li>
+        <li>If a <code>desktop_act</code> step contains a wait (<code>wait_and_click</code>, <code>wait(text=...)</code>, or <code>wait(gone=...)</code>), the screen state immediately before the initiating action is recorded. Subsequent screens are diffed against it so text present before the action is ignored; then only the area of any new modal dialog is OCR'd (typically 14 to 45 ms). When waiting for disappearance, the matched bounding box is checked for pixel changes at 0.25 ms; once pixels change, a tiny-region OCR check runs in about 4.5 ms.</li>
+        <li>If none of the above yields 5 or more words of text, or on explicit request with <code>mode: "vision"</code>, a screenshot scaled to <code>896px</code> on the long edge is encoded using AVX2-accelerated <code>libturbojpeg</code> (typically 41 to 50 KB) and sent with a <code>0..1000</code> coordinate grid.</li>
       </ol>
       <p>
-        Running local <code>libtesseract</code> inside a long-lived server exposed concurrency and hang defects that synthetic happy-path tests missed. Setting <code>OMP_THREAD_LIMIT=1</code> inside the process is required to stop OpenMP thread oversubscription across the 8 worker pool threads (cutting full <code>1920x1080</code> OCR from 1,800 ms down to 108 to 161 ms); on hot reload inside an existing Linux host process, an isolated <code>memfd</code> + <code>mmap</code> helper preserves that thread limit, guarded by bounded OCR IPC timeouts, dead-worker recovery, and a <code>160x90</code> blake2b frame cache. Separately, <code>FastOCR._ensure_init()</code> previously called <code>self.close()</code> on initialization failure while already holding its non-reentrant <code>self._lock</code>, deadlocking the worker and leaking partially created <code>TessBaseAPI</code> handles. Splitting cleanup into <code>_close_locked()</code> plus out-of-lock <code>_teardown_resources()</code> eliminated both hazards.
+        Various bugs only became apparent with extended use of the local <code>libtesseract</code> instance. In particular, it was necessary to set <code>OMP_THREAD_LIMIT=1</code> within the running server process to prevent OpenMP from spawning excess threads inside each of the 8 pool workers, cutting full <code>1920x1080</code> OCR from about 1,800 ms down to 108 to 161 ms. On hot reload inside an existing Linux host process, an isolated <code>memfd</code> + <code>mmap</code> child helper preserves <code>OMP_THREAD_LIMIT=1</code>, protected by bounded IPC timeouts, dead-worker restarts, and a <code>160x90</code> blake2b frame cache. Also, if initialization failed, <code>FastOCR._ensure_init()</code> called <code>self.close()</code> while already holding its non-reentrant <code>self._lock</code>, deadlocking the worker and leaking partially created <code>TessBaseAPI</code> handles. Splitting cleanup into <code>_close_locked()</code> and out-of-lock <code>_teardown_resources()</code> removed both bugs.
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="Measured local subsystem latencies on Linux Wayland">
@@ -150,20 +150,20 @@
 
       <h2>2. Independent 120Hz cyan overlay cursor and lost-wakeup race fixes</h2>
       <p>
-        When foreground actions run, <code>scripts/cursor_overlay.py</code> draws a click-through cyan pointer and expanding click ripples on an independent 120Hz render thread: <code>zwlr_layer_shell_v1</code> + <code>wl_shm</code> + Cairo on Linux Wayland, <code>WS_EX_LAYERED</code> + <code>WS_EX_TRANSPARENT</code> + <code>WDA_EXCLUDEFROMCAPTURE</code> on Windows, and a dedicated main-thread AppKit <code>NSWindow</code> (<code>NSWindowSharingNone</code>) helper on macOS. Because <code>glide_to()</code> hands the target coordinates to the overlay thread and returns in 0.008 ms, animation never blocks input dispatch. Immediately after each click, drag, scroll, or typing step, <code>_restore_user_cursor()</code> runs inside a <code>try/finally</code> block so even an input exception cannot leave the user's physical cursor stranded at the target widget.
+        For any foreground action, <code>scripts/cursor_overlay.py</code> displays a click-through cyan cursor and expanding ripples, updated at up to 120Hz on a separate thread. It uses <code>zwlr_layer_shell_v1</code>, <code>wl_shm</code>, and Cairo on Wayland; a top-level <code>WS_EX_LAYERED</code>, <code>WS_EX_TRANSPARENT</code>, <code>WDA_EXCLUDEFROMCAPTURE</code> window on Windows; or a dedicated main-thread AppKit <code>NSWindow</code> (<code>NSWindowSharingNone</code>) helper on macOS. Since it takes only 0.008 ms for <code>glide_to()</code> to pass coordinates to that thread and return, there is no delay to input dispatch. After every click, drag, scroll, and typing step, <code>_restore_user_cursor()</code> runs in a <code>try/finally</code> clause to return the user's physical cursor to its original position, so an input exception never leaves it parked over a target widget.
       </p>
       <p>
-        Auditing the overlay thread under stress uncovered three subtle concurrency and wire-protocol bugs that were fixed with cross-platform regression tests in <code>tests/test_cursor_overlay.py</code>:
+        Several bugs showed up when exercising this thread under stress, all now covered by cross-platform regression tests in <code>tests/test_cursor_overlay.py</code>:
       </p>
       <ul>
-        <li>Lost-wakeup race in <code>CursorOverlay._run_loop()</code>: the render thread previously cleared <code>self._wake</code> after <code>wait()</code> returned. A concurrent <code>glide_to()</code> or <code>show_click()</code> setting <code>_wake</code> between the loop check and that post-wait clear could be dropped, stalling the cursor for up to 1.0 s. Clearing <code>_wake</code> under <code>self._lock</code> at the top of the loop before snapshotting state, setting <code>_wake</code> under <code>self._lock</code> in every mutator, and guarding <code>_active_rect</code> writeback removed the lost wakeup.</li>
-        <li>Start and close thread overlap: <code>_ensure_started()</code> and <code>close()</code> now serialize under <code>self._lock</code> with a <code>_closing</code> flag and a per-run stop event passed into <code>_MacAppKitOverlayProxy._init()</code>, so shutting down during macOS helper startup aborts promptly instead of blocking for 4.0 s or letting two render threads overlap.</li>
-        <li>Wayland event bounds and SHM leaks: <code>_WaylandLayerOverlay._handle_event()</code> now validates payload lengths before unpacking <code>wl_registry.global</code> and <code>zwlr_layer_surface_v1.configure</code> packets, marking <code>_closed = True</code> cleanly on truncated data instead of raising <code>struct.error</code>, and <code>_alloc_shm()</code> calls <code>_destroy_shm()</code> on failure so <code>memfd</code> and <code>mmap</code> descriptors never leak during monitor resizes.</li>
+        <li><code>self._wake</code> could be missed by the render thread in <code>CursorOverlay._run_loop()</code>. It was previously cleared after <code>wait()</code> returned, so if a concurrent <code>glide_to()</code> or <code>show_click()</code> set <code>_wake</code> between the loop check and that clear, the signal was dropped, delaying cursor movement by up to the 1.0 s timeout. It is now cleared under <code>self._lock</code> at the start of each iteration before snapshotting state, set under <code>self._lock</code> in every mutator, and <code>_active_rect</code> writeback is guarded by <code>self._lock</code>.</li>
+        <li><code>_ensure_started()</code> could race with <code>close()</code>. Both now serialize under <code>self._lock</code> with a <code>_closing</code> flag and a per-run stop event passed into <code>_MacAppKitOverlayProxy._init()</code>, letting shutdown during macOS helper startup abort immediately instead of blocking up to 4.0 s or leaving two overlay threads running.</li>
+        <li>Truncated Wayland events and SHM cleanup: <code>_WaylandLayerOverlay._handle_event()</code> now validates payload lengths before unpacking <code>wl_registry.global</code> and <code>zwlr_layer_surface_v1.configure</code> packets, setting <code>_closed = True</code> cleanly instead of raising <code>struct.error</code>, and <code>_alloc_shm()</code> calls <code>_destroy_shm()</code> on failure so <code>memfd</code> and <code>mmap</code> descriptors never leak during monitor resizes.</li>
       </ul>
 
       <h2>3. Cross-platform background mode</h2>
       <p>
-        Passing <code>background: true</code> after <code>desktop_background</code> isolates automation from the user's live desktop so the agent never moves the cursor, steals window focus, or touches the system clipboard.
+        Specifying <code>background: true</code> after <code>desktop_background</code> prevents interference with active windows, cursor position, and the system clipboard. On Linux Wayland (Sway and wlroots compositors), <code>scripts/linux_bg.py</code> and <code>scripts/wl_bg_native.c</code> attach directly to an existing window, using <code>ext-image-copy-capture-v1</code> to capture just that window and <code>ext-transient-seat-v1</code> to create a separate virtual pointer (<code>zwlr_virtual_pointer_v1</code>) and keyboard (<code>zwp_virtual_keyboard_v1</code>). If that window is covered on another workspace or tab, Sway moves it onto a <code>HEADLESS</code> output while <code>scripts/bg_proxy.py</code> keeps a clickable live preview tab in the user's original workspace so clicking it swaps the real window back immediately. On X11, it attaches via <code>XComposite</code> / <code>XGetImage</code> and <code>XSendEvent</code>, with an authenticated private <code>Xvfb</code> sandbox available for launched background apps.
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="Cross-platform background automation backends">
@@ -178,10 +178,16 @@
           </thead>
           <tbody>
             <tr>
-              <td>Linux (Wayland / X11)</td>
+              <td>Linux Wayland (Sway / wlroots)</td>
+              <td><code>scripts/linux_bg.py</code> + <code>scripts/wl_bg_native.c</code></td>
+              <td>Per-window <code>ext-image-copy-capture-v1</code> (in-place or <code>HEADLESS</code> + <code>bg_proxy.py</code>)</td>
+              <td>Isolated <code>ext-transient-seat-v1</code> virtual pointer &amp; keyboard</td>
+            </tr>
+            <tr>
+              <td>Linux X11 / sandbox</td>
               <td><code>scripts/linux_bg.py</code></td>
-              <td>Private <code>MIT-MAGIC-COOKIE-1</code> <code>Xvfb</code> + direct <code>libX11</code> <code>XGetImage</code></td>
-              <td>Direct <code>libXtst</code> <code>XTest</code> pointer and keyboard events</td>
+              <td><code>XComposite</code> / <code>XGetImage</code> or private <code>MIT-MAGIC-COOKIE-1</code> <code>Xvfb</code></td>
+              <td><code>XSendEvent</code> or direct <code>libXtst</code> <code>XTest</code> events</td>
             </tr>
             <tr>
               <td>Windows 10 / 11</td>
@@ -200,27 +206,30 @@
       </div>
 
       <p>
-        Background compound waits in <code>_exec_bg_step()</code> previously fell back to a blind 150 ms sleep for <code>wait(change/text/gone)</code> and skipped click offsets in background <code>wait_and_click</code>. Both paths now run the same frame-diff and local OCR loop (<code>background.capture()</code>, <code>capture.diff_frames()</code>, and <code>ocr.find_text()</code>) and apply <code>offset_x</code> and <code>offset_y</code> before clicking.
+        Waits (<code>change</code>, <code>text</code>, <code>gone</code>) in background mode previously slept 150 ms, and click offsets were skipped in background <code>wait_and_click</code>. Both now run the same capture, frame-diff, and OCR loop (<code>background.capture()</code>, <code>capture.diff_frames()</code>, and <code>ocr.find_text()</code>) and apply <code>offset_x</code> and <code>offset_y</code> before clicking.
       </p>
 
       <h2>4. Layout-aware <code>/dev/uinput</code> input and audit log redaction</h2>
       <p>
-        On Linux Wayland, <code>scripts/uinput_driver.py</code> opens a persistent virtual pointer modeled on a QEMU <code>usb-tablet</code> absolute device (<code>EV_ABS</code> <code>0..65535</code> without <code>BTN_TOUCH</code> or <code>INPUT_PROP_POINTER</code>), mapped across multi-monitor virtual desktop bounds including negative monitor offsets. One subtle Linux kernel behavior breaks repeated clicks on shared desktops: if the virtual pointer emits the exact same <code>(ABS_X, ABS_Y)</code> coordinates twice in a row after the user moved their physical mouse somewhere else, the kernel deduplicates the identical <code>EV_ABS</code> values and drops the move. Guarding repeated moves with a 1-unit nudge (<code>ax ^ 1</code> immediately followed by <code>ax</code>) forces the compositor to reposition the pointer every time.
+        On Linux Wayland, <code>scripts/uinput_driver.py</code> opens a persistent virtual pointer modeled on a QEMU <code>usb-tablet</code> absolute device (<code>EV_ABS</code> <code>0..65535</code> with no touch button or pointer property), scaled across all attached monitors including negative coordinates. One subtle Linux kernel behavior breaks repeated clicks on shared desktops: if the virtual pointer is moved to the exact same <code>(ABS_X, ABS_Y)</code> coordinates twice in a row after the user moved their physical mouse elsewhere, the kernel drops the duplicate <code>EV_ABS</code> move. Nudging repeated moves by 1 unit in X (<code>ax ^ 1</code> immediately followed by <code>ax</code>) forces the compositor to reposition the pointer every time.
       </p>
       <p>
-        For typing, <code>detect_keyboard_layout()</code> inspects <code>COMPUTER_USE_KEYMAP</code>, KDE <code>~/.config/kxkbrc</code> (including <code>VariantList=</code> dead-key checks), GNOME <code>gsettings</code>, <code>localectl</code>, and <code>setxkbmap</code>. Standard US and UK ASCII sequences type directly through kernel keycodes, while Unicode strings or international dead-key layouts fall back automatically to atomic clipboard paste with asynchronous clipboard restoration (saving roughly 110 ms per paste compared to synchronous restore).
+        Keyboard layout detection checks <code>COMPUTER_USE_KEYMAP</code> first, then KDE <code>~/.config/kxkbrc</code> (including <code>VariantList=</code> dead-key checks), GNOME <code>gsettings</code>, <code>localectl</code>, and <code>setxkbmap</code>. Standard US and UK ASCII sequences go straight through kernel keycodes, while Unicode and dead-key layouts paste atomically through the clipboard and restore the previous clipboard asynchronously, saving roughly 110 ms per paste.
       </p>
       <p>
-        At the MCP protocol boundary in <code>scripts/computer_use_mcp.py</code>, JSON-RPC dispatch validates method names, parameter object shapes, and tool argument types before execution, returning standard <code>-32600</code>, <code>-32602</code>, and <code>-32603</code> error payloads instead of crashing the stdio loop. Quick preview screenshots write via <code>os.fdopen(fd, "wb")</code> with <code>0o600</code> mode (plus <code>O_BINARY</code> on Windows) and atomic <code>os.replace()</code> to prevent short-write truncation. When <code>COMPUTER_USE_AUDIT_LOG</code> is enabled, <code>DesktopEngine._sanitize_audit_args()</code> recursively walks top-level arguments, <code>desktop_act</code> <code>steps</code>, and nested <code>repeat.steps</code> (up to depth 16) without mutating caller inputs, redacting any <code>text</code>, <code>value</code>, or <code>type_text</code> string longer than 40 characters to <code>&lt;N chars&gt;</code> so typed credentials or messages never land verbatim in JSONL logs.
+        At the MCP boundary in <code>scripts/computer_use_mcp.py</code>, JSON-RPC methods and parameters are validated upfront, returning standard <code>-32600</code>, <code>-32602</code>, and <code>-32603</code> errors rather than crashing the stdio loop. Preview screenshots write via <code>os.fdopen(fd, "wb")</code> with mode <code>0o600</code> (plus <code>O_BINARY</code> on Windows) and atomic <code>os.replace()</code> to avoid truncated files. When <code>COMPUTER_USE_AUDIT_LOG</code> is set, <code>DesktopEngine._sanitize_audit_args()</code> walks top-level arguments, <code>desktop_act</code> <code>steps</code>, and nested <code>repeat.steps</code> up to 16 levels deep without mutating inputs, redacting any <code>text</code>, <code>value</code>, or <code>type_text</code> string over 40 characters to <code>&lt;N chars&gt;</code> so typed credentials or messages never appear verbatim in logs.
       </p>
 
       <h2>5. Install and verify locally</h2>
       <p>
-        Standalone installation writes <code>~/.local/bin/computer-use-mcp</code> (or a PowerShell shim on Windows) and runs non-destructive protocol, backend, and <code>desktop_status</code> runtime diagnostics:
+        Standalone installation creates <code>~/.local/bin/computer-use-mcp</code> (or a PowerShell shim on Windows), builds the optional Wayland C background bridge when <code>wayland-client</code> is installed, prints client configs via <code>--print-config &lt;gemini|claude|codex|cursor|antigravity&gt;</code>, and runs non-destructive protocol, backend, and <code>desktop_status</code> checks:
       </p>
       <pre tabindex="0" role="region" aria-label="computer-use install and verification commands"><code>git clone https://github.com/alexander-src/computer-use.git
 cd computer-use
 ./install.sh --standalone
+
+# Client setup (Gemini CLI, Claude Code, Codex CLI, Cursor, Antigravity)
+python3 scripts/computer_use_mcp.py --print-config gemini
 
 # Version, host diagnostics, MCP schema export, headless self-test, benchmark, and test suite
 python3 scripts/computer_use_mcp.py --version
@@ -233,10 +242,10 @@ python3 -W error -m unittest discover -s tests -v</code></pre>
 
       <h2>Limitations</h2>
       <ul>
-        <li>Cloud LLM turn latency (typically 1 to 3 seconds per turn) still dominates multi-step wall-clock time. Local OCR and compound ops cut the number of turns, but a workflow requiring three model turns still spends most of its time waiting on the model.</li>
-        <li>macOS requires Accessibility permission for clicking, typing, and <code>AXUIElement</code> trees plus Screen Recording permission for capturing other applications' windows.</li>
-        <li>Local OCR targeting depends on system <code>libtesseract</code> with English traineddata; without it, native accessibility trees and <code>0..1000</code> grid coordinates remain available.</li>
-        <li>Windows (<code>PrintWindow</code> + <code>PostMessageW</code>) and macOS (<code>CGWindowList</code> + <code>CGEventPostToPid</code>) background modes require the target window to stay unminimized behind other windows, and some GPU-composited or raw-input apps ignore posted events until focused.</li>
+        <li>Most wall-clock time is still taken up by round-trips to the LLM (typically 1 to 3 seconds each). Local OCR and compound ops cut the number of turns, but a multi-turn workflow still spends most of its time waiting on the model.</li>
+        <li>macOS requires Accessibility permission (to click, type, and read <code>AXUIElement</code> trees) and Screen Recording permission (to capture other apps' windows).</li>
+        <li>Local OCR targeting relies on system <code>libtesseract</code> with English traineddata. Without it, native accessibility trees and <code>0..1000</code> grid coordinates still work.</li>
+        <li>Attaching to an existing window under native Wayland requires compositor support for <code>ext-image-copy-capture-v1</code> and <code>ext-transient-seat-v1</code> (such as Sway 1.11+ / wlroots). Under Windows and macOS, the window needs to stay unminimized on screen (though it can be covered), and some GPU-composited or raw-input apps ignore posted messages until focused.</li>
       </ul>
     </main>
 

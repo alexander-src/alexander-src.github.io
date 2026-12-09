@@ -65,47 +65,47 @@
       </p>
 
       <p>
-        Whenever someone ships an optimization harness for coding agents, the first question from experienced engineers is blunt: why would I install a tool instead of just telling Claude Code or Codex to profile the repo and run <code>hyperfine</code>?
+        Every time a tool like this shows up, pretty much any seasoned developer will ask: why not just tell Claude Code or Codex to profile the codebase and run <code>hyperfine</code> on relevant sections?
       </p>
       <p>
-        I ran that exact prompt loop across C, C++20, Rust, Python, and TypeScript repositories before building <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a>. Without external mechanical enforcement, a coding agent fails in four repeatable ways:
+        I did exactly that across C, C++20, Rust, Python, and TypeScript codebases before building <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a>. Left to their own devices, coding agents tend to fail in four repeatable ways:
       </p>
       <ol>
-        <li>It loosens a test assertion or shrinks the benchmark workload so the timing drops while the real code barely changed.</li>
-        <li>It runs baseline once, edits code, runs candidate once, and keeps a 4% difference that sits well inside CPU frequency scaling and thermal noise.</li>
-        <li>It introduces a fast path that silently alters edge-case output, ANSI formatting, or boundary checks.</li>
-        <li>It buys 10% faster wall time by caching unbounded structures and inflating Peak RSS by 40% or more.</li>
+        <li>Change some test to be less strict, or shrink the work done in the benchmark. Wall time drops with little or no real change to production code paths.</li>
+        <li>Take 1 or a small number of measurements of the original, edit code, measure the new version once, and accept a 4% gain that sits inside CPU frequency scaling and thermal noise.</li>
+        <li>Optimize common cases at the expense of edge-case output, ANSI formatting, or boundary checks.</li>
+        <li>Greatly increase memory usage, for example keeping unbounded structures in memory, to buy around 10% faster wall time while pushing Peak RSS up 40% or more.</li>
       </ol>
       <p>
-        Asking an LLM to "be careful and do statistical benchmarking" fails because the same model generating the edit is grading its own work. <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> moves every grading decision outside the prompt into a single 1.6 MB Rust binary (<code>#![forbid(unsafe_code)]</code>, two direct dependencies: <code>serde</code> and <code>serde_json</code>) that speaks both CLI and stdio MCP.
+        You can instruct an LLM to avoid those pitfalls, take many samples, and run statistics, but you are still relying on the same model to grade edits it just wrote. <a href="https://github.com/alexander-src/oa" target="_blank" rel="noopener noreferrer">oa</a> removes grading from the prompt completely: every check runs inside a standalone ~1.6 MB Rust binary (<code>#![forbid(unsafe_code)]</code>, two direct dependencies: <code>serde</code> and <code>serde_json</code>) usable directly from the CLI or as a stdio MCP server.
       </p>
 
       <h2>1. Five mechanical gates, in order</h2>
       <p>
-        Every candidate edit passes through the same sequence before <code>oa</code> allows <code>refs/oa/best</code> to advance:
+        On each proposed change, before advancing <code>refs/oa/best</code>, <code>oa</code> runs five steps:
       </p>
       <ul>
-        <li><code>oa profile</code> runs the matching native or runtime profiler first (<code>python:cProfile+tracemalloc</code> for scripts, <code>-m</code>, and inline <code>-c</code>; V8 <code>--cpu-prof</code> and <code>--heap-prof</code> for Node; <code>go test -cpuprofile/-memprofile</code> for Go; rootless Linux <code>perf</code> with ELF <code>file:line</code> snippets plus optional live <code>LD_PRELOAD</code> peak-live heap tracking via <code>--heap-track</code>; <code>/usr/bin/sample</code> on macOS).</li>
-        <li>Cheat Guard hashes every tracked test and benchmark file into <code>.oa/locks.json</code> on <code>oa init</code>. If any locked file changes by a single byte, <code>oa evaluate</code> aborts with <code>CheatBlocked</code>. <code>oa checkpoint --keep</code> also checks a full working-tree SHA-256 fingerprint so nothing can be sneaked in between evaluation and keeping.</li>
-        <li>Equivalence Gate compares exit code, stdout SHA-256, stderr, and any declared <code>--output-file</code> hashes against the baseline before timing starts (or runs a custom <code>--oracle</code> validator when outputs include timestamps or tolerances).</li>
-        <li>Interleaved A/B timing checks out <code>refs/oa/best</code> into a detached git shadow worktree under <code>.oa/worktrees/</code> (ignored via <code>.git/info/exclude</code>, never touching git history) and runs balanced <code>A-B</code> / <code>B-A</code> pairs back to back. Sequential runs like plain <code>hyperfine</code> let laptop boost clocks or background daemons skew one side; alternating pairs cancel monotonic drift.</li>
-        <li>Statistical and Pareto gating requires two-sided Mann-Whitney U <code>p &lt;= 0.01</code> and a 2,000-resample bootstrap 95% confidence interval lower bound above <code>--min-speedup</code> (default <code>1.03x</code>). Under <code>--metric pareto</code>, a wall-time speedup is automatically rejected if Peak RSS exceeds <code>--max-rss-regression</code> (default <code>1.05x</code>), and a memory cut is rejected if wall time regresses past <code>--max-wall-regression</code>.</li>
+        <li><code>oa profile</code> runs the matching profiler first: <code>cProfile</code> and <code>tracemalloc</code> for Python scripts, <code>-m</code>, and inline <code>-c</code>; <code>--cpu-prof</code> and <code>--heap-prof</code> for Node; <code>go test -cpuprofile/-memprofile</code> for Go; rootless Linux <code>perf</code> with ELF <code>file:line</code> snippets plus optional live <code>LD_PRELOAD</code> peak-live heap tracking via <code>--heap-track</code>; and <code>/usr/bin/sample</code> on macOS.</li>
+        <li>Cheat Guard verifies that none of the test or benchmark files locked into <code>.oa/locks.json</code> on <code>oa init</code> have changed by even a byte, aborting with <code>CheatBlocked</code> if they have. When keeping a new best via <code>oa checkpoint --keep</code>, it also verifies a full working-tree SHA-256 fingerprint so nothing can slip in between evaluation and keeping.</li>
+        <li>Equivalence Gate compares the exit code, stdout SHA-256, stderr, and any declared <code>--output-file</code> hashes against the baseline before timing starts, or runs a custom <code>--oracle</code> validator when outputs include timestamps or tolerances.</li>
+        <li>Interleaved A/B timing checks out <code>refs/oa/best</code> into a detached git worktree under <code>.oa/worktrees/</code> (ignored via <code>.git/info/exclude</code>, never touching git history) and alternates <code>A-B</code> / <code>B-A</code> pairs back to back. That cancels monotonic drift from CPU boost clocks or background processes that can skew sequential runs like plain <code>hyperfine</code>.</li>
+        <li>Statistical and Pareto gating computes the two-sided Mann-Whitney U p-value and a 2,000-resample bootstrap 95% CI, requiring <code>p &lt;= 0.01</code> and the CI lower bound above <code>--min-speedup</code> (default <code>1.03x</code>). Under <code>--metric pareto</code>, wall-time wins are rejected if Peak RSS exceeds <code>--max-rss-regression</code> (default <code>1.05x</code>), and memory cuts are rejected if wall time regresses past <code>--max-wall-regression</code>.</li>
       </ul>
 
       <h2>2. Why live peak-heap attribution matters</h2>
       <p>
-        Linux <code>perf page-faults</code> is useful with zero setup, but page faults only fire the first time a virtual page is touched. Once an allocator arena grows and reuses freed pages, page faults go quiet even while a hot path allocates gigabytes of temporary buffers.
+        The advantage of Linux <code>perf page-faults</code> is that nothing extra is needed to get useful numbers. Only the first touch of each virtual page faults, though, so once an allocator expands its arena and reuses freed pages, page faults drop off even while a hot path continually allocates and frees gigabytes of temporary buffers.
       </p>
       <p>
-        Passing <code>--heap-track</code> to <code>oa profile</code> or <code>oa compare</code> compiles a small C <code>LD_PRELOAD</code> interposer on demand, tracks live bytes across <code>malloc</code>, <code>calloc</code>, <code>realloc</code>, and <code>free</code>, records the exact allocation call stacks sitting live at the peak high-water mark, and resolves addresses to project <code>file:line</code> via <code>addr2line</code>.
+        Passing <code>--heap-track</code> to <code>oa profile</code> or <code>oa compare</code> compiles and loads a small C <code>LD_PRELOAD</code> interposer on demand. It counts live bytes across <code>malloc</code>, <code>calloc</code>, <code>realloc</code>, and <code>free</code>, captures the exact allocation stacks live at the high-water mark, and resolves addresses to project <code>file:line</code> via <code>addr2line</code>.
       </p>
       <p>
-        Running <code>oa compare --git main --check-output --heap-track</code> on <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> immediately exposed why short <code>bat</code> invocations allocated over 1 MiB of live heap on startup: eager compilation of 129 builtin <code>globset</code> regex DFAs on every run and eager theme deserialization even when syntax highlighting was disabled. Replacing the 129 regex DFAs with compile-time <code>FastMatcher</code> and ASCII prefilters and lazily initializing themes with <code>OnceCell</code> cut <code>--list-languages</code> runtime from 4.65 ms to 2.86 ms (1.62x, -36.8% peak-live heap, -60.1% heap churn) and single-file highlighted runs from 4.99 ms to 3.51 ms (1.43x, -36.7% peak-live heap). When a maintainer asked to remove stdout buffering over interactive stdin concerns (<code>#3101</code>), re-running <code>oa compare</code> caught an immediate <code>--list-languages</code> regression where listing globs still forced all 129 regexes to compile, letting us fix it with raw pattern strings before updating the PR.
+        Applying <code>oa compare --git main --check-output --heap-track</code> to <a href="https://github.com/sharkdp/bat/pull/4165" target="_blank" rel="noopener noreferrer">sharkdp/bat #4165</a> immediately exposed more than 1 MiB of unconditional startup allocations: 129 builtin <code>globset</code> regex DFAs compiled on every run, plus eager theme deserialization even when syntax highlighting was off. Replacing those 129 regex DFAs with build-time <code>FastMatcher</code> checks and ASCII prefilters, and lazily loading themes with <code>OnceCell</code>, cut <code>--list-languages</code> from 4.65 to 2.86 ms (1.62x, -36.8% peak-live heap, -60.1% heap churn) and single-file highlighted runs from 4.99 to 3.51 ms (1.43x, -36.7% peak-live heap). When a maintainer later asked to drop stdout buffering over interactive stdin concerns (<code>#3101</code>), re-running <code>oa compare</code> caught a <code>--list-languages</code> regression right away because listing globs still forced all 129 regexes to compile; returning raw static pattern strings fixed it before updating the PR.
       </p>
 
       <h2>3. Real upstream PRs and what the guardrails rejected</h2>
       <p>
-        Synthetic demos inside a tool's own repository prove very little. Below are real upstream pull requests measured with <code>oa</code> across Rust, C, C++20, and Python:
+        It is easy to show big speedups inside a profiling tool's own repo. Some real upstream PRs measured with <code>oa</code> across Rust, C, C++20, and Python are listed below:
       </p>
 
       <div class="table-scroll" tabindex="0" role="region" aria-label="Measured upstream pull requests">
@@ -143,7 +143,7 @@
             </tr>
             <tr>
               <td><a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">AnyPS5 #28223</a></td>
-              <td>Approved</td>
+              <td>Merged</td>
               <td>109.66 -&gt; 63.87 ms (1.70x)</td>
               <td>-0.3% to +1.3% RSS</td>
               <td>472,032-vector differential oracle</td>
@@ -174,23 +174,23 @@
       </div>
 
       <p>
-        Equally telling are the patches that failed the gate or review. On <code>brave/adblock-rust</code> (already tuned to 3.05 IPC), <code>oa</code> rejected two real regressions and two noise edits, keeping only a modest 1.05x win (142.7 to 136.1 ms, <code>p = 0.0002</code>). On <code>Delgan/loguru #1557</code>, splitting the branch into per-commit benchmarks let four safe allocation cuts merge while dropping a fifth commit that replaced <code>_protected_lock()</code> with a custom context manager vulnerable to CPython asynchronous <code>KeyboardInterrupt</code> lock leaks. On <code>nodeca/js-yaml</code>, <code>oa</code> blocked a "plausible" edit that measured <code>p = 0.0404</code> against the <code>0.01</code> alpha gate.
+        Also interesting are changes that failed the gate or review. <code>brave/adblock-rust</code> was already heavily tuned (3.05 IPC), and out of four edits tried, two were clear slowdowns and two made no real difference; the only win was 142.7 to 136.1 ms (1.05x, <code>p = 0.0002</code>). On <code>Delgan/loguru #1557</code>, benchmarking each commit individually let four safe allocation cuts merge while dropping a fifth commit that replaced <code>_protected_lock()</code> with a custom context manager that could miss releasing the lock on an asynchronous CPython <code>KeyboardInterrupt</code>. On <code>nodeca/js-yaml</code>, a plausible-looking edit was rejected at <code>p = 0.0404</code> against the <code>0.01</code> alpha gate.
       </p>
 
       <h2>4. What broke when I tested <code>oa</code> cold on unfamiliar repos</h2>
       <p>
-        Before releasing <code>v0.10.0</code>, I ran <code>install.sh</code> inside an empty <code>HOME</code> directory against unfamiliar repositories (<code>pallets/itsdangerous</code>, <code>hukkin/tomli</code>, <code>dtolnay/semver</code>, <code>BurntSushi/same-file</code>, and <code>antirez/sds</code>) and logged every failure. That audit surfaced real defects that unit tests had missed:
+        Before releasing <code>v0.10.0</code>, I ran <code>install.sh</code> into an empty <code>HOME</code> directory and tried <code>oa</code> on projects I knew nothing about (<code>pallets/itsdangerous</code>, <code>hukkin/tomli</code>, <code>dtolnay/semver</code>, <code>BurntSushi/same-file</code>, and <code>antirez/sds</code>). Problems found:
       </p>
       <ul>
-        <li><code>oa benchgen</code> on <code>dtolnay/semver</code> ran <code>cargo bench --bench parse</code> three times from cold cache (97.24 seconds) and flagged Criterion's timing stdout as <code>non-deterministic</code>. Pre-building with <code>--no-run</code>, passing fast Criterion bounds, and switching benchmark runners to <code>--oracle "cargo test"</code> cut cold <code>benchgen</code> from 97.24s to 10.10s.</li>
-        <li>On <code>pallets/itsdangerous</code> (which uses <code>pytest</code> rather than <code>unittest</code>), <code>oa benchgen</code> had silently fallen back to hashing <code>dir(module)</code> in a loop when <code>pytest</code> was missing. In <code>v0.10.0</code>, that fallback is gone: if neither <code>pytest</code> (in <code>.venv</code> or <code>PATH</code>) nor <code>unittest</code> is runnable, <code>oa</code> fails cleanly and asks for a real workload.</li>
-        <li>Inline <code>oa profile "python3 -c '...'"</code> had skipped the Python profiler and fallen back to Linux <code>perf</code> showing <code>ld-linux-x86-64.so.2</code>. A quote-aware shell tokenizer now routes <code>-c</code> invocations straight into <code>cProfile + tracemalloc</code>.</li>
-        <li>Standard C Makefile repos like <code>antirez/sds</code> now detect C language files and built test binaries (<code>./sds-test</code>) automatically, and every leaked Rust <code>Option::Some(...)</code> formatting bug in stdout is fixed.</li>
+        <li>For <code>dtolnay/semver</code>, <code>oa benchgen</code> took 97.24 seconds running <code>cargo bench --bench parse</code> three times from a cold build cache, then complained about Criterion's varying timing output. Pre-building with <code>--no-run</code>, passing shorter Criterion bounds, and switching benchmark runners to <code>--oracle "cargo test"</code> cut cold <code>benchgen</code> from 97.24s to 10.10s.</li>
+        <li>For <code>pallets/itsdangerous</code> (which uses <code>pytest</code> rather than <code>unittest</code>), missing <code>pytest</code> caused <code>oa benchgen</code> to fall back silently to hashing <code>dir(module)</code> in a loop. In <code>v0.10.0</code>, if neither <code>pytest</code> (in <code>.venv</code> or <code>PATH</code>) nor <code>unittest</code> is runnable, <code>oa</code> reports an error and asks for a real workload.</li>
+        <li>Profiling inline <code>oa profile "python3 -c '...'"</code> skipped the Python profiler and fell back to Linux <code>perf</code> showing <code>ld-linux-x86-64.so.2</code>. A quote-aware tokenizer now passes <code>python3 -c</code> invocations straight to <code>cProfile</code> and <code>tracemalloc</code>.</li>
+        <li>For plain C with a standard Makefile like <code>antirez/sds</code>, source files are now recognized as C and test binaries (<code>./sds-test</code>) are detected automatically, and several places where Rust printed <code>Option::Some(...)</code> to stdout were fixed.</li>
       </ul>
 
       <h2>5. Reproduce any comparison in one command</h2>
       <p>
-        You do not need an agent or a session to use <code>oa</code>. Comparing your working tree against <code>main</code> (or ranking 3+ commits with <code>--git-refs</code>, gating declarative <code>oa.toml</code> budgets with <code>oa suite</code> and <code>OA005</code>, diffing hotspots with <code>oa profile-diff</code>, and isolating regressions with statistical <code>oa bisect</code>) with balanced interleaved pairs, stdout SHA-256 verification, live peak-heap diffing, and Markdown/HTML/CSV/SARIF 2.1.0 output is one command (verified by a 13.3k-case fuzz suite, with full reference pages via <code>oa man</code>):
+        None of these tools require an agent or a session. Comparing your working tree against <code>main</code> (or ranking 3+ commits with <code>--git-refs</code>, gating <code>oa.toml</code> budgets with <code>oa suite</code> and <code>OA005</code>, diffing hotspots with <code>oa profile-diff</code>, or isolating regressions with <code>oa bisect</code>) with alternating pairs, stdout SHA-256 verification, peak-live heap diffing, and Markdown/HTML/CSV/SARIF 2.1.0 output takes one command (backed by a 13.3k-case fuzz suite, with full reference pages via <code>oa man</code>):
       </p>
 <pre tabindex="0" role="region" aria-label="oa install and compare commands"><code># Install via Homebrew or the release script:
 brew install alexander-src/tap/oa
@@ -205,10 +205,10 @@ oa compare --git main \
 
       <h2>Limitations</h2>
       <ul>
-        <li><code>oa</code> cannot invent algorithmic breakthroughs on already-tuned SIMD or assembly kernels; when hardware is saturated, expect small gains or noise rejections.</li>
-        <li>Equivalence checking is only as strong as your unit tests, output hashes, or <code>--oracle</code> script. Uncovered edge cases still need human code review, as the <code>loguru</code> lock hazard and <code>AnyPS5</code> ModRM boundary check showed.</li>
+        <li>There is little to gain when most runtime is already spent inside tuned SIMD or assembly kernels; expect small improvements or noise rejections once hardware is saturated.</li>
+        <li>Equivalence checking is only as strong as your tests, output hashes, or <code>--oracle</code> script. Uncovered paths still need code review, as the <code>loguru</code> lock bug and <code>AnyPS5</code> ModRM boundary check showed.</li>
         <li><code>--heap-track</code> is Linux-only, needs <code>cc</code> and <code>addr2line</code>, and intercepts dynamically linked libc allocators rather than static musl builds or custom embedded allocators.</li>
-        <li>Sub-15 ms commands are dominated by process-spawn jitter; wrap short functions in an inner loop of at least 30 to 50 ms before timing.</li>
+        <li>For very fast commands (under about 15 ms), process-spawn jitter dominates; wrap short functions in a loop running 30 to 50 ms or more before timing.</li>
       </ul>
     </main>
 
