@@ -437,11 +437,11 @@
           </li>
           <li>
             <div class="note-row">
-              <h3><a href="https://github.com/boykopovar/AnyPS5/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5: 15 merged C++ tooling speedups and active C++20 relinker passes</a></h3>
-              <span class="note-date">15 Merged &middot; 2 Open</span>
+              <h3><a href="https://github.com/boykopovar/AnyPS5/pulls?q=is%3Apr+author%3Aalexander-src+is%3Amerged" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5: 16 merged C++ tooling and relinker PRs</a></h3>
+              <span class="note-date">16 Merged &middot; 1 Open</span>
             </div>
             <p>
-              Delivered 2x to 13x speedups across 15 C++ audit and CI tools (including <code>env_reference</code> 50.56s to 3.92s and <code>check_conventions</code> 7.67x), verified SHA-256 identical across up to 240,000 fuzz inputs. Active C++20 relinker PRs (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>) cut matcher Peak RSS 67% and speed up x86-64 decoding 1.43x to 1.70x.
+              Delivered 2x to 13x speedups across 15 C++ audit and CI tools (including <code>env_reference</code> 50.56s to 3.92s and <code>check_conventions</code> 7.67x) plus a merged <code>consteval</code> single-pass <code>X64InstructionDecoder</code> (<a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">#28223</a>, 1.43x to 1.70x across 472k vectors) and an active streaming AMD64 matcher (<a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">#28125</a>, -67% Peak RSS).
             </p>
           </li>
           <li>
@@ -1018,7 +1018,7 @@
               <span class="note-date">Python / C</span>
             </div>
             <p>
-              Standalone desktop automation MCP server for Linux (Wayland and X11), Windows, and macOS combining accessibility trees, 4.5 ms capture, diff-cropped local OCR, background-window control, and an independent overlay cursor. Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
+              Local desktop automation MCP server for Gemini CLI, Claude Code, Codex CLI, Cursor, and Antigravity across Linux (Wayland and X11), Windows, and macOS: 4.5 ms capture, native accessibility diffs, 8-thread local OCR, independent 120Hz cursor overlay, and background window control (Wayland <code>ext-image-copy-capture-v1</code> + <code>ext-transient-seat-v1</code>, Windows <code>PrintWindow</code>/<code>PostMessageW</code>, macOS <code>CGEventPostToPid</code>). Read the <a href="case-studies/computer-use-architecture.html">architecture write-up</a>.
             </p>
           </li>
           <li>
