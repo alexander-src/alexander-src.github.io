@@ -308,11 +308,23 @@
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><a href="https://github.com/psf/black"><code>psf/black</code></a> (Merged PR <a href="https://github.com/psf/black/pull/5754">#5754</a>)</div>
-            <div class="entry-meta">Python &middot; Dec 2026</div>
+            <div class="entry-title"><a href="https://github.com/gabime/spdlog"><code>gabime/spdlog</code></a> (Merged PR <a href="https://github.com/gabime/spdlog/pull/3718">#3718</a>) &amp; <a href="https://github.com/dandavison/delta"><code>dandavison/delta</code></a> (Merged PR <a href="https://github.com/dandavison/delta/pull/2368">#2368</a>)</div>
+            <div class="entry-meta">C++20, Rust &middot; Dec 2026</div>
           </div>
           <ul>
-            <li>Pre-compiled per-state <code>blib2to3</code> DFA tables; avoided <code>lru_cache</code>-hashing prefixes that are empty or have no <code>#</code>; and iterated over required parse-tree features using an explicit stack (1.23x faster <code>black.format_str</code>, 5.1% less Peak RSS; 1.19x <code>lib2to3_parse</code>, 8.6% less Peak RSS).</li>
+            <li><code>spdlog</code>: Grouped consecutive per-second time specifiers in <code>pattern_formatter</code> into <code>cached_datetime_formatter</code> and added a 200-byte 2-digit LUT in <code>fmt_helper.h</code> (1.55x across 1.8M log messages, 102.57 to 66.41 ms, identical SHA-256).</li>
+            <li><code>delta</code>: Reusable 1-byte/cell <code>AlignWorkspace</code>, hunk-level pre-tokenization with unmatched-width pruning, lockstep style sweeping, and reused <code>syntect</code> highlighters (1.86x across 14.5k diff lines, 342.07 to 184.37 ms, 573/573 tests).</li>
+          </ul>
+        </div>
+
+        <div class="entry">
+          <div class="entry-head">
+            <div class="entry-title"><a href="https://github.com/psf/black"><code>psf/black</code></a> (Merged PR <a href="https://github.com/psf/black/pull/5754">#5754</a>) &amp; <a href="https://github.com/Delgan/loguru"><code>Delgan/loguru</code></a> (Merged PR <a href="https://github.com/Delgan/loguru/pull/1557">#1557</a>)</div>
+            <div class="entry-meta">Python &middot; Nov - Dec 2026</div>
+          </div>
+          <ul>
+            <li><code>black</code>: Pre-compiled per-state <code>blib2to3</code> DFA tables, skipped <code>lru_cache</code> hashing on empty/<code>#</code>-free prefixes, and replaced recursive tree walks with an explicit stack (1.23x <code>format_str</code>, 5.1% less Peak RSS; 1.19x <code>lib2to3_parse</code>, 8.6% less RSS).</li>
+            <li><code>loguru</code>: 4 individually benchmarked commits cutting per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (22/22 CI checks).</li>
           </ul>
         </div>
 
@@ -322,18 +334,7 @@
             <div class="entry-meta">Rust &middot; Nov - Dec 2026</div>
           </div>
           <ul>
-            <li>Cut per-line allocations in the preprocessor and added an ASCII fast path when printing: 1.80x faster wrapped output and 1.32x faster with <code>--show-all</code> (included in <code>v0.26.0</code>).</li>
-            <li>Replaced startup compilation of 129 syntax regexes with build-time matchers and only load themes when required: 1.62x faster language listing, 37% lower peak heap, 1.43x faster on small files.</li>
-          </ul>
-        </div>
-
-        <div class="entry">
-          <div class="entry-head">
-            <div class="entry-title"><a href="https://github.com/Delgan/loguru"><code>Delgan/loguru</code></a> (Merged PR <a href="https://github.com/Delgan/loguru/pull/1557">#1557</a>)</div>
-            <div class="entry-meta">Python &middot; Nov 2026</div>
-          </div>
-          <ul>
-            <li>4 separate changes, each with its own benchmarks, cutting temporaries and per-record allocations across <code>aware_now</code>, <code>_log</code>, and ISO/HMS datetime formatters (passes all 22 CI checks).</li>
+            <li>Cut per-line allocations in the preprocessor and added an ASCII printer fast path (1.80x wrapped output, shipped in <code>v0.26.0</code>); replaced startup compilation of 129 syntax regexes with build-time matchers and lazy theme loading (1.62x language listing, 37% lower peak heap, 1.43x small files).</li>
           </ul>
         </div>
 

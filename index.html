@@ -91,7 +91,7 @@
           Takes results from various CPU and heap profilers under Linux, interleaves <code>ABBA</code> runs, calculates 95% confidence intervals by bootstrapping, enforces maximum Peak RSS, and requires SHA-256 of program outputs to be unchanged, to prevent trivial or inadvertent changes to the program under test.
         </p>
         <p class="body-p">
-          Applied to PRs improving CPU time and peak memory usage: merged upstream in <code>psf/black</code>, <code>sharkdp/bat</code>, <code>Delgan/loguru</code>, and <code>boykopovar/AnyPS5</code>, plus open PRs in <code>bootandy/dust</code> (57% to 73% reduction in Peak RSS) and <code>jqlang/jq</code> (up to 124x faster array subtraction).
+          Applied to PRs improving CPU time and peak memory usage: merged upstream in <code>gabime/spdlog</code>, <code>dandavison/delta</code>, <code>psf/black</code>, <code>sharkdp/bat</code>, <code>Delgan/loguru</code>, and <code>boykopovar/AnyPS5</code>, plus open PRs in <code>bootandy/dust</code> (57% to 73% reduction in Peak RSS) and <code>jqlang/jq</code> (up to 124x faster array subtraction).
         </p>
 
         <div class="project-links">
@@ -408,6 +408,24 @@
       <section class="section" id="oss">
         <h2>Open-source contributions</h2>
         <ul class="item-list">
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/gabime/spdlog/pull/3718" target="_blank" rel="noopener noreferrer">gabime/spdlog #3718: cache per-second time runs and 2-digit formatting LUT</a></h3>
+              <span class="note-date">Merged Dec 2026</span>
+            </div>
+            <p>
+              Grouped consecutive built-in per-second time specifiers and static literals inside <code>pattern_formatter</code> into one <code>cached_datetime_formatter</code> buffer, and pre-computed 2-digit numbers (00 to 99) in a 200-byte lookup table in <code>fmt_helper.h</code> for <code>pad2</code>, <code>pad3</code>, <code>pad6</code>, and <code>pad9</code>. About 1.55x faster across 1.8M log messages (102.57 to 66.41 ms), identical SHA-256, passing tests under GCC, Clang, and C++20 <code>std::format</code>.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
+              <h3><a href="https://github.com/dandavison/delta/pull/2368" target="_blank" rel="noopener noreferrer">dandavison/delta #2368: reusable edit alignment, style sweeping, and highlighter reuse</a></h3>
+              <span class="note-date">Merged Dec 2026</span>
+            </div>
+            <p>
+              Reused one 1-byte-per-cell alignment workspace (<code>AlignWorkspace</code>), pre-tokenized lines once per hunk with an unmatched-width lower bound, swept styles in lockstep with <code>Cow&lt;'_, str&gt;</code> instead of per-character allocations, and reused <code>syntect</code> highlighters across hunks. 1.86x faster on a 14,514-line multi-language diff corpus (342.07 to 184.37 ms), same SHA-256, all 573 tests passing.
+            </p>
+          </li>
           <li>
             <div class="note-row">
               <h3><a href="https://github.com/psf/black/pull/5754" target="_blank" rel="noopener noreferrer">psf/black #5754: precompile parser DFA tables and reduce hot-path allocations</a></h3>
