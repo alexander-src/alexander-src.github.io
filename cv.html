@@ -330,11 +330,12 @@
 
         <div class="entry">
           <div class="entry-head">
-            <div class="entry-title"><a href="https://github.com/sharkdp/bat"><code>sharkdp/bat</code></a> (Merged PRs <a href="https://github.com/sharkdp/bat/pull/4154">#4154</a>, <a href="https://github.com/sharkdp/bat/pull/4165">#4165</a>)</div>
+            <div class="entry-title"><a href="https://github.com/sharkdp/bat"><code>sharkdp/bat</code></a> (Merged PRs <a href="https://github.com/sharkdp/bat/pull/4154">#4154</a>, <a href="https://github.com/sharkdp/bat/pull/4165">#4165</a>) &amp; <a href="https://github.com/m4b/goblin"><code>m4b/goblin</code></a> (Merged PRs <a href="https://github.com/m4b/goblin/pull/556">#556</a>, <a href="https://github.com/m4b/goblin/pull/559">#559</a>)</div>
             <div class="entry-meta">Rust &middot; Nov - Dec 2026</div>
           </div>
           <ul>
-            <li>Cut per-line allocations in the preprocessor and added an ASCII printer fast path (1.80x wrapped output, shipped in <code>v0.26.0</code>); replaced startup compilation of 129 syntax regexes with build-time matchers and lazy theme loading (1.62x language listing, 37% lower peak heap, 1.43x small files).</li>
+            <li><code>bat</code>: Cut per-line preprocessor allocations and added an ASCII printer fast path (1.80x wrapped output, shipped in <code>v0.26.0</code>); replaced 129 startup syntax regexes with build-time matchers and lazy themes (1.62x language listing, 37% lower peak heap).</li>
+            <li><code>goblin</code>: Fixed two Mach-O parser panics and overflows by bounds-checking reexport library ordinals in <code>ExportInfo::parse</code> and switching <code>LC_MAIN</code> entry point calculations to <code>checked_sub</code> and <code>checked_add</code> with overflow unit tests.</li>
           </ul>
         </div>
 

@@ -410,6 +410,15 @@
         <ul class="item-list">
           <li>
             <div class="note-row">
+              <h3><a href="https://github.com/m4b/goblin/pull/556" target="_blank" rel="noopener noreferrer">m4b/goblin #556</a> &amp; <a href="https://github.com/m4b/goblin/pull/559" target="_blank" rel="noopener noreferrer">#559</a>: bounds-checked Mach-O reexport ordinals and LC_MAIN arithmetic</h3>
+              <span class="note-date">Merged Dec 2026</span>
+            </div>
+            <p>
+              Fixed two panics and overflows when parsing Mach-O files with the <code>goblin</code> crate. The reexport library ordinal in <code>ExportInfo::parse</code> was previously used to index into <code>libs</code> without bounds checking; it now returns <code>Error::Malformed</code> if out of bounds. Also switched <code>LC_MAIN</code> entry point address calculations to <code>checked_sub</code> and <code>checked_add</code>, adding tests for valid parsing as well as each overflow.
+            </p>
+          </li>
+          <li>
+            <div class="note-row">
               <h3><a href="https://github.com/gabime/spdlog/pull/3718" target="_blank" rel="noopener noreferrer">gabime/spdlog #3718: cache per-second time runs and 2-digit formatting LUT</a></h3>
               <span class="note-date">Merged Dec 2026</span>
             </div>
