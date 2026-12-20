@@ -19,6 +19,48 @@ window.PORTFOLIO_PROFILE = {
    */
   mergedPullRequests: [
     {
+      repo: "boykopovar/AnyPS5",
+      prNumber: 28125,
+      title: "perf(codegen): stream AMD64-only scan and dispatch matcher on opcode",
+      url: "https://github.com/boykopovar/AnyPS5/pull/28125",
+      impact: "Streamed decoded instructions directly into opcode-dispatched AMD64 pattern matching without an intermediate vector, cutting Peak RSS by 67.0% (164.9 to 54.4 MiB) and speeding up matching 3.26x to 5.03x."
+    },
+    {
+      repo: "m4b/goblin",
+      prNumber: 559,
+      title: "mach: use checked arithmetic for LC_MAIN entry address",
+      url: "https://github.com/m4b/goblin/pull/559",
+      impact: "Switched LC_MAIN entry point calculation to checked_sub and checked_add with overflow unit tests."
+    },
+    {
+      repo: "m4b/goblin",
+      prNumber: 556,
+      title: "mach: bounds-check reexport library ordinal in ExportInfo::parse",
+      url: "https://github.com/m4b/goblin/pull/556",
+      impact: "Prevented out-of-bounds panic on malformed Mach-O reexport library ordinals in ExportInfo::parse."
+    },
+    {
+      repo: "gabime/spdlog",
+      prNumber: 3718,
+      title: "perf: cache contiguous per-second time runs in pattern_formatter",
+      url: "https://github.com/gabime/spdlog/pull/3718",
+      impact: "Grouped consecutive per-second time specifiers into cached_datetime_formatter with a 200-byte 2-digit LUT (1.55x across 1.8M log messages, 102.57 to 66.41 ms)."
+    },
+    {
+      repo: "dandavison/delta",
+      prNumber: 2368,
+      title: "perf: optimize edit alignment, style superimposition, and highlighter reuse",
+      url: "https://github.com/dandavison/delta/pull/2368",
+      impact: "Added AlignWorkspace, hunk-level pre-tokenization pruning, lockstep style sweeping, and reused syntect highlighters (1.86x across 14.5k diff lines, 342.07 to 184.37 ms)."
+    },
+    {
+      repo: "boykopovar/AnyPS5",
+      prNumber: 28223,
+      title: "perf(codegen): consteval X64InstructionDecoder tables and single-pass DecodeInstruction",
+      url: "https://github.com/boykopovar/AnyPS5/pull/28223",
+      impact: "Replaced branch chains with 256-entry consteval lookup tables and single-pass DecodeInstruction (1.43x to 1.70x across 472k test vectors) and fixed a latent XOP map-9 check bug."
+    },
+    {
       repo: "psf/black",
       prNumber: 5754,
       title: "perf: precompile parser DFA tables and reduce hot-path allocations",

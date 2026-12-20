@@ -94,7 +94,7 @@
 
       <h2>3. Streaming C++20 relinker passes and <code>consteval</code> x86-64 decoding</h2>
       <p>
-        In <a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125</a> (approved), the AMD64-only instruction matcher previously decoded the whole input into an intermediate vector before matching patterns. Streaming directly over decoded instructions and dispatching on opcode cut Peak RSS by 67.0% (164.9 to 54.4 MiB) and ran 3.26x to 5.03x faster.
+        In <a href="https://github.com/boykopovar/AnyPS5/pull/28125" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28125</a> (merged), the AMD64-only instruction matcher previously decoded the whole input into an intermediate vector before matching patterns. Streaming directly over decoded instructions and dispatching on opcode cut Peak RSS by 67.0% (164.9 to 54.4 MiB) and ran 3.26x to 5.03x faster.
       </p>
       <p>
         In <a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">boykopovar/AnyPS5 #28223</a> (merged), replacing repeated branch chains in <code>X64InstructionDecoder</code> with 256-entry <code>consteval</code> lookup tables and a single-pass <code>DecodeInstruction()</code> sped up decoding a 3.9 MiB <code>.text</code> section (~9 million instructions) by 1.43x (<code>Decode</code>) and 1.70x (<code>DecodeInstruction</code>). A 472,032-vector differential oracle against <code>main</code> found zero metadata mismatches and surfaced a latent XOP map-9 (<code>0x8F .. 0xF7</code>) check bug on <code>main</code>. During review, guarding fast-path ModRM reads behind <code>hasModRm</code> stopped speculative reads past single-byte opcodes such as <code>0x90</code>, and adding the XOP map-9 fixture makes sure reverting the fix fails <code>decoder_length_tests</code>.
@@ -361,7 +361,7 @@
               <td>C++20</td>
               <td>617.3 -&gt; 122.6 ms (3.26x to 5.03x)</td>
               <td>164.9 -&gt; 54.4 MiB (-67.0%)</td>
-              <td>Approved</td>
+              <td>Merged</td>
             </tr>
             <tr>
               <td><a href="https://github.com/boykopovar/AnyPS5/pull/28223" target="_blank" rel="noopener noreferrer">AnyPS5 #28223</a></td>
